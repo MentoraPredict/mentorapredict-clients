@@ -1,0 +1,6 @@
+# Mounts the theme JAR into the local Keycloak of mentorapredict-services. Use it ON TOP of that
+# repository's compose.yml (see README.md). KEYCLOAK_THEME_JAR is the path of the JAR to mount.
+services:
+  keycloak:
+    volumes:
+      - ${KEYCLOAK_THEME_JAR:?Set KEYCLOAK_THEME_JAR to the path of the theme JAR}:/opt/keycloak/providers/mentora-theme.jar:ro
