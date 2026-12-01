@@ -1,0 +1,78 @@
+name: CI
+
+# Runs the Turborepo tasks of every workspace package and blocks secrets (DOC-A-INF-07).
+# A task that no package defines yet succeeds without running anything.
+
+on:
+  pull_request:
+    branches: [dev, qa, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Verificar el monorepo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Activar la versión de pnpm de package.json
+        run: corepack enable
+      - name: Instalar las dependencias del archivo de bloqueo
+        run: pnpm install --frozen-lockfile
+      - name: Ejecutar las tareas de Turborepo
+        run: pnpm check
+
+  secretos:
+    name: Escaneo de secretos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comprobar que los controles bloquean
+        run: python3 .github/scripts/scan-security.py selftest
+      - name: Buscar secretos en el repositorio
+        run: python3 .github/scripts/scan-security.py repo --reports "$RUNNER_TEMP/reportes-secretos"
+      - name: Guardar el reporte de secretos
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: reporte-secretos
+          path: ${{ runner.temp }}/reportes-secretos
+          if-no-files-found: warn
+          retention-days: 7
+
+  resultado:
+    name: Resultado de CI
+    if: always()
+    needs: [verificar, secretos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar el resultado
+        env:
+          VERIFICAR: ${{ needs.verificar.result }}
+          SECRETOS: ${{ needs.secretos.result }}
+        run: |
+          {
+            echo '## Resumen de CI'
+            printf -- '- Tareas de Turborepo: `%s`\n' "$VERIFICAR"
+            printf -- '- Escaneo de secretos: `%s`\n' "$SECRETOS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$VERIFICAR" = success
+          test "$SECRETOS" = success
