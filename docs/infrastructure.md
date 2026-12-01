@@ -41,4 +41,4 @@ Browser -> CloudFront + WAF -> API Gateway -> VPC Link -> ALB -> ECS  REST API
 The backend runs from a clone of `mentorapredict-services`. Its README explains how to start
 identity-service and the optional local Keycloak with Docker Compose. Keycloak listens on
 `http://localhost:8180`, and its client `mentora-web` expects the web application on
-`http://localhost:5173`. See [`.env.example`](../.env.example).
+`http://localhost:5173`. See [`.env.example`](../.env.example) and [`web/README.md`](../web/README.md) to run the web.
