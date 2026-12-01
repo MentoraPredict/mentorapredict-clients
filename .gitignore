@@ -30,3 +30,6 @@ desktop.ini
 
 # Turborepo
 .turbo/
+
+# Python caches of the CI scripts
+__pycache__/
