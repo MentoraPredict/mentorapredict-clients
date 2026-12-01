@@ -2,8 +2,9 @@
   "name": "mentorapredict-clients",
   "private": true,
   "description": "MentoraPredict client applications: web, mobile, desktop and public site",
+  "packageManager": "pnpm@11.5.2",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "devDependencies": {
     "turbo": "^2.11.13"
@@ -11,6 +12,8 @@
   "scripts": {
     "build": "turbo run build",
     "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "check": "turbo run lint typecheck test build",
     "test": "turbo run test",
     "dev": "turbo run dev"
   }

@@ -105,10 +105,11 @@ Rules:
 | Tool | Used for |
 | --- | --- |
 | Git | Cloning and working with branches |
-| Node.js 20 or later | Running the tools |
-| pnpm | Package manager of the workspace (`corepack enable` activates it) |
+| Node.js 22.13 or later (CI uses the version of [`.nvmrc`](.nvmrc)) | Running the tools |
+| pnpm | Package manager of the workspace. `corepack enable` activates the version of `packageManager` in `package.json` |
 
 Turborepo is not installed separately: it comes as a development dependency of the root `package.json`.
+The CI scripts in `.github/scripts` also need Python 3, and the secret scan needs Docker.
 
 ## Getting started
 
@@ -125,9 +126,31 @@ Root commands (they run the task in every package that defines it, with cache):
 ```bash
 pnpm build
 pnpm lint
+pnpm typecheck
 pnpm test
+pnpm check     # lint, typecheck, test and build
 pnpm dev
 ```
+
+A package takes part in a task when its `package.json` has a script with that name. `build` expects
+its output in `dist/`; an application that writes elsewhere must declare it in `turbo.json`.
+[`.env.example`](.env.example) lists the public settings of the web application.
+
+## Continuous integration
+
+Every pull request to `dev`, `qa` and `main` runs `pnpm check` and a secret scan
+([`ci.yml`](.github/workflows/ci.yml)). To run the scan and the script tests locally:
+
+```bash
+python .github/scripts/scan-security.py repo
+python -m unittest discover -s .github/scripts/tests
+```
+
+## Infrastructure
+
+The frontend and the backend share one AWS infrastructure. Its Terraform lives in
+`mentorapredict-services`; see [shared infrastructure](docs/infrastructure.md). The web is not
+deployed yet.
 
 Work branches start from `dev`. Before opening your first pull request, read the [contributing guide](CONTRIBUTING.md).
 
