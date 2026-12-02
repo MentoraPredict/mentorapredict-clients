@@ -1,0 +1,97 @@
+name: APK móvil
+
+# Builds the Android APK with Gradle (ADR-0040, MPC-617). Nothing is built unless the checks of
+# ci.yml pass on the same commit.
+# - Pull request that touches the native side, or a manual run: test APK with the debug key, no secrets.
+# - Merge into qa or main: signed APK of pre-production or production. dev publishes nothing.
+
+on:
+  pull_request:
+    branches: [dev, qa, main]
+    paths:
+      - .github/workflows/mobile-apk.yml
+      - .github/actions/android-apk/**
+      - mobile/app.json
+      - mobile/package.json
+  push:
+    branches: [qa, main]
+    paths:
+      - .github/workflows/ci.yml
+      - .github/workflows/mobile-apk.yml
+      - .github/actions/android-apk/**
+      - mobile/**
+      - packages/core/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .nvmrc
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  # A publication is never cancelled halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  EXPO_NO_TELEMETRY: "1"
+
+jobs:
+  # The merge into qa or main does not run ci.yml by itself, so it is called from here.
+  ci:
+    name: Pruebas previas
+    uses: ./.github/workflows/ci.yml
+
+  prueba:
+    name: APK de prueba
+    needs: ci
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-apk
+        id: apk
+        with:
+          numero-de-compilacion: ${{ github.run_number }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mentorapredict-prueba-${{ github.run_number }}
+          path: ${{ steps.apk.outputs.carpeta }}
+          if-no-files-found: error
+          retention-days: 5
+
+  publicar:
+    name: APK firmado
+    needs: ci
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The signing secrets live in these environments, limited to their branch.
+    environment: ${{ github.ref_name == 'main' && 'movil-produccion' || 'movil-preproduccion' }}
+    env:
+      EXPO_PUBLIC_INSTITUTION_NAME: ${{ vars.EXPO_PUBLIC_INSTITUTION_NAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-apk
+        id: apk
+        with:
+          numero-de-compilacion: ${{ github.run_number }}
+          firmar: "true"
+          almacen-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          contrasena-almacen: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          contrasena-clave: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mentorapredict-${{ github.ref_name == 'main' && 'produccion' || 'preproduccion' }}-${{ github.run_number }}
+          path: ${{ steps.apk.outputs.carpeta }}
+          if-no-files-found: error
+          retention-days: 30
