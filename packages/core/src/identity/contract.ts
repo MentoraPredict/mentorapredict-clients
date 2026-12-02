@@ -1,0 +1,32 @@
+// TEMPORARY: written by hand from libs/contracts/openapi/identity-service.yaml of
+// mentorapredict-services, origin/dev (1b48530). It has the same shape as the output of
+// openapi-typescript, so it can be replaced with the generated types
+// (web/scripts/generate-api.mjs) by changing the imports.
+
+type AccessProviderKind = 'KEYCLOAK' | 'OIDC' | 'SAML' | 'ACTIVE_DIRECTORY'
+
+export interface components {
+  schemas: {
+    CreateAccountRequest: { personId: string; email: string }
+    AccountResponse: { accountId: string }
+    PermissionCatalogueResponse: { permissions: string[] }
+    CreateRoleRequest: { name: string; permissions: string[] }
+    Role: { id: string; name: string; token: string; permissions: string[] }
+    RolesResponse: { roles: components['schemas']['Role'][] }
+    UnknownPermissionsResponse: { unknownPermissions: string[] }
+    SessionRevocationResponse: { userId: string; revokedAt: string }
+    UserRolesResponse: { userId: string; roles: string[] }
+    AccessProviderKind: AccessProviderKind
+    AccessProviderStatus: {
+      id: string
+      kind: AccessProviderKind
+      name: string
+      enabled: boolean
+      available: boolean
+    }
+    AccessProvidersResponse: { providers: components['schemas']['AccessProviderStatus'][] }
+    CreateAccessProviderRequest: { kind: AccessProviderKind; name: string }
+    AccessProviderSetting: { id: string; enabled: boolean }
+    AccessProvidersRequest: { providers: components['schemas']['AccessProviderSetting'][] }
+  }
+}

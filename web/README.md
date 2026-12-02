@@ -63,7 +63,7 @@ the server decides what is allowed.
 Sign-in is still with Keycloak: `identity-service` does not issue tokens yet (MPC-612). While that
 is so, the roles assigned to a user do not change the `roles` claim of the token.
 
-The types in `src/api/contract/identity.ts` are **temporary and written by hand** from the
+The types in `packages/core/src/identity/contract.ts` are **temporary and written by hand** from the
 contract. `scripts/generate-api.mjs` is meant to replace them with generated types; it downloads
 `openapi-typescript` with `pnpm dlx` and has not been run successfully yet.
 
