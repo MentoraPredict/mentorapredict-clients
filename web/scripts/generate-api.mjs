@@ -20,7 +20,7 @@ const TARGETS = [{ ref: 'origin/dev', file: 'identity.ts' }]
 
 const { values } = parseArgs({ options: { services: { type: 'string' } } })
 const services = resolve(values.services ?? join(import.meta.dirname, '../../../mentorapredict-services'))
-const outDir = join(import.meta.dirname, '../src/api/generated')
+const outDir = join(import.meta.dirname, '../../packages/core/src/identity/generated')
 const work = mkdtempSync(join(tmpdir(), 'mp-openapi-'))
 const git = (...args) => execFileSync('git', ['-C', services, ...args], { encoding: 'utf8' })
 

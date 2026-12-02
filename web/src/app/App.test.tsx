@@ -192,6 +192,16 @@ describe('navigation by role', () => {
     expect(await tiles()).not.toContain('/usuarios')
   })
 
+  it('opens the notifications from the bell of the header, for every role', async () => {
+    await signedIn(['DOC'])
+    const bell = () => within(screen.getByRole('banner')).getByRole('link', { name: 'Notificaciones' })
+
+    await userEvent.click(bell())
+
+    expect(await screen.findByRole('heading', { name: 'Notificaciones' })).toBeInTheDocument()
+    expect(bell()).toHaveAttribute('aria-current', 'page')
+  })
+
   it('does not offer a role selector to a person with one role', async () => {
     await signedIn(['DOC'])
     await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))

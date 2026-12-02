@@ -4,3 +4,15 @@ packages:
   - desktop
   - site
   - packages/*
+# keycloakify imports React without declaring it. Without this, it takes whichever copy pnpm hoists:
+# the mobile app needs another version (the one of React Native) and the theme would load two.
+packageExtensions:
+  keycloakify:
+    peerDependencies:
+      react: '*'
+      react-dom: '*'
+# Install scripts of dependencies run only when they are listed here as true.
+allowBuilds:
+  # Comes with the Jest tooling of the mobile app. It ships prebuilt binaries; its script only
+  # compiles from source, which is not needed.
+  '@parcel/watcher': false

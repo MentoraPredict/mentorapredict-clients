@@ -63,7 +63,7 @@ the server decides what is allowed.
 Sign-in is still with Keycloak: `identity-service` does not issue tokens yet (MPC-612). While that
 is so, the roles assigned to a user do not change the `roles` claim of the token.
 
-The types in `src/api/contract/identity.ts` are **temporary and written by hand** from the
+The types in `packages/core/src/identity/contract.ts` are **temporary and written by hand** from the
 contract. `scripts/generate-api.mjs` is meant to replace them with generated types; it downloads
 `openapi-typescript` with `pnpm dlx` and has not been run successfully yet.
 
@@ -120,6 +120,11 @@ pages: [
 Without `pages`, an application only has its summary.
 
 The help is always at the foot of the side bar, and under "Más" on small screens (WCAG 3.2.6).
+
+## Notifications
+
+The bell of the header, next to the user menu, opens `/notificaciones` for every role (DOC-UXD-02,
+section 5.1). The server does not offer notifications yet, so the page says they are coming soon.
 
 ## Active role
 

@@ -72,6 +72,11 @@ export const messages = {
     expand: 'Expandir menú',
     preview: 'Preliminar',
   },
+  notifications: {
+    title: 'Notificaciones',
+    lead: 'Las novedades que requieren su atención.',
+    body: 'Todavía no puede recibir notificaciones.',
+  },
   userMenu: {
     open: 'Abrir el menú de usuario',
     changeRole: 'Cambiar de rol',

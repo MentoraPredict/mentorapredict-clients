@@ -3,6 +3,7 @@ import { roleLabel } from '@/auth/roles'
 import { Logo } from '@/components/atoms/Logo'
 import { RoleCorner } from '@/components/atoms/RoleCorner'
 import { roleStyle } from '@/components/atoms/roleStyle'
+import { NotificationsLink } from '@/components/molecules/NotificationsLink'
 import { UserMenu, type UserMenuProps } from './UserMenu'
 
 type AppHeaderProps = UserMenuProps & { institutionName: string | null }
@@ -24,7 +25,10 @@ export function AppHeader({ institutionName, ...menu }: AppHeaderProps) {
             <p className="truncate text-xs font-semibold text-role sm:hidden">{roleLabel(menu.activeRole)}</p>
           </div>
         </div>
-        <UserMenu {...menu} />
+        <div className="flex shrink-0 items-center gap-1">
+          <NotificationsLink />
+          <UserMenu {...menu} />
+        </div>
       </div>
     </header>
   )
