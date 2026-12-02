@@ -36,7 +36,7 @@ not contain it, and shows that the sign-in is not available.
 
 ## Scope on a phone
 
-Consultations, approvals and urgent actions (MPC-614). Creating accounts, defining roles, direct
+Consultations, approvals and urgent actions (ADR-0041, MPC-614). Creating accounts, defining roles, direct
 permissions and configuring access providers stay on the web.
 
 | Screen | Path | Task | Server contract |
@@ -64,10 +64,18 @@ safe zone) and `favicon.png`. The icon shows in an installed build, not inside E
 
 ## Navigation
 
-As on the web: the home page only shows the applications of the active role. Inside an application
-there is a bottom bar with the way back, up to three options and "Más", which keeps the help
-(WCAG 3.2.6). The active role colours the header, with two stripes and a corner, and is always
-written with its name and icon.
+Decided in ADR-0041 (proposed), with the components described in DOC-UXD-06. The home page shows the
+applications of the active role. The header has the bell of the **notifications** next to the user
+menu, as on the web. Every screen has the same bottom bar, for every role: **Inicio**, **Buscar** and
+**Más** (account, about the application, sign-out and the help, always in the same place by
+WCAG 3.2.6).
+
+Inside an application with several options there is a side rail: a strip of icons that expands to
+show their names over the content. The active role colours the header, with two stripes and a corner,
+and is always written with its name and icon.
+
+The search finds the applications and options of the role. Searching people or documents and the
+notifications need the server, which does not offer them yet.
 
 ## Structure
 
@@ -93,7 +101,7 @@ A module adds a screen by giving its section `pages` in `features/<module>/secti
 
 ```ts
 { id: 'attendance', icon: CalendarCheck, pages: [
-  { path: '', label: 'Pase de lista', short: 'Hoy', description: '…', icon: CalendarCheck, screen: RollCallScreen },
+  { path: '', label: 'Pase de lista', description: '…', icon: CalendarCheck, screen: RollCallScreen },
 ] }
 ```
 
