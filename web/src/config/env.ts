@@ -4,6 +4,8 @@ export interface AppConfig {
   institutionName: string | null
   /** Optional modules of the plan. TEN will provide them; until then they come from the build. */
   activeModules: readonly string[]
+  /** Base address of the REST API of module A, without a final slash. */
+  apiBaseUrl: string
 }
 
 export function readConfig(env: ImportMetaEnv): AppConfig {
@@ -17,5 +19,6 @@ export function readConfig(env: ImportMetaEnv): AppConfig {
       .split(',')
       .map((code) => code.trim())
       .filter(Boolean),
+    apiBaseUrl: (env.VITE_API_BASE_URL?.trim() || '/api').replace(/\/+$/, ''),
   }
 }

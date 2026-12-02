@@ -22,5 +22,7 @@ export interface AuthClient {
   signIn(returnTo: string, options?: { silent?: boolean }): Promise<void>
   completeSignIn(): Promise<SignInResult>
   signOut(): Promise<void>
+  /** Token for the calls to the API. Null without a valid session. */
+  getAccessToken(): Promise<string | null>
   subscribe(listener: SessionListener): () => void
 }
