@@ -15,6 +15,7 @@ export function createFakeAuthClient(result?: SignInResult) {
       Promise.resolve(result ?? { status: 'login-required', returnTo: '/' }),
     ),
     signOut: vi.fn<AuthClient['signOut']>(() => Promise.resolve()),
+    getAccessToken: vi.fn<AuthClient['getAccessToken']>(() => Promise.resolve('fake-token')),
     subscribe: vi.fn((next: SessionListener) => {
       listener = next
       return () => {

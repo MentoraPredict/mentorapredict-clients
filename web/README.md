@@ -41,11 +41,35 @@ The web talks to two different things, and never to Active Directory or a databa
 | Service | For what | Status |
 | --- | --- | --- |
 | **Keycloak** | Sign-in (OIDC, code flow with PKCE) and the access token. It is the only one that issues tokens. | Done in MPC-275 |
-| **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access methods and sessions. It validates the token that Keycloak issued. | The screens of MPC-597 to MPC-603 call it |
+| **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access providers and sessions. It validates the token that Keycloak issued. | See [Screens of identity](#screens-of-identity) |
 
 Signing in does not go through `identity-service`: the browser is redirected to Keycloak and comes
 back with a code. From then on, a call to the API will carry the access token as a bearer token, and
 the server decides what is allowed.
+
+## Screens of identity
+
+| Screen | Path | Task | Server contract (services `dev`) |
+| --- | --- | --- | --- |
+| Create account | `/usuarios/crear-cuenta` | MPC-597 | `POST /v1/accounts` |
+| Access providers | `/metodos-de-acceso` | MPC-600, MPC-610 | `GET`, `POST`, `PUT /v1/access-providers` |
+| Custom roles | `/usuarios/roles` | MPC-598 | `/v1/permissions`, `/v1/roles` |
+| Roles of a user | `/usuarios/asignar-roles` | MPC-611 | `/v1/users/{userId}/roles` |
+| Revoke sessions | `/usuarios/sesiones` | MPC-601 | `/v1/users/{userId}/session-revocations` |
+| Direct permissions | `/usuarios/permisos` | MPC-599 | **None yet**: preview with disabled controls |
+| Support access | `/usuarios/soporte` | MPC-602 | **None yet**: preview, institution side only |
+| Change email | `/perfil/correo` | MPC-603 | **None yet**: preview with disabled controls |
+
+Sign-in is still with Keycloak: `identity-service` does not issue tokens yet (MPC-612). While that
+is so, the roles assigned to a user do not change the `roles` claim of the token.
+
+The types in `src/api/contract/identity.ts` are **temporary and written by hand** from the
+contract. `scripts/generate-api.mjs` is meant to replace them with generated types; it downloads
+`openapi-typescript` with `pnpm dlx` and has not been run successfully yet.
+
+To call a real service, start it in `mentorapredict-services`
+(`docker compose up -d --build identity-service`, port 8081). The development server forwards
+`/api` to it, because the service does not allow other origins.
 
 ## Structure
 
@@ -78,6 +102,31 @@ it). The sections are in `features/<module>/sections.ts`. To add a screen, give 
 
 The page is loaded when the section opens and receives the rest of the path, so it can have its own
 sub-routes. Which sections each role sees is in `src/navigation/roleNavigation.ts`.
+
+## Navigation
+
+The home page only shows the applications (one tile per section), without a side bar. Inside an
+application there is a side bar with its own options and the way back to the applications. It can be
+collapsed to icons, and the browser remembers the choice. On small screens the options are in a
+bottom bar. The options of an application are the `pages` of its section:
+
+```ts
+pages: [
+  { path: '', label: 'Resumen', description: '…', icon: LayoutGrid },
+  { path: 'crear-cuenta', label: 'Crear cuenta', description: '…', icon: UserPlus },
+]
+```
+
+Without `pages`, an application only has its summary.
+
+The help is always at the foot of the side bar, and under "Más" on small screens (WCAG 3.2.6).
+
+## Active role
+
+The header has two stripes in the colour of the active role and a corner at the top right (a
+triangle, a white gap and a stripe, `RoleCorner.tsx`). The role is always written with its icon. Buttons, links and focus do **not** change with the role. The colours are in
+`src/styles/index.css` (`[data-role]`) and the icons in `src/components/atoms/roleStyle.ts`. All
+custom roles share a neutral mark.
 
 ## Session
 

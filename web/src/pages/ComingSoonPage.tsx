@@ -2,8 +2,10 @@ import { Badge } from '@/components/atoms/Badge'
 import { Card } from '@/components/atoms/Card'
 import { messages } from '@/i18n/es-EC'
 import type { Section } from '@/navigation/types'
+import { usePageTitle } from './usePageTitle'
 
 export function ComingSoonPage({ section }: { section: Section }) {
+  usePageTitle(section.label)
   return (
     <>
       <h1 className="text-3xl font-bold">{section.label}</h1>

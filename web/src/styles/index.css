@@ -15,6 +15,7 @@
   --color-brand-soft: #eff4ff;
   --color-on-brand: #ffffff;
   --color-success: #15803d;
+  --color-success-soft: #e8f6ed;
   --color-warning: #b45309;
   --color-warning-soft: #fef3e2;
   --color-danger: #b91c1c;
@@ -42,7 +43,29 @@
   --breakpoint-lg: 1200px;
 }
 
+/*
+ * Colour of the active role. It only marks the stripes of the header and the role label with its
+ * icon. Buttons, links and focus keep the brand colour, so an action never looks different from one
+ * role to another.
+ */
+@theme inline {
+  --color-role: var(--role);
+  --color-role-soft: var(--role-soft);
+}
+
 @layer base {
+  [data-role='ADM'] { --role: #103961; --role-soft: #eaf1ff; }
+  [data-role='AUT'] { --role: #4338ca; --role-soft: #eef2ff; }
+  [data-role='SEC'] { --role: #0369a1; --role-soft: #e0f2fe; }
+  [data-role='INS'] { --role: #475569; --role-soft: #f1f5f9; }
+  [data-role='DOC'] { --role: #0b7a7b; --role-soft: #e6f6f6; }
+  [data-role='EST'] { --role: #1d4ed8; --role-soft: #eff6ff; }
+  [data-role='REP'] { --role: #047857; --role-soft: #ecfdf5; }
+  [data-role='DEC'] { --role: #7e22ce; --role-soft: #faf5ff; }
+  [data-role='FIN'] { --role: #a16207; --role-soft: #fefce8; }
+  [data-role='CTE'] { --role: #9a3412; --role-soft: #fff7ed; }
+  [data-role='CUSTOM'] { --role: #3f3f46; --role-soft: #f4f4f5; }
+
   body {
     background: var(--color-canvas);
     color: var(--color-ink);

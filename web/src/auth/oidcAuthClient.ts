@@ -70,6 +70,11 @@ export function createOidcAuthClient(config: { issuer: string; clientId: string 
       await manager.signoutRedirect()
     },
 
+    async getAccessToken() {
+      const user = await manager.getUser()
+      return user && !user.expired ? user.access_token : null
+    },
+
     subscribe(listener) {
       const expire = () => {
         window.sessionStorage.removeItem(RESUME_HINT)
