@@ -20,5 +20,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     pool: 'threads',
     maxWorkers: 1,
+    // Longer than the wait for a page to appear (see src/test/setup.ts).
+    testTimeout: 30_000,
   },
 })

@@ -85,9 +85,10 @@ mentorapredict-clients/
 ├── web/            web application (React + Vite + TypeScript)
 │   └── features/   feature folders: a/, b/ and c/ (one per module)
 ├── mobile/         mobile application (React Native with Expo)
+│   └── features/   feature folders: a/, b/ and c/ (one per module)
 ├── desktop/        desktop application (Electron, packages the web app)
 ├── site/           public site (Astro)
-├── packages/       shared components and generated API client
+├── packages/       core/ (code shared by web and mobile) and keycloak-theme/ (login theme)
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
@@ -138,8 +139,13 @@ its output in `dist/`; an application that writes elsewhere must declare it in `
 
 ## Continuous integration
 
-Every pull request to `dev`, `qa` and `main` runs `pnpm check` and a secret scan
-([`ci.yml`](.github/workflows/ci.yml)). To run the scan and the script tests locally:
+Every pull request to `dev`, `qa` and `main`, and every merge into `dev`, runs `pnpm check` and a
+secret scan ([`ci.yml`](.github/workflows/ci.yml)). It keeps the pnpm store and the Turborepo results
+between runs, so a task runs again only when its inputs change (a `README.md` is not an input).
+
+On a computer with little memory, `pnpm check --concurrency=1` runs one task at a time.
+
+To run the scan and the script tests locally:
 
 ```bash
 python .github/scripts/scan-security.py repo

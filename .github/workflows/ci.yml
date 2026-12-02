@@ -2,10 +2,13 @@ name: CI
 
 # Runs the Turborepo tasks of every workspace package and blocks secrets (DOC-A-INF-07).
 # A task that no package defines yet succeeds without running anything.
+# It also runs on dev: a pull request can only reuse the caches saved by its base branch.
 
 on:
   pull_request:
     branches: [dev, qa, main]
+  push:
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
@@ -32,8 +35,26 @@ jobs:
           node-version-file: .nvmrc
       - name: Activar la versión de pnpm de package.json
         run: corepack enable
+      - name: Ubicar el almacén de pnpm
+        id: pnpm
+        run: echo "almacen=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Recuperar las dependencias descargadas
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.almacen }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - name: Instalar las dependencias del archivo de bloqueo
         run: pnpm install --frozen-lockfile
+      # Turborepo skips the tasks whose inputs did not change; Jest reuses the files it compiled.
+      - name: Recuperar los resultados de ejecuciones anteriores
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .turbo/cache
+            mobile/node_modules/.cache/jest
+          key: tareas-${{ runner.os }}-${{ github.sha }}
+          restore-keys: tareas-${{ runner.os }}-
       - name: Ejecutar las tareas de Turborepo
         run: pnpm check
 
