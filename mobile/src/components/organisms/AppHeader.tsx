@@ -1,6 +1,6 @@
 import { roleColors } from '@mentorapredict/core/role-colors'
 import { roleLabel, type InstitutionRole } from '@mentorapredict/core/roles'
-import { ChevronDown, IdCard, LogOut } from 'lucide-react-native'
+import { Bell, ChevronDown, IdCard, LogOut } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,11 +16,14 @@ interface AppHeaderProps {
   role: InstitutionRole
   roles: readonly InstitutionRole[]
   onChooseRole: (role: InstitutionRole) => void
+  /** The notifications are the screen that is open. */
+  notificationsOpen: boolean
+  onNotifications: () => void
   onAccount: () => void
   onSignOut: () => void
 }
 
-export function AppHeader({ institution, role, roles, onChooseRole, onAccount, onSignOut }: AppHeaderProps) {
+export function AppHeader({ institution, role, roles, onChooseRole, notificationsOpen, onNotifications, onAccount, onSignOut }: AppHeaderProps) {
   const { top } = useSafeAreaInsets()
   const [open, setOpen] = useState(false)
   const { main } = roleColors(role)
@@ -41,6 +44,15 @@ export function AppHeader({ institution, role, roles, onChooseRole, onAccount, o
             {roleLabel(role)}
           </Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Notificaciones"
+          accessibilityState={{ selected: notificationsOpen }}
+          onPress={onNotifications}
+          style={[styles.bell, notificationsOpen && styles.bellOpen]}
+        >
+          <Bell size={22} color={notificationsOpen ? colors.brand : colors.inkSoft} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Abrir el menú de usuario. Rol activo: ${roleLabel(role)}`}
@@ -81,5 +93,7 @@ const styles = StyleSheet.create({
   institution: { color: colors.ink, fontSize: font.small },
   role: { fontSize: font.small, fontWeight: '600' },
   menu: { minWidth: TOUCH, minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderWidth: 1, borderColor: colors.line, borderRadius: radius.control, paddingHorizontal: space.sm },
+  bell: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
+  bellOpen: { backgroundColor: colors.brandSoft },
   group: { color: colors.inkSoft, fontSize: font.small, fontWeight: '700' },
 })

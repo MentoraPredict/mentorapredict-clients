@@ -2,13 +2,11 @@ import type { SectionId, SectionInfo } from '@mentorapredict/core/sections'
 import type { LucideIcon } from 'lucide-react-native'
 import type { ComponentType } from 'react'
 
-/** An option of an application: an entry of its bottom bar. */
+/** An option of an application: an entry of its side rail. */
 export interface AppPage {
   /** Path inside the application. An empty text is its first page. */
   path: string
   label: string
-  /** Short label for the bottom bar. */
-  short: string
   description: string
   icon: LucideIcon
   /** Without it the "coming soon" screen is shown. */

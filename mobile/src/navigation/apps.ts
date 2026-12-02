@@ -14,8 +14,8 @@ export const accountApp: Section = {
   description: 'Sus datos y su correo.',
   icon: UserRound,
   pages: [
-    { path: '', label: 'Mi perfil', short: 'Perfil', description: 'Datos de su sesión.', icon: IdCard, screen: ProfileScreen },
-    { path: 'correo', label: 'Cambiar el correo', short: 'Correo', description: 'El correo de su cuenta.', icon: Mail, screen: ChangeEmailScreen, preview: true },
+    { path: '', label: 'Mi perfil', description: 'Datos de su sesión.', icon: IdCard, screen: ProfileScreen },
+    { path: 'correo', label: 'Cambiar el correo', description: 'El correo de su cuenta.', icon: Mail, screen: ChangeEmailScreen, preview: true },
   ],
 }
 
@@ -24,7 +24,7 @@ export const appsOfRole = (role: InstitutionRole) =>
   sectionsOfRole(SECTIONS, role, []).filter((section) => section.path !== '' && !section.webOnly)
 
 export const appPages = (app: Section): readonly AppPage[] =>
-  app.pages ?? [{ path: '', label: 'Resumen', short: 'Resumen', description: app.description, icon: ClipboardList }]
+  app.pages ?? [{ path: '', label: 'Resumen', description: app.description, icon: ClipboardList }]
 
 export type Destination =
   | { kind: 'page'; app: Section; page: AppPage }

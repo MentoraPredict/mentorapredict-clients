@@ -15,7 +15,7 @@ export function HomeScreen() {
   const { role } = useSession()
 
   return (
-    <Shell screenKey={`home-${role}`}>
+    <Shell screenKey={`home-${role}`} tab="home">
       <Card>
         <PageHeader title="Inicio" />
         <RoleLabel role={role} prefix="Rol activo: " />

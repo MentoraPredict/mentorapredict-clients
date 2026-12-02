@@ -9,11 +9,20 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["jest"],
+    "types": [
+      "jest"
+    ],
     "paths": {
-      "@/*": ["./src/*"],
-      "@features/*": ["./features/*"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@features/*": [
+        "./features/*"
+      ]
     }
   },
-  "include": ["src", "features", "expo-env.d.ts"]
+  "include": [
+    "src",
+    "features"
+  ]
 }

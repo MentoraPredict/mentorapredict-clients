@@ -1,4 +1,4 @@
-import { CircleQuestionMark, Ellipsis, LayoutGrid, type LucideIcon } from 'lucide-react-native'
+import { CircleQuestionMark, Ellipsis, House, IdCard, Info, LogOut, Search, type LucideIcon } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -6,32 +6,23 @@ import { colors, radius, space } from '@/theme/tokens'
 import { Sheet } from './Sheet'
 import { SheetRow } from './SheetRow'
 
-export interface BarItem {
-  key: string
-  label: string
-  /** Short label for the bar. */
-  short: string
-  icon: LucideIcon
-  note?: string
-  active: boolean
-  onPress: () => void
-}
-
-/** Options that fit in the bar besides "Aplicaciones" and "Más". */
-const IN_BAR = 3
+export type Tab = 'home' | 'search' | 'more'
 
 interface BottomBarProps {
-  appName: string
-  items: readonly BarItem[]
-  onApps: () => void
+  /** The entry of the screen that is open. Inside an application there is none. */
+  current?: Tab
+  onHome: () => void
+  onSearch: () => void
+  onAccount: () => void
+  onAbout: () => void
   onHelp: () => void
+  onSignOut: () => void
 }
 
-/** The bar of the application that is open. The home page has none. */
-export function BottomBar({ appName, items, onApps, onHelp }: BottomBarProps) {
+/** The same bar on every screen and for every role. The options of an application are in its side rail. */
+export function BottomBar({ current, onHome, onSearch, onAccount, onAbout, onHelp, onSignOut }: BottomBarProps) {
   const { bottom } = useSafeAreaInsets()
   const [open, setOpen] = useState(false)
-  const rest = items.slice(IN_BAR)
   const choose = (then: () => void) => () => {
     setOpen(false)
     then()
@@ -39,18 +30,16 @@ export function BottomBar({ appName, items, onApps, onHelp }: BottomBarProps) {
 
   return (
     <View style={[styles.bar, { paddingBottom: bottom }]}>
-      <Entry label="Aplicaciones" icon={LayoutGrid} onPress={onApps} />
-      {items.slice(0, IN_BAR).map((item) => (
-        <Entry key={item.key} label={item.short} spoken={item.label} icon={item.icon} active={item.active} onPress={item.onPress} />
-      ))}
-      <Entry label="Más" icon={Ellipsis} active={rest.some((item) => item.active)} onPress={() => setOpen(true)} />
+      <Entry label="Inicio" icon={House} active={current === 'home'} onPress={onHome} />
+      <Entry label="Buscar" icon={Search} active={current === 'search'} onPress={onSearch} />
+      <Entry label="Más" icon={Ellipsis} active={current === 'more'} onPress={() => setOpen(true)} />
 
-      <Sheet title={appName} visible={open} onClose={() => setOpen(false)}>
-        {rest.map((item) => (
-          <SheetRow key={item.key} label={item.label} note={item.note} icon={item.icon} onPress={choose(item.onPress)} />
-        ))}
+      <Sheet title="Más" visible={open} onClose={() => setOpen(false)}>
+        <SheetRow label="Mi cuenta" icon={IdCard} onPress={choose(onAccount)} />
+        <SheetRow label="Acerca de la app" icon={Info} onPress={choose(onAbout)} />
         {/* The help is always in the same place (WCAG 3.2.6). */}
         <SheetRow label="Ayuda" icon={CircleQuestionMark} onPress={choose(onHelp)} />
+        <SheetRow label="Cerrar sesión" icon={LogOut} onPress={choose(onSignOut)} />
       </Sheet>
     </View>
   )
@@ -58,16 +47,15 @@ export function BottomBar({ appName, items, onApps, onHelp }: BottomBarProps) {
 
 interface EntryProps {
   label: string
-  spoken?: string
   icon: LucideIcon
-  active?: boolean
+  active: boolean
   onPress: () => void
 }
 
-function Entry({ label, spoken = label, icon: Icon, active = false, onPress }: EntryProps) {
+function Entry({ label, icon: Icon, active, onPress }: EntryProps) {
   const color = active ? colors.brand : colors.inkSoft
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ selected: active }} onPress={onPress} style={styles.entry}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={onPress} style={styles.entry}>
       <View style={[styles.pill, active && styles.activePill]}>
         <Icon size={22} color={color} />
       </View>

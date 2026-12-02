@@ -16,12 +16,33 @@ function usersApp() {
 beforeEach(() => jest.clearAllMocks())
 
 describe('home', () => {
-  it('shows only the applications of a teacher, without a bar', async () => {
+  it('shows only the applications of a teacher, with the common bar and no side rail', async () => {
     await renderSignedIn(<HomeScreen />, ['DOC'])
     expect(await screen.findByText('Rol activo: Docente')).toBeOnTheScreen()
     expect(screen.getByRole('button', { name: 'Mis aulas. Próximamente' })).toBeOnTheScreen()
     expect(screen.queryByText('Usuarios y roles')).not.toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Aplicaciones' })).not.toBeOnTheScreen()
+    for (const name of ['Inicio', 'Buscar', 'Más', 'Notificaciones']) expect(screen.getByRole('button', { name })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: /Mostrar las opciones/ })).not.toBeOnTheScreen()
+  })
+
+  it('keeps the home page below the search', async () => {
+    await renderSignedIn(<HomeScreen />)
+    await fireEvent.press(await screen.findByRole('button', { name: 'Buscar' }))
+    expect(mockRouter.push).toHaveBeenCalledWith('/buscar')
+  })
+
+  it('opens the notifications from the bell of the header', async () => {
+    await renderSignedIn(<HomeScreen />, ['DOC'])
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notificaciones' }))
+    expect(mockRouter.push).toHaveBeenCalledWith('/notificaciones')
+  })
+
+  it('offers the account, the information, the help and the sign-out in "Más"', async () => {
+    await renderSignedIn(<HomeScreen />)
+    await fireEvent.press(await screen.findByRole('button', { name: 'Más' }))
+    for (const name of ['Mi cuenta', 'Acerca de la app', 'Cerrar sesión']) expect(screen.getByRole('button', { name })).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Acerca de la app' }))
+    expect(mockRouter.push).toHaveBeenCalledWith('/acerca')
   })
 
   it('opens an application', async () => {
@@ -40,17 +61,25 @@ describe('home', () => {
 })
 
 describe('inside an application', () => {
-  it('has its own bar, with the way back and the help', async () => {
+  it('has its options in a side rail that expands and collapses', async () => {
     await renderSignedIn(usersApp())
-    // The summary of the application lists the option too: the bar is drawn after it.
-    const [, inBar] = await screen.findAllByRole('button', { name: 'Revocar sesiones' })
-    await fireEvent.press(inBar!)
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mostrar las opciones de Usuarios y roles' }))
+    // The open panel shows the names of the options, with the one that is open marked.
+    expect(screen.getByRole('button', { name: 'Resumen' })).toBeSelected()
+    // The summary of the application lists the option too: the panel is drawn before it.
+    const [inPanel] = screen.getAllByRole('button', { name: 'Revocar sesiones' })
+    await fireEvent.press(inPanel!)
     expect(mockRouter.replace).toHaveBeenCalledWith('/usuarios/sesiones')
-    await fireEvent.press(screen.getByRole('button', { name: 'Aplicaciones' }))
+    expect(screen.getByRole('button', { name: 'Mostrar las opciones de Usuarios y roles' })).toBeOnTheScreen()
+  })
+
+  it('keeps the common bar', async () => {
+    await renderSignedIn(usersApp())
+    await fireEvent.press(await screen.findByRole('button', { name: 'Inicio' }))
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/')
+    await fireEvent.press(screen.getByRole('button', { name: 'Notificaciones' }))
+    expect(mockRouter.replace).toHaveBeenCalledWith('/notificaciones')
     await fireEvent.press(screen.getByRole('button', { name: 'Más' }))
-    // Once in the summary and once more in the open sheet.
-    expect(screen.getAllByRole('button', { name: 'Acceso de soporte. Vista preliminar' })).toHaveLength(2)
     await fireEvent.press(screen.getByRole('button', { name: 'Ayuda' }))
     expect(mockRouter.replace).toHaveBeenCalledWith('/ayuda')
   })

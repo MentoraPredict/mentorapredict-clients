@@ -25,10 +25,10 @@ import { UserRolesScreen } from './user-roles/UserRolesScreen'
 
 /** On a phone: consultations, approvals and urgent actions (MPC-614). Creating and configuring is on the web. */
 export const userPages = [
-  { path: '', label: 'Resumen', short: 'Resumen', description: 'Qué puede hacer desde el teléfono.', icon: ClipboardList },
-  { path: 'asignar-roles', label: 'Roles de un usuario', short: 'Roles', description: 'Consulte los roles de una persona.', icon: UserRoundCog, screen: UserRolesScreen },
-  { path: 'sesiones', label: 'Revocar sesiones', short: 'Sesiones', description: 'Cierre todas las sesiones de un usuario.', icon: LogOut, screen: RevokeSessionsScreen },
-  { path: 'soporte', label: 'Acceso de soporte', short: 'Soporte', description: 'Apruebe accesos excepcionales.', icon: LifeBuoy, screen: SupportApprovalScreen, preview: true },
+  { path: '', label: 'Resumen', description: 'Qué puede hacer desde el teléfono.', icon: ClipboardList },
+  { path: 'asignar-roles', label: 'Roles de un usuario', description: 'Consulte los roles de una persona.', icon: UserRoundCog, screen: UserRolesScreen },
+  { path: 'sesiones', label: 'Revocar sesiones', description: 'Cierre todas las sesiones de un usuario.', icon: LogOut, screen: RevokeSessionsScreen },
+  { path: 'soporte', label: 'Acceso de soporte', description: 'Apruebe accesos excepcionales.', icon: LifeBuoy, screen: SupportApprovalScreen, preview: true },
 ] as const
 
 /** Sections of module A (DOC-A-UXD-02, sections 4 and 5). */

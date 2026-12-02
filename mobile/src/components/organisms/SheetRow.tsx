@@ -9,21 +9,24 @@ interface SheetRowProps {
   color?: string
   /** Present when the rows are a choice of one. */
   checked?: boolean
+  /** The option that is open, in a menu. */
+  selected?: boolean
   onPress: () => void
 }
 
-export function SheetRow({ label, note, icon: Icon, color = colors.inkSoft, checked, onPress }: SheetRowProps) {
+export function SheetRow({ label, note, icon: Icon, color = colors.inkSoft, checked, selected, onPress }: SheetRowProps) {
+  const marked = checked === true || selected === true
   return (
     <Pressable
       accessibilityRole={checked === undefined ? 'button' : 'radio'}
-      accessibilityState={checked === undefined ? undefined : { checked }}
+      accessibilityState={checked === undefined ? { selected } : { checked }}
       accessibilityLabel={note ? `${label}. ${note}` : label}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, (pressed || checked) && styles.selected]}
+      style={({ pressed }) => [styles.row, (pressed || marked) && styles.selected]}
     >
       <Icon size={20} color={color} />
       <View style={styles.text}>
-        <Text style={[styles.label, checked && styles.strong]}>{label}</Text>
+        <Text style={[styles.label, marked && styles.strong]}>{label}</Text>
         {note !== undefined && <Text style={styles.note}>{note}</Text>}
       </View>
     </Pressable>
