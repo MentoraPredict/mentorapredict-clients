@@ -2,6 +2,8 @@ import { ChevronDown, LogOut, UserRound } from 'lucide-react'
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { roleLabel, type InstitutionRole } from '@/auth/roles'
+import { RoleLabel } from '@/components/atoms/RoleLabel'
+import { roleStyle } from '@/components/atoms/roleStyle'
 import { useDisclosure } from '@/components/molecules/useDisclosure'
 import { messages } from '@/i18n/es-EC'
 
@@ -17,6 +19,7 @@ const item = 'flex min-h-11 w-full items-center gap-3 px-4 text-sm hover:bg-canv
 export function UserMenu({ roles, activeRole, onRoleChange, onSignOut }: UserMenuProps) {
   const { open, setOpen, containerRef, triggerRef } = useDisclosure()
   const panelId = useId()
+  const ActiveIcon = roleStyle(activeRole).icon
 
   return (
     <div ref={containerRef} className="relative">
@@ -29,11 +32,12 @@ export function UserMenu({ roles, activeRole, onRoleChange, onSignOut }: UserMen
         onClick={() => setOpen(!open)}
         className="flex min-h-11 items-center gap-2 rounded-control px-2 hover:bg-canvas"
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-brand">
-          <UserRound className="size-5" aria-hidden="true" />
+        {/* Small screens only have room for the icon; the name is under the institution. */}
+        <span className="flex size-8 items-center justify-center rounded-full bg-role-soft text-role sm:hidden">
+          <ActiveIcon className="size-5" aria-hidden="true" />
         </span>
-        <span className="hidden max-w-64 truncate text-sm font-semibold sm:inline">
-          {roleLabel(activeRole)}
+        <span className="hidden max-w-72 min-w-0 sm:flex">
+          <RoleLabel role={activeRole} truncate />
         </span>
         <ChevronDown className="size-4 text-ink-soft" aria-hidden="true" />
       </button>
@@ -44,7 +48,7 @@ export function UserMenu({ roles, activeRole, onRoleChange, onSignOut }: UserMen
           className="absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-sheet py-2 shadow-lg"
         >
           {roles.length > 1 && (
-            <fieldset className="border-b border-line pb-2">
+            <fieldset className="min-w-0 border-b border-line pb-2">
               <legend className="px-4 py-1 text-xs font-bold text-ink-soft">
                 {messages.userMenu.changeRole}
               </legend>
@@ -60,7 +64,7 @@ export function UserMenu({ roles, activeRole, onRoleChange, onSignOut }: UserMen
                     onChange={() => onRoleChange(role)}
                     className="size-4 accent-brand"
                   />
-                  {roleLabel(role)}
+                  <RoleLabel role={role} />
                 </label>
               ))}
             </fieldset>

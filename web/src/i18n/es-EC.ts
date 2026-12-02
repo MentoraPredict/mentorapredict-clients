@@ -61,8 +61,17 @@ export const messages = {
     ownAccount: 'Cuenta propia de la institución',
     externalAccount: 'Proveedor externo',
     userId: 'Identificador de usuario',
+    changeEmail: 'Cambiar el correo',
   },
-  nav: { main: 'Navegación principal', more: 'Más' },
+  nav: {
+    apps: 'Aplicaciones',
+    /** Followed by the name of the application. */
+    options: 'Opciones de',
+    more: 'Más',
+    collapse: 'Contraer menú',
+    expand: 'Expandir menú',
+    preview: 'Preliminar',
+  },
   userMenu: {
     open: 'Abrir el menú de usuario',
     changeRole: 'Cambiar de rol',

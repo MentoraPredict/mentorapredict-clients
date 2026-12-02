@@ -33,15 +33,6 @@ describe('buildNavigation', () => {
       expect(labels(role, ['MOD-02', 'MOD-05', 'MOD-06', 'MOD-08', 'MOD-09', 'MOD-15']).at(-1)).toBe('Ayuda')
     }
   })
-
-  it('uses four destinations in the bottom bar and the rest under "Más"', () => {
-    const navigation = buildNavigation('DOC', [])
-    expect(navigation.mobile.map((s) => s.label)).toEqual(['Mis aulas', 'Asistencia', 'Calificaciones'])
-    expect(navigation.more.map((s) => s.label)).toEqual(['Inicio', 'Ayuda'])
-
-    const rep = buildNavigation('REP', ['MOD-05'])
-    expect(rep.mobile).toHaveLength(4)
-  })
 })
 
 describe('catalogue', () => {
@@ -57,7 +48,7 @@ describe('catalogue', () => {
 
   it('only references sections that exist', () => {
     const ids = new Set<string>(SECTIONS.map((s) => s.id))
-    const used = Object.values(ROLE_NAVIGATION).flatMap((r) => [...r.sections, ...(r.mobile ?? [])])
+    const used = Object.values(ROLE_NAVIGATION).flatMap((r) => r.sections)
     expect(used.filter((id) => !ids.has(id))).toEqual([])
   })
 })

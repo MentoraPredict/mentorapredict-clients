@@ -1,7 +1,8 @@
+import { Link } from 'react-router'
 import { useWorkspace } from '@/app/workspaceContext'
-import { roleLabel } from '@/auth/roles'
-import { Badge } from '@/components/atoms/Badge'
+import { buttonStyles } from '@/components/atoms/buttonStyles'
 import { Card } from '@/components/atoms/Card'
+import { RoleLabel } from '@/components/atoms/RoleLabel'
 import { messages } from '@/i18n/es-EC'
 import { usePageTitle } from './usePageTitle'
 
@@ -23,9 +24,7 @@ export function ProfilePage() {
             <dt className="text-sm font-semibold text-ink-soft">{text.roles}</dt>
             <dd className="mt-2 flex flex-wrap gap-2">
               {roles.map((role) => (
-                <Badge key={role} tone="brand">
-                  {roleLabel(role)}
-                </Badge>
+                <RoleLabel key={role} role={role} />
               ))}
             </dd>
           </div>
@@ -41,6 +40,11 @@ export function ProfilePage() {
           </div>
         </dl>
       </Card>
+      <div>
+        <Link to="/perfil/correo" className={buttonStyles('secondary')}>
+          {text.changeEmail}
+        </Link>
+      </div>
     </>
   )
 }

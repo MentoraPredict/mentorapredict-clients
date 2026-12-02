@@ -5,11 +5,9 @@ import { buildNavigation } from '@/navigation/roleNavigation'
 import type { Section } from '@/navigation/types'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
 import { ForbiddenPage, NotFoundPage } from '@/pages/StatusPages'
-import { usePageTitle } from '@/pages/usePageTitle'
 import { useWorkspace } from './workspaceContext'
 
 function SectionScreen({ section }: { section: Section }) {
-  usePageTitle(section.label)
   const Page = section.page
   return Page ? <Page /> : <ComingSoonPage section={section} />
 }

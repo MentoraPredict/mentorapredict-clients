@@ -11,8 +11,10 @@ import { SideNav } from '@/components/organisms/SideNav'
 import { AppShellTemplate } from '@/components/templates/AppShellTemplate'
 import type { AppConfig } from '@/config/env'
 import { messages } from '@/i18n/es-EC'
+import { appPages, currentApp } from '@/navigation/apps'
 import { buildNavigation } from '@/navigation/roleNavigation'
 import { useActiveRole } from './useActiveRole'
+import { useCollapsedNav } from './useCollapsedNav'
 import { useOnline } from './useOnline'
 import { WorkspaceContext } from './workspaceContext'
 
@@ -32,6 +34,11 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
     () => buildNavigation(activeRole, config.activeModules),
     [activeRole, config.activeModules],
   )
+
+  // The home page only shows the applications. Each application has its own side bar.
+  const app = currentApp(pathname, navigation.sections)
+  const [collapsed, toggleCollapsed] = useCollapsedNav()
+  const help = navigation.sections.find((section) => section.id === 'help')
 
   // After a navigation the focus goes to the content, not to a link that may be gone.
   const mainRef = useRef<HTMLElement>(null)
@@ -68,8 +75,8 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
             </p>
           )
         }
-        sideNav={<SideNav sections={navigation.sections} />}
-        bottomNav={<BottomNav sections={navigation.mobile} more={navigation.more} />}
+        sideNav={app && <SideNav app={app} pages={appPages(app)} help={help} collapsed={collapsed} onToggle={toggleCollapsed} />}
+        bottomNav={app && <BottomNav key={app.id} app={app} pages={appPages(app)} help={help} />}
       >
         <Suspense
           fallback={
