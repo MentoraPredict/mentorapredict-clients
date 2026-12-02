@@ -7,6 +7,7 @@ import {
   Handshake,
   KeyRound,
   Landmark,
+  ListOrdered,
   Plug,
   Receipt,
   ScrollText,
@@ -14,12 +15,14 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
+import { lazy } from 'react'
 import type { Section } from '@/navigation/types'
+import { userPages } from './users/pages'
 
 /** Sections of module A (DOC-A-UXD-02, sections 4 and 5). */
 export const moduleASections = [
-  { id: 'users', path: 'usuarios', label: 'Usuarios y roles', description: 'Cuentas, roles y permisos de la institución.', icon: Users },
-  { id: 'access-methods', path: 'metodos-de-acceso', label: 'Métodos de acceso', description: 'Formas de ingreso, su orden y el respaldo.', icon: KeyRound },
+  { id: 'users', path: 'usuarios', label: 'Usuarios y roles', description: 'Cuentas, roles y permisos de la institución.', icon: Users, page: lazy(() => import('./users/UsersPage')), pages: userPages },
+  { id: 'access-methods', path: 'metodos-de-acceso', label: 'Métodos de acceso', description: 'Formas de ingreso, su orden y el respaldo.', icon: KeyRound, page: lazy(() => import('./access-methods/AccessMethodsPage')), pages: [{ path: '', label: 'Orden y activación', description: 'Formas de ingreso y su orden.', icon: ListOrdered }] },
   { id: 'settings', path: 'configuracion', label: 'Módulos y configuración', description: 'Módulos contratados y parámetros.', icon: Settings },
   { id: 'integrations', path: 'integraciones', label: 'Integraciones', description: 'Conectores y estado de los envíos.', icon: Plug },
   { id: 'billing', path: 'cobros', label: 'Cobros', description: 'Cobros y pagos de la institución.', icon: Wallet, requiresModule: 'MOD-09' },

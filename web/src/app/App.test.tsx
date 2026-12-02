@@ -18,7 +18,12 @@ async function signedIn(roles: string[], path = '/', extra = {}) {
   return fake
 }
 
-const sideNav = () => screen.getAllByRole('navigation', { name: 'Navegación principal' })[0]!
+/** The tiles of the launcher, by address. */
+const launcher = async () => within(await screen.findByRole('region', { name: 'Aplicaciones' }))
+const tiles = async () => (await launcher()).getAllByRole('link').map((link) => link.getAttribute('href'))
+
+/** The side bar of an application. The first one is the one of wide screens. */
+const sideNav = (app: string) => screen.getAllByRole('navigation', { name: `Opciones de ${app}` })[0]!
 
 describe('sign-in', () => {
   it('shows the entry page and starts the sign-in with the page that was asked for', async () => {
@@ -75,24 +80,69 @@ describe('sign-in', () => {
 })
 
 describe('navigation by role', () => {
-  it('shows an administrator the administration sections', async () => {
+  it('shows an administrator the applications of administration, without a side bar', async () => {
     await signedIn(['ADM'])
-    const links = within(sideNav()).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual([
-      'Inicio',
-      'Usuarios y roles',
-      'Métodos de acceso',
-      'Módulos y configuración',
-      'Integraciones',
-      'Auditoría',
-      'Ayuda',
+    expect(await tiles()).toEqual([
+      '/usuarios',
+      '/metodos-de-acceso',
+      '/configuracion',
+      '/integraciones',
+      '/auditoria',
+      '/ayuda',
     ])
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
-  it('shows a teacher the classroom sections and not the administration ones', async () => {
+  it('shows a teacher the classroom applications and not the administration ones', async () => {
     await signedIn(['DOC'])
-    expect(within(sideNav()).getByRole('link', { name: 'Mis aulas' })).toBeInTheDocument()
-    expect(within(sideNav()).queryByRole('link', { name: 'Usuarios y roles' })).not.toBeInTheDocument()
+    expect(await tiles()).toContain('/aulas')
+    expect(await tiles()).not.toContain('/usuarios')
+  })
+
+  it('shows inside an application its own options and the way back', async () => {
+    await signedIn(['ADM'], '/usuarios')
+    const nav = within(sideNav('Usuarios y roles'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/',
+      '/usuarios',
+      '/usuarios/crear-cuenta',
+      '/usuarios/roles',
+      '/usuarios/asignar-roles',
+      '/usuarios/sesiones',
+      '/usuarios/permisos',
+      '/usuarios/soporte',
+      '/ayuda',
+    ])
+    expect(nav.queryByRole('link', { name: 'Métodos de acceso' })).not.toBeInTheDocument()
+
+    await userEvent.click(nav.getByRole('link', { name: 'Aplicaciones' }))
+    expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  })
+
+  it('offers the help at the foot of every application, also on small screens', async () => {
+    await signedIn(['DOC'], '/aulas')
+    const [side, bottom] = screen.getAllByRole('navigation', { name: 'Opciones de Mis aulas' })
+    expect(within(side!).getAllByRole('link').at(-1)).toHaveAttribute('href', '/ayuda')
+
+    await userEvent.click(within(bottom!).getByRole('button', { name: 'Más' }))
+    expect(within(bottom!).getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/ayuda')
+  })
+
+  it('collapses the side bar, keeps the names and remembers the choice', async () => {
+    await signedIn(['ADM'], '/usuarios')
+    await userEvent.click(screen.getByRole('button', { name: 'Contraer menú' }))
+
+    expect(within(sideNav('Usuarios y roles')).getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('title', 'Crear cuenta')
+    expect(window.localStorage.getItem('mp.nav-collapsed')).toBe('1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Expandir menú' }))
+    expect(screen.getByRole('button', { name: 'Contraer menú' })).toBeInTheDocument()
+  })
+
+  it('gives an application without its own options a summary', async () => {
+    await signedIn(['DOC'], '/aulas')
+    expect(within(sideNav('Mis aulas')).getByRole('link', { name: 'Resumen' })).toBeInTheDocument()
   })
 
   it('shows the institution and the active role in the header', async () => {
@@ -102,16 +152,44 @@ describe('navigation by role', () => {
     expect(within(header).getByRole('button', { name: /Rol activo: Docente/ })).toBeInTheDocument()
   })
 
-  it('changes the navigation when the role changes, and goes to the home page', async () => {
+  it('marks the header with the active role, by name and not only by colour', async () => {
+    await signedIn(['ADM', 'DOC'])
+    expect(screen.getByRole('banner')).toHaveAttribute('data-role', 'ADM')
+
+    await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
+
+    expect(screen.getByRole('banner')).toHaveAttribute('data-role', 'DOC')
+    expect(screen.getByText('Rol activo: Docente', { exact: false })).toBeInTheDocument()
+  })
+
+  it('shows the corner of the role, as decoration, and changes its icon with the role', async () => {
+    await signedIn(['ADM', 'DOC'])
+    const corner = () => screen.getByRole('banner').querySelector('[data-role-corner]')!
+    expect(corner()).toHaveAttribute('aria-hidden', 'true')
+    expect(corner().querySelector('.lucide-shield-check')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
+
+    expect(corner().querySelector('.lucide-book-open')).toBeInTheDocument()
+  })
+
+  it('gives every custom role the same neutral mark', async () => {
+    await signedIn([CUSTOM])
+    expect(screen.getByRole('banner')).toHaveAttribute('data-role', 'CUSTOM')
+  })
+
+  it('changes the applications when the role changes, and goes to the home page', async () => {
     await signedIn(['ADM', 'DOC'], '/usuarios')
-    expect(screen.getByRole('heading', { name: 'Usuarios y roles' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Usuarios y roles' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
 
     expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
-    expect(within(sideNav()).getByRole('link', { name: 'Mis aulas' })).toBeInTheDocument()
-    expect(within(sideNav()).queryByRole('link', { name: 'Usuarios y roles' })).not.toBeInTheDocument()
+    expect(await tiles()).toContain('/aulas')
+    expect(await tiles()).not.toContain('/usuarios')
   })
 
   it('does not offer a role selector to a person with one role', async () => {
@@ -120,9 +198,9 @@ describe('navigation by role', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   })
 
-  it('gives a custom role only the common sections', async () => {
+  it('gives a custom role only the common applications', async () => {
     await signedIn([CUSTOM])
-    expect(within(sideNav()).getAllByRole('link').map((l) => l.textContent)).toEqual(['Inicio', 'Ayuda'])
+    expect(await tiles()).toEqual(['/ayuda'])
   })
 })
 
@@ -180,7 +258,7 @@ describe('session', () => {
   it('updates the roles when the token is renewed', async () => {
     const fake = await signedIn(['ADM'])
     act(() => fake.renew(session(['DOC'])))
-    expect(await within(sideNav()).findByRole('link', { name: 'Mis aulas' })).toBeInTheDocument()
+    expect(await (await launcher()).findByRole('link', { name: /Mis aulas/ })).toBeInTheDocument()
   })
 
   it('signs out from the user menu', async () => {
@@ -212,9 +290,9 @@ describe('configuration', () => {
         oidc: { issuer: 'http://keycloak.test', clientId: 'mentora-web' },
         institutionName: null,
         activeModules: ['MOD-09'],
+        apiBaseUrl: '/api',
       },
     })
-    const [nav] = await screen.findAllByRole('navigation', { name: 'Navegación principal' })
-    expect(within(nav!).getByRole('link', { name: 'Cobros' })).toBeInTheDocument()
+    expect(await tiles()).toContain('/cobros')
   })
 })
