@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+@source '../../features';
+
+/* Semantic tokens of DOC-UXD-03 (light theme). Components never use raw colors. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ink: #1a1f2b;
+  --color-ink-soft: #475066;
+  --color-canvas: #f3f5f9;
+  --color-sheet: #ffffff;
+  --color-line: #d9dee8;
+  --color-control: #6b7385;
+  --color-brand: #1d4ed8;
+  --color-brand-soft: #eff4ff;
+  --color-on-brand: #ffffff;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3e2;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fdecec;
+  --color-info: #0369a1;
+  --color-info-soft: #e7f4fb;
+  /* Brand identity, only for the logo and decoration. */
+  --color-logo-navy: #103961;
+  --color-logo-teal: #02adb0;
+
+  /* System fonts: no font downloads. */
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+
+  --radius-*: initial;
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+  --radius-full: 9999px;
+
+  /* Breakpoints of DOC-UXD-03. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1200px;
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.25;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* The fixed bars must not hide the focused element (WCAG 2.4.11). */
+  html {
+    scroll-padding-block: 5rem;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
