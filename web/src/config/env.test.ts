@@ -8,13 +8,12 @@ describe('readConfig', () => {
         VITE_OIDC_ISSUER: ' http://localhost:8180/realms/mentora ',
         VITE_OIDC_CLIENT_ID: 'mentora-web',
         VITE_INSTITUTION_NAME: 'Unidad Educativa Pichincha',
-        VITE_ACTIVE_MODULES: 'MOD-09, MOD-15,',
         VITE_API_BASE_URL: 'https://api.example.test/',
       } as unknown as ImportMetaEnv),
     ).toEqual({
       oidc: { issuer: 'http://localhost:8180/realms/mentora', clientId: 'mentora-web' },
       institutionName: 'Unidad Educativa Pichincha',
-      activeModules: ['MOD-09', 'MOD-15'],
+      activeModules: [],
       apiBaseUrl: 'https://api.example.test',
     })
   })

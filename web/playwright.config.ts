@@ -10,7 +10,6 @@ export default defineE2EConfig({
     VITE_OIDC_ISSUER: ISSUER,
     VITE_OIDC_CLIENT_ID: 'mentora-web',
     VITE_INSTITUTION_NAME: 'Unidad Educativa de Prueba',
-    VITE_ACTIVE_MODULES: '',
     VITE_API_BASE_URL: '/api',
   },
 })
