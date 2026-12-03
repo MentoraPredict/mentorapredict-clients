@@ -5,6 +5,9 @@ inputs:
   numero-de-compilacion:
     description: versionCode del APK. Debe crecer en cada compilación.
     required: true
+  version:
+    description: versionName del APK. Vacía, se mantiene la de mobile/app.json.
+    default: ""
   firmar:
     description: "Con 'true' firma con la clave recibida; con 'false' queda la clave de depuración."
     default: "false"
@@ -61,16 +64,18 @@ runs:
         key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'mobile/app.json') }}
         restore-keys: gradle-${{ runner.os }}-
 
-    # Only changes the checkout of the runner: the repository keeps no build number.
-    - name: Asignar el número de compilación
+    # Only changes the checkout of the runner: the version is not written in the repository (DOC-GES-09).
+    - name: Asignar la versión y el número de compilación
       id: version
       shell: bash
       env:
         NUMERO: ${{ inputs.numero-de-compilacion }}
+        VERSION: ${{ inputs.version }}
       run: |
         node -e '
           const fs = require("fs")
           const config = JSON.parse(fs.readFileSync("mobile/app.json", "utf8"))
+          if (process.env.VERSION) config.expo.version = process.env.VERSION
           config.expo.android.versionCode = Number(process.env.NUMERO)
           fs.writeFileSync("mobile/app.json", JSON.stringify(config, null, 2))
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `nombre=${config.expo.version}\n`)

@@ -19,6 +19,8 @@ on:
       - .github/workflows/ci.yml
       - .github/workflows/mobile-apk.yml
       - .github/actions/android-apk/**
+      - .github/scripts/app-version.sh
+      - .github/scripts/release-tag.sh
       - mobile/**
       - packages/core/**
       - package.json
@@ -80,10 +82,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The version comes from the tags and the commits since the last one.
+          fetch-depth: 0
+      - name: Calcular la versión según las etiquetas
+        id: etiquetas
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          version="$(bash .github/scripts/app-version.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/android-apk
         id: apk
         with:
           numero-de-compilacion: ${{ github.run_number }}
+          version: ${{ steps.etiquetas.outputs.version }}
           firmar: "true"
           almacen-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           contrasena-almacen: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
