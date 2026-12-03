@@ -17,24 +17,59 @@ MentoraPredict has one AWS infrastructure for two repositories:
 
 ## How the web application fits
 
-This is the target design of the architecture (MPC-535), not a deployed system:
+This is the planned design, not a deployed system:
 
 ```text
-Browser -> CloudFront -> S3                                          static web files
-Browser -> CloudFront + WAF -> API Gateway -> VPC Link -> ALB -> ECS  REST API
+Browser -> Cloudflare -> S3                                    static web files
+Browser -> Cloudflare -> API Gateway -> VPC Link -> ALB -> ECS REST API
 ```
+
+### Cloudflare instead of CloudFront (2026-12-03)
+
+The AWS lab does not let us use CloudFront: its role lacks `cloudfront:ListDistributions` and a
+distribution could not be created. Cloudflare takes its place at the edge. ADR-0037 and the
+infrastructure documents still describe CloudFront and are pending reconciliation.
+
+Still to decide or verify:
+
+- A domain managed in Cloudflare, needed to put it in front of S3 and API Gateway.
+- How Cloudflare reaches API Gateway. Rewriting the `Host` header with Origin Rules needs the
+  Enterprise plan; the options are a custom domain in API Gateway with a certificate in ACM, or a
+  Cloudflare Worker.
+- How to stop direct calls to API Gateway that skip Cloudflare.
+- The way in for the Keycloak sign-in pages and WebSocket, which used a CloudFront VPC origin to
+  reach the internal ALB.
+- The S3 static website endpoint only speaks HTTP, so the connection from Cloudflare to S3 is not
+  encrypted if that endpoint is the origin.
+
+### Settings of a deployed build
+
+Vite writes the `VITE_` values into the files at build time, so each environment needs its own
+build. The addresses below are placeholders: the public addresses do not exist yet.
+
+| Variable | Value in a deployment |
+| --- | --- |
+| `VITE_OIDC_ISSUER` | `https://auth.<domain>/realms/mentora`, the public address of Keycloak, equal to the `iss` claim of its tokens |
+| `VITE_OIDC_CLIENT_ID` | `mentora-web` |
+| `VITE_API_BASE_URL` | `https://api.<domain>`, the public address of the REST API; it must allow the origin of the web (CORS) |
+| `VITE_INSTITUTION_NAME` | Name of the institution of the installation (optional) |
+
+`IDENTITY_PROXY_TARGET` is only for the development server. The optional modules of the plan are not
+a setting of the build: the back end will provide them (MPC-655), and until then the web hides
+their sections.
 
 ## What is still missing
 
 | Item | Where it belongs |
 | --- | --- |
-| Terraform for the S3 bucket and the CloudFront distribution of the web | `mentorapredict-services` |
-| WAF and protection of the API origin (MPC-550) | `mentorapredict-services` |
+| Terraform for the S3 bucket of the web | `mentorapredict-services` |
+| Domain, DNS and rules of Cloudflare | To be decided |
+| WAF and protection of the API origin (MPC-550, postponed) | `mentorapredict-services` |
 | Public address of the API and its CORS rules; the REST contract of module A | `mentorapredict-services` |
 | Redirect addresses of `mentora-web` in Keycloak for each environment | `mentorapredict-services` |
-| Workflow that uploads the web build and refreshes CloudFront | This repository, once the resources and the web application exist |
+| Workflow that uploads the web build and purges the Cloudflare cache | This repository, once the resources exist |
 
-`mentorapredict-services` does not have Terraform for the web hosting yet. The web is not deployed.
+The web is not deployed.
 
 ## Local development
 
