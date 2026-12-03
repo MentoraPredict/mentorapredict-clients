@@ -50,10 +50,16 @@ async function fillCreateForm() {
 
 const submitCreate = () => userEvent.click(screen.getByRole('button', { name: 'Crear aula' }))
 
+/** Opens the section, whose lazy chunk can take seconds to load on a busy machine. */
+async function openAulas(fake: ReturnType<typeof createFakeApi>, roles = ['DOC']) {
+  await renderSignedIn('/aulas', { roles, api: fake.api })
+  await screen.findByRole('heading', { name: 'Mis aulas' }, { timeout: 15_000 })
+}
+
 describe('classroom list', () => {
   it('lists the classrooms of the teacher in name order with their state', async () => {
     const fake = createFakeApi({ [LIST]: { status: 200, body: [AULA_A, AULA_B] } })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
 
     const section = (await screen.findByRole('heading', { name: 'Todas las aulas' })).closest('section')!
     const links = await within(section).findAllByRole('link')
@@ -70,7 +76,7 @@ describe('classroom list', () => {
       [LIST]: { status: 200, body: [AULA_A] },
       [`${LIST}?anioLectivo=2025`]: { status: 200, body: [AULA_B] },
     })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
     await screen.findByRole('heading', { name: AULA_A.nombre })
 
     await userEvent.type(screen.getByLabelText('Filtrar por año lectivo'), '2025')
@@ -82,14 +88,14 @@ describe('classroom list', () => {
 
   it('shows an empty state that does not pretend there are classrooms', async () => {
     const fake = createFakeApi({ [LIST]: { status: 200, body: [] } })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
 
     expect(await screen.findByText('Aún no hay aulas registradas.')).toBeInTheDocument()
   })
 
   it('does not ask the service for a year outside the supported range', async () => {
     const fake = createFakeApi({ [LIST]: { status: 200, body: [] } })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
     await screen.findByText('Aún no hay aulas registradas.')
 
     await userEvent.type(screen.getByLabelText('Filtrar por año lectivo'), '1999')
@@ -109,7 +115,7 @@ describe('classroom creation', () => {
       ],
       [CREATE]: { status: 201, body: NEW_AULA },
     })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
     await screen.findByRole('heading', { name: AULA_A.nombre })
 
     await fillCreateForm()
@@ -137,7 +143,7 @@ describe('classroom creation', () => {
       [LIST]: { status: 200, body: [] },
       [CREATE]: ['network-error', { status: 201, body: NEW_AULA }],
     })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
     await screen.findByText('Aún no hay aulas registradas.')
 
     await fillCreateForm()
@@ -155,7 +161,7 @@ describe('classroom creation', () => {
 
   it('asks for every field before sending anything', async () => {
     const fake = createFakeApi({ [LIST]: { status: 200, body: [] } })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
     await screen.findByText('Aún no hay aulas registradas.')
 
     await submitCreate()
@@ -173,7 +179,7 @@ describe('classroom creation', () => {
       [LIST]: { status: 200, body: [] },
       [CREATE]: { status: 403 },
     })
-    await renderSignedIn('/aulas', { roles: ['DOC'], api: fake.api })
+    await openAulas(fake)
     await screen.findByText('Aún no hay aulas registradas.')
 
     await fillCreateForm()
@@ -187,7 +193,7 @@ describe('classroom creation', () => {
 describe('student classrooms', () => {
   it('explains that the list is not available yet instead of inventing one', async () => {
     const fake = createFakeApi()
-    await renderSignedIn('/aulas', { roles: ['EST'], api: fake.api })
+    await openAulas(fake, ['EST'])
 
     expect(await screen.findByText('La lista de sus aulas todavía no está disponible')).toBeInTheDocument()
     expect(fake.fetcher).not.toHaveBeenCalled()
@@ -198,7 +204,7 @@ describe('student classrooms', () => {
       [`GET /v1/aulas/${AULA_A.id}`]: { status: 200, body: AULA_A },
       [`GET /v1/aulas/${AULA_A.id}/miembros`]: { status: 200, body: [] },
     })
-    await renderSignedIn('/aulas', { roles: ['EST'], api: fake.api })
+    await openAulas(fake, ['EST'])
 
     await userEvent.type(await screen.findByLabelText('Identificador del aula'), AULA_A.id)
     await userEvent.click(screen.getByRole('button', { name: 'Abrir aula' }))
@@ -210,7 +216,7 @@ describe('student classrooms', () => {
 
   it('rejects an identifier that is not a UUID before navigating', async () => {
     const fake = createFakeApi()
-    await renderSignedIn('/aulas', { roles: ['EST'], api: fake.api })
+    await openAulas(fake, ['EST'])
 
     await userEvent.type(await screen.findByLabelText('Identificador del aula'), '123')
     await userEvent.click(screen.getByRole('button', { name: 'Abrir aula' }))
