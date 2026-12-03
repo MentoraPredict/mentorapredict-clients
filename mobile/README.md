@@ -54,6 +54,9 @@ modules B and C.
 The Android application is delivered as an APK built with Gradle in GitHub Actions
 ([`mobile-apk.yml`](../.github/workflows/mobile-apk.yml); ADR-0040, proposed; DOC-A-INF-07).
 
+The APK is built only for `arm64-v8a` (64-bit ARM), which shortens the build: **it does not
+install on 32-bit phones**.
+
 > **State:** the workflow is written. No signed build has been published yet: the signing key and the
 > GitHub environments are missing. The published application cannot sign in until MPC-620.
 
@@ -61,11 +64,11 @@ The Android application is delivered as an APK built with Gradle in GitHub Actio
 
 | Event | Build | Signature | Kept |
 | --- | --- | --- | --- |
-| Pull request that changes the workflow, its action, `app.json` or `package.json` of the application | Test | Debug key, no secrets | 5 days |
-| Manual run of the workflow | Test | Debug key, no secrets | 5 days |
+| Pull request to `qa` or `main` that changes `app.json` or `package.json` of the application, the APK workflow or the actions it uses (job of `ci.yml`) | Test | Debug key, no secrets | 5 days |
+| Manual run of `Móvil · APK` | Test | Debug key, no secrets | 5 days |
 | Merge into `qa` that changes the application or what it depends on | Pre-production | Team key | 30 days |
 | The same, merged into `main` | Production | Team key | 30 days |
-| Merge into `dev` | None | | |
+| Pull request to `dev`, or merge into it | None | | |
 
 Nothing is built unless the checks of [`ci.yml`](../.github/workflows/ci.yml) pass on the same
 commit.
@@ -125,7 +128,7 @@ Custody:
 ### Publish
 
 1. Merge `dev` into `qa` through a pull request.
-2. In **Actions, APK móvil**, open the run and download its artifact (it needs a GitHub account). It
+2. In **Actions, Móvil · APK**, open the run and download its artifact (it needs a GitHub account). It
    holds the APK and its checksum.
 3. Compare the checksum (`Get-FileHash <file>.apk -Algorithm SHA256`), copy the APK to the phone,
    allow the installation from that source and try it.

@@ -5,6 +5,11 @@ build/
 .next/
 .expo/
 coverage/
+
+# End to end tests (Playwright)
+dist-e2e/
+e2e-report/
+e2e-results/
 *.tsbuildinfo
 
 # Logs

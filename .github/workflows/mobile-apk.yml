@@ -1,24 +1,19 @@
-name: APK móvil
+name: Móvil · APK
 
-# Builds the Android APK with Gradle (ADR-0040, MPC-617). Nothing is built unless the checks of
-# ci.yml pass on the same commit.
-# - Pull request that touches the native side, or a manual run: test APK with the debug key, no secrets.
+# Delivers the Android APK built with Gradle (ADR-0040, MPC-617). Nothing is built unless the checks
+# of ci.yml pass on the same commit.
 # - Merge into qa or main: signed APK of pre-production or production. dev publishes nothing.
+# - Manual run: test APK with the debug key, no secrets.
+# The test APK of a pull request to qa or main is the job "6 · APK de prueba" of ci.yml.
 
 on:
-  pull_request:
-    branches: [dev, qa, main]
-    paths:
-      - .github/workflows/mobile-apk.yml
-      - .github/actions/android-apk/**
-      - mobile/app.json
-      - mobile/package.json
   push:
     branches: [qa, main]
     paths:
       - .github/workflows/ci.yml
       - .github/workflows/mobile-apk.yml
       - .github/actions/android-apk/**
+      - .github/actions/preparar-node/**
       - .github/scripts/app-version.sh
       - .github/scripts/release-tag.sh
       - mobile/**
@@ -32,10 +27,10 @@ on:
 permissions:
   contents: read
 
+# A publication is never cancelled halfway.
 concurrency:
   group: apk-${{ github.ref }}
-  # A publication is never cancelled halfway.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
@@ -43,14 +38,16 @@ env:
 
 jobs:
   # The merge into qa or main does not run ci.yml by itself, so it is called from here.
-  ci:
-    name: Pruebas previas
+  pruebas:
+    name: 1 · Pruebas previas
     uses: ./.github/workflows/ci.yml
+    with:
+      alcance: "@mentorapredict/mobile"
 
   prueba:
-    name: APK de prueba
-    needs: ci
-    if: github.event_name != 'push'
+    name: 2 · APK de prueba
+    needs: pruebas
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -69,8 +66,8 @@ jobs:
           retention-days: 5
 
   publicar:
-    name: APK firmado
-    needs: ci
+    name: 2 · APK firmado
+    needs: pruebas
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 60

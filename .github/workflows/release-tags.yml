@@ -1,4 +1,4 @@
-name: release-tags
+name: Versiones · Etiqueta y release
 
 # Creates the tag and the GitHub Release of each publication (DOC-GES-09).
 #   qa   -> release candidate vX.Y.Z-rc.N (pre-release)
@@ -25,13 +25,15 @@ permissions:
 
 jobs:
   release:
+    name: Crear la etiqueta y el release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Create the tag and the release
+      - name: Crear la etiqueta y el release
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.ref_name }}
