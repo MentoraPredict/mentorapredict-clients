@@ -28,7 +28,13 @@ pnpm check                                   # from the root: lint, typecheck, t
 ## Sign-in
 
 The real sign-in is **not available yet**: the Keycloak realm has no client for the application
-(MPC-615), and the sign-in itself is MPC-620.
+(MPC-615), the redirect sign-in is MPC-620, and identity-service has no route for a user name and a
+password (MPC-657).
+
+The screen of the methods is built (MPC-659). Only the active methods of the institution appear:
+local accounts and Active Directory are typed in a form inside the application, and Keycloak,
+Google, Microsoft and the other providers will open a window of the browser. While developing, the
+first screen shows it with every method as an example. A production build does not ask the server yet.
 
 While developing, the first screen offers a **test sign-in** with a choice of roles, and the screens
 answer with invented data that lives in memory. Nothing talks to a server. A production build does
