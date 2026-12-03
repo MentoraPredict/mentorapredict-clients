@@ -57,8 +57,8 @@ The Android application is delivered as an APK built with Gradle in GitHub Actio
 The APK is built only for `arm64-v8a` (64-bit ARM), which shortens the build: **it does not
 install on 32-bit phones**.
 
-> **State:** the workflow is written. No signed build has been published yet: the signing key and the
-> GitHub environments are missing. The published application cannot sign in until MPC-620.
+> **State:** the workflow is written. No signed build has been published yet. The published
+> application cannot sign in until MPC-620.
 
 ### What triggers a build
 
@@ -85,7 +85,7 @@ Nothing is written in the repository: both numbers are set on the runner.
 
 ### Environments and signing secrets
 
-Create them once in **Settings, Environments** of the repository, each limited to its branch
+They are in **Settings, Environments** of the repository. Limit each one to its branch
 (*Deployment branches and tags*, *Selected branches*).
 
 | Environment | Branch |
@@ -107,7 +107,9 @@ with the real sign-in (MPC-620).
 
 ### Signing key
 
-Create it once, **outside the repository** (`keytool` comes with the JDK):
+Create it once, **outside the repository** (`keytool` comes with the JDK). The step by step guide, in
+Spanish, with every question of `keytool` and what to answer, is in
+[`docs/android-signing.md`](../docs/android-signing.md). In short:
 
 ```powershell
 keytool -genkeypair -v -keystore "$HOME\mentorapredict-release.jks" -alias mentorapredict -keyalg RSA -keysize 2048 -validity 10000
