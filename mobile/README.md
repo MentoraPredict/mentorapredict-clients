@@ -51,10 +51,118 @@ modules B and C.
 
 ## Distribution
 
-**Not available yet** (MPC-617). The Android application will be a signed APK built with Gradle in
-GitHub Actions: merging into `qa` publishes the pre-production build and merging into `main` the
-production one (ADR-0040, proposed; DOC-A-INF-07). Over-the-air updates are postponed, so every
-change is a new APK. The signing key and its passwords never enter this repository.
+The Android application is delivered as an APK built with Gradle in GitHub Actions
+([`mobile-apk.yml`](../.github/workflows/mobile-apk.yml); ADR-0040, proposed; DOC-A-INF-07).
+
+> **State:** the workflow is written. No signed build has been published yet: the signing key and the
+> GitHub environments are missing. The published application cannot sign in until MPC-620.
+
+### What triggers a build
+
+| Event | Build | Signature | Kept |
+| --- | --- | --- | --- |
+| Pull request that changes the workflow, its action, `app.json` or `package.json` of the application | Test | Debug key, no secrets | 5 days |
+| Manual run of the workflow | Test | Debug key, no secrets | 5 days |
+| Merge into `qa` that changes the application or what it depends on | Pre-production | Team key | 30 days |
+| The same, merged into `main` | Production | Team key | 30 days |
+| Merge into `dev` | None | | |
+
+Nothing is built unless the checks of [`ci.yml`](../.github/workflows/ci.yml) pass on the same
+commit.
+
+### Version
+
+Nothing is written in the repository: both numbers are set on the runner.
+
+- **Version name:** from the tags of the repository (DOC-GES-09), calculated by
+  [`app-version.sh`](../.github/scripts/app-version.sh): `X.Y.Z-rc.N` on `qa` and `X.Y.Z` on `main`.
+  Commits that publish no version (`docs`, `ci`, `chore`...) keep the last stable one. Test builds,
+  and any build made before the first version, keep the version of `app.json`.
+- **Build number** (`versionCode`): the run number of the workflow, which only grows.
+
+### Environments and signing secrets
+
+Create them once in **Settings, Environments** of the repository, each limited to its branch
+(*Deployment branches and tags*, *Selected branches*).
+
+| Environment | Branch |
+| --- | --- |
+| `movil-preproduccion` | `qa` |
+| `movil-produccion` | `main` |
+
+| Name | Kind | Content |
+| --- | --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Secret | The keystore file, in base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | Secret | Password of the keystore |
+| `ANDROID_KEY_ALIAS` | Secret | Alias of the key (`mentorapredict`) |
+| `ANDROID_KEY_PASSWORD` | Secret | Password of the key. A PKCS12 keystore uses the same as the keystore |
+| `EXPO_PUBLIC_INSTITUTION_NAME` | Variable, optional | Public, see [`.env.example`](.env.example) |
+
+Both environments hold the same key: the two builds share the application ID, so a phone can be
+updated from one to the other. The server and sign-in addresses of each environment will be added
+with the real sign-in (MPC-620).
+
+### Signing key
+
+Create it once, **outside the repository** (`keytool` comes with the JDK):
+
+```powershell
+keytool -genkeypair -v -keystore "$HOME\mentorapredict-release.jks" -alias mentorapredict -keyalg RSA -keysize 2048 -validity 10000
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\mentorapredict-release.jks")) | Set-Clipboard
+```
+
+The second command copies the value of `ANDROID_KEYSTORE_BASE64`.
+
+Custody:
+
+- One person of the team is responsible for the key. **Not named yet** (MPC-637).
+- The file and its password are kept in a password manager, with a second copy in another place.
+  GitHub secrets cannot be read back, so they are not a backup.
+- If the key is lost, installed applications cannot be updated: they have to be uninstalled and
+  installed again.
+- If the key leaks, create a new one, replace the secrets in both environments and reinstall.
+
+### Publish
+
+1. Merge `dev` into `qa` through a pull request.
+2. In **Actions, APK móvil**, open the run and download its artifact (it needs a GitHub account). It
+   holds the APK and its checksum.
+3. Compare the checksum (`Get-FileHash <file>.apk -Algorithm SHA256`), copy the APK to the phone,
+   allow the installation from that source and try it.
+4. Merge `qa` into `main` through a pull request approved by the course instructor.
+
+### Roll back
+
+Android does not install a lower build number over a higher one, so a rollback is a new build:
+
+1. In a branch from `dev`, revert the faulty change and name the commit `fix(mobile): revert ...`.
+   The default message of `git revert` publishes no new version.
+2. Promote it to `qa` and `main`. The new APK installs over the faulty one and keeps its data.
+
+If it cannot wait, uninstall the application and install the previous APK (the data kept on the phone
+is lost). Artifacts expire after 30 days. **This procedure has not been tried yet.**
+
+### Build on your computer
+
+An alternative when GitHub Actions is not available. It needs JDK 17 and the Android SDK
+(`ANDROID_HOME`), for example from Android Studio, and several gigabytes of free memory and disk.
+
+```powershell
+pnpm install
+pnpm --filter @mentorapredict/mobile exec expo prebuild --platform android --no-install
+cd mobile/android
+.\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a"
+```
+
+On Linux or macOS use `./gradlew`. The APK is left in `android/app/build/outputs/apk/release/`,
+signed with the debug key: it is only for tests. `mobile/android/` is generated and ignored by Git;
+run `git status` afterwards and discard what `expo prebuild` changes in `package.json`. The full
+compilation has not been tried on a computer of the team.
+
+### Out of scope in this phase
+
+Google Play, the App Store, distribution on iOS and over-the-air updates (postponed, MPC-626): every
+change is a new APK.
 
 ## Icon
 

@@ -10,6 +10,8 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
+  # Other workflows run these checks before publishing (mobile-apk.yml).
+  workflow_call:
 
 permissions:
   contents: read
