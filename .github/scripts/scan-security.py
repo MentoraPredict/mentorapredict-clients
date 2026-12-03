@@ -1,8 +1,8 @@
-"""Runs the Trivy security gates on the repository and on a built OCI image (DOC-A-INF-07).
+"""Runs the Trivy security gates on the repository (DOC-A-INF-07).
 
 Usage:
   scan-security.py repo                      secrets in the files tracked by Git
-  scan-security.py image <oci.tar> [...]     vulnerabilities and secrets in a built image
+  scan-security.py dependencies              known vulnerabilities in the tracked lock files
   scan-security.py selftest                  proves that both gates block known bad input
 
 Exit code: 0 passed, 1 blocked by findings, 2 the scan could not be completed.
@@ -10,7 +10,6 @@ Exit code: 0 passed, 1 blocked by findings, 2 the scan could not be completed.
 
 import argparse
 import datetime
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,7 +19,6 @@ import shutil
 import string
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 
@@ -40,10 +38,6 @@ MAX_EXCEPTION_DAYS = 90
 SECTIONS = ("vulnerabilities", "secrets")
 REQUIRED_FIELDS = ("id", "statement", "expired_at")
 OPTIONAL_FIELDS = ("paths",)
-
-INDEX_TYPES = {"application/vnd.oci.image.index.v1+json",
-               "application/vnd.docker.distribution.manifest.list.v2+json"}
-
 
 class ScanError(Exception):
     """The scan could not be completed, so nothing can be considered safe."""
@@ -138,56 +132,6 @@ def ignore_file(exceptions: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def read_blob(layout: Path, digest: str) -> Path:
-    """Returns the file of a blob after checking that its content matches its digest."""
-    algorithm, _, value = digest.partition(":")
-    if algorithm != "sha256" or len(value) != 64 or set(value) - set("0123456789abcdef"):
-        raise ScanError(f"Unsupported digest: {digest!r}")
-    blob = layout / "blobs" / algorithm / value
-    with blob.open("rb") as stream:
-        actual = hashlib.file_digest(stream, "sha256").hexdigest()
-    if actual != value:
-        raise ScanError(f"Blob content does not match its digest: {digest}")
-    return blob
-
-
-def select_image(layout: Path, expected: str) -> str:
-    """Verifies the OCI layout, leaves only the linux/amd64 image in it and returns its digest."""
-    index_file = layout / "index.json"
-    roots = json.loads(index_file.read_text(encoding="utf-8"))["manifests"]
-    if len(roots) != 1:
-        raise ScanError("The OCI archive must contain exactly one build result.")
-    if expected and roots[0]["digest"] != expected:
-        raise ScanError(f"The archive is not the image that was built: {roots[0]['digest']}")
-
-    pending, images = list(roots), []
-    while pending:
-        descriptor = pending.pop()
-        # BuildKit stores provenance as extra manifests; they are not runnable images.
-        if descriptor.get("annotations", {}).get("vnd.docker.reference.type"):
-            continue
-        content = json.loads(read_blob(layout, descriptor["digest"]).read_text(encoding="utf-8"))
-        if descriptor["mediaType"] in INDEX_TYPES:
-            pending.extend(content["manifests"])
-        else:
-            images.append((descriptor, content))
-    if len(images) != 1:
-        raise ScanError(f"Expected exactly one image, found {len(images)}.")
-
-    descriptor, manifest = images[0]
-    config = json.loads(read_blob(layout, manifest["config"]["digest"]).read_text(encoding="utf-8"))
-    platform = f"{config.get('os')}/{config.get('architecture')}"
-    if platform != "linux/amd64":
-        raise ScanError(f"The image must be linux/amd64, not {platform}.")
-    for layer in manifest["layers"]:
-        read_blob(layout, layer["digest"])
-
-    # Trivy reads this copy of the layout. The manifest and its digest do not change.
-    index_file.write_text(json.dumps({"schemaVersion": 2, "manifests": [descriptor]}),
-                          encoding="utf-8")
-    return descriptor["digest"]
-
-
 def findings(report: dict) -> list[str]:
     """Describes each finding without including the value of any secret."""
     lines = []
@@ -211,13 +155,12 @@ def trivy(work: Path, command: str, args: list[str], target: str,
     report.unlink(missing_ok=True)
     (work / "ignore.yaml").write_text(ignore_file(exceptions or []), encoding="utf-8")
     ignore = ["--ignorefile", "/work/ignore.yaml"]
-    source = ["--input", target] if command == "image" else [target]
     docker = ["docker", "run", "--rm",
               "-v", f"{CACHE_VOLUME}:/root/.cache/trivy",
               "-v", f"{CONFIG}:/config:ro",
               "-v", f"{work}:/work",
               TRIVY_IMAGE, command, *args, *ignore,
-              "--format", "json", "--output", "/work/out/report.json", "--no-progress", *source]
+              "--format", "json", "--output", "/work/out/report.json", "--no-progress", target]
     if subprocess.run(docker, check=False).returncode != 0 or not report.is_file():
         raise ScanError("Trivy did not finish the scan.")
     return json.loads(report.read_text(encoding="utf-8"))
@@ -234,9 +177,8 @@ def gate(name: str, report: dict, reports: Path | None) -> bool:
     return not found
 
 
-def scan_repository(root: Path, work: Path, reports: Path | None,
-                    exceptions: list[dict]) -> bool:
-    """Scans the tracked files only, so local ignored files give the same result as in CI."""
+def copy_tracked(root: Path, work: Path) -> None:
+    """Copies the tracked files only, so local ignored files give the same result as in CI."""
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode("utf-8")
     copy = work / "repository"
     for name in filter(None, tracked.split("\0")):
@@ -244,31 +186,24 @@ def scan_repository(root: Path, work: Path, reports: Path | None,
         if source.is_file() and not source.is_symlink():
             (copy / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, copy / name)
+
+
+def scan_repository(root: Path, work: Path, reports: Path | None,
+                    exceptions: list[dict]) -> bool:
+    copy_tracked(root, work)
     report = trivy(work, "fs", SECRET_ARGS, "/work/repository", exceptions)
     return gate("repository-secrets", report, reports)
 
 
-def scan_image(archive: Path, expected: str, work: Path, reports: Path | None,
-               exceptions: list[dict]) -> bool:
-    layout = work / "layout"
-    with tarfile.open(archive) as tar:
-        tar.extractall(layout, filter="data")
-    digest = select_image(layout, expected)
-    with archive.open("rb") as stream:
-        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
-    identity = f"archive sha256:{checksum}\nbuild digest {expected or 'not provided'}\n" \
-               f"scanned linux/amd64 manifest {digest}\n"
-    print(identity, end="")
-    if reports:
-        reports.mkdir(parents=True, exist_ok=True)
-        (reports / "image-identity.txt").write_text(identity, encoding="utf-8")
-    # Both gates always run, so one execution reports every problem.
-    vulnerabilities = gate("image-vulnerabilities", trivy(
-        work, "image", VULNERABILITY_ARGS, "/work/layout", exceptions), reports)
-    image_secrets = gate("image-secrets", trivy(
-        work, "image", [*SECRET_ARGS, "--image-config-scanners", "secret"],
-        "/work/layout", exceptions), reports)
-    return vulnerabilities and image_secrets
+def scan_dependencies(root: Path, work: Path, reports: Path | None,
+                      exceptions: list[dict]) -> bool:
+    copy_tracked(root, work)
+    # Development dependencies too: the build tools run in CI and in the machines of the team.
+    report = trivy(work, "fs", [*VULNERABILITY_ARGS, "--include-dev-deps"], "/work/repository",
+                   exceptions)
+    if not any(result.get("Class") == "lang-pkgs" for result in report.get("Results") or []):
+        raise ScanError("Trivy did not analyse any lock file.")
+    return gate("repository-vulnerabilities", report, reports)
 
 
 def self_test(work: Path) -> bool:
@@ -296,10 +231,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("repo").add_argument("--reports", type=Path)
-    image = commands.add_parser("image")
-    image.add_argument("archive", type=Path)
-    image.add_argument("--expected-digest", default="")
-    image.add_argument("--reports", type=Path)
+    commands.add_parser("dependencies").add_argument("--reports", type=Path)
     commands.add_parser("selftest")
     args = parser.parse_args()
     try:
@@ -313,12 +245,11 @@ def main() -> int:
             work = Path(temp).resolve()
             if args.command == "repo":
                 passed = scan_repository(Path.cwd(), work, args.reports, exceptions)
-            elif args.command == "image":
-                passed = scan_image(args.archive, args.expected_digest, work, args.reports, exceptions)
+            elif args.command == "dependencies":
+                passed = scan_dependencies(Path.cwd(), work, args.reports, exceptions)
             else:
                 passed = self_test(work)
-    except (ScanError, OSError, ValueError, KeyError, tarfile.TarError,
-            subprocess.CalledProcessError) as error:
+    except (ScanError, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(f"Security scan not completed: {error}", file=sys.stderr)
         return 2
     return 0 if passed else 1

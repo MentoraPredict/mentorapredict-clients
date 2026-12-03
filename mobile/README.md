@@ -90,8 +90,8 @@ Create them once in **Settings, Environments** of the repository, each limited t
 
 | Environment | Branch |
 | --- | --- |
-| `movil-preproduccion` | `qa` |
-| `movil-produccion` | `main` |
+| `MOVIL-QA` | `qa` |
+| `MOVIL-PROD` | `main` |
 
 | Name | Kind | Content |
 | --- | --- | --- |

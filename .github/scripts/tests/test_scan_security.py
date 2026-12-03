@@ -1,7 +1,6 @@
-"""Checks the image identity verification and the findings summary. Docker is not needed."""
+"""Checks the security gates and their exceptions. Docker is not needed."""
 
 import datetime
-import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -15,68 +14,6 @@ SPEC = importlib.util.spec_from_file_location("scan_security", SCRIPT)
 assert SPEC and SPEC.loader
 SCAN = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SCAN)
-
-MANIFEST = "application/vnd.oci.image.manifest.v1+json"
-INDEX = "application/vnd.oci.image.index.v1+json"
-
-
-class ImageIdentityTest(unittest.TestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.layout = Path(temp.name)
-        (self.layout / "blobs" / "sha256").mkdir(parents=True)
-
-    def blob(self, content, media_type="application/octet-stream", **extra):
-        data = content if isinstance(content, bytes) else json.dumps(content).encode()
-        value = hashlib.sha256(data).hexdigest()
-        (self.layout / "blobs" / "sha256" / value).write_bytes(data)
-        return {"mediaType": media_type, "digest": f"sha256:{value}", "size": len(data), **extra}
-
-    def image(self, architecture="amd64"):
-        config = self.blob({"os": "linux", "architecture": architecture})
-        return self.blob({"config": config, "layers": [self.blob(b"layer " + architecture.encode())]},
-                         MANIFEST)
-
-    def write_index(self, *manifests):
-        (self.layout / "index.json").write_text(json.dumps({"manifests": list(manifests)}))
-
-    def test_accepts_the_built_image(self):
-        image = self.image()
-        self.write_index(image)
-        self.assertEqual(SCAN.select_image(self.layout, image["digest"]), image["digest"])
-
-    def test_skips_provenance_and_keeps_only_the_image(self):
-        image = self.image()
-        attestation = self.blob({"provenance": True}, MANIFEST, annotations={
-            "vnd.docker.reference.type": "attestation-manifest"})
-        index = self.blob({"manifests": [image, attestation]}, INDEX)
-        self.write_index(index)
-        self.assertEqual(SCAN.select_image(self.layout, index["digest"]), image["digest"])
-        written = json.loads((self.layout / "index.json").read_text())
-        self.assertEqual([m["digest"] for m in written["manifests"]], [image["digest"]])
-
-    def test_rejects_an_image_other_than_the_built_one(self):
-        self.write_index(self.image())
-        with self.assertRaisesRegex(SCAN.ScanError, "not the image that was built"):
-            SCAN.select_image(self.layout, "sha256:" + "0" * 64)
-
-    def test_rejects_a_modified_layer(self):
-        image = self.image()
-        self.write_index(image)
-        layer = hashlib.sha256(b"layer amd64").hexdigest()
-        (self.layout / "blobs" / "sha256" / layer).write_bytes(b"changed")
-        with self.assertRaisesRegex(SCAN.ScanError, "does not match its digest"):
-            SCAN.select_image(self.layout, image["digest"])
-
-    def test_rejects_another_architecture_and_several_images(self):
-        self.write_index(self.image("arm64"))
-        with self.assertRaisesRegex(SCAN.ScanError, "linux/amd64"):
-            SCAN.select_image(self.layout, "")
-        self.write_index(self.blob({"manifests": [self.image(), self.image("arm64")]}, INDEX))
-        with self.assertRaisesRegex(SCAN.ScanError, "exactly one image"):
-            SCAN.select_image(self.layout, "")
-
 
 class GateTest(unittest.TestCase):
     def test_report_without_findings_passes(self):
@@ -101,6 +38,27 @@ class GateTest(unittest.TestCase):
                 run.return_value.returncode = 1
                 with self.assertRaises(SCAN.ScanError):
                     SCAN.trivy(Path(temp), "fs", SCAN.SECRET_ARGS, "/work/repository")
+
+
+class DependenciesTest(unittest.TestCase):
+    def scan(self, results):
+        with patch.object(SCAN, "copy_tracked"), patch.object(SCAN, "trivy") as trivy:
+            trivy.return_value = {"Results": results}
+            return SCAN.scan_dependencies(Path("."), Path("."), None, [])
+
+    def test_lock_file_without_findings_passes(self):
+        self.assertTrue(self.scan([{"Target": "pnpm-lock.yaml", "Class": "lang-pkgs"}]))
+
+    def test_vulnerable_dependency_blocks(self):
+        self.assertFalse(self.scan([{
+            "Target": "pnpm-lock.yaml", "Class": "lang-pkgs", "Vulnerabilities": [{
+                "Severity": "HIGH", "VulnerabilityID": "CVE-1", "PkgName": "lib",
+                "InstalledVersion": "1", "FixedVersion": "2"}]}]))
+
+    def test_no_analysed_lock_file_is_an_error_and_not_a_pass(self):
+        with self.assertRaisesRegex(SCAN.ScanError, "did not analyse any lock file"):
+            self.scan([])
+
 
 class ExceptionsTest(unittest.TestCase):
     TODAY = datetime.date(2027, 1, 1)
