@@ -88,7 +88,7 @@ mentorapredict-clients/
 │   └── features/   feature folders: a/, b/ and c/ (one per module)
 ├── desktop/        desktop application (Electron, packages the web app)
 ├── site/           public site (Astro)
-├── packages/       core/ (code shared by web and mobile) and keycloak-theme/ (login theme)
+├── packages/       core/ (shared by web and mobile), e2e/ (end to end tests) and keycloak-theme/
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
@@ -130,6 +130,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm check     # lint, typecheck, test and build
+pnpm e2e       # end to end tests with Playwright (docs/testing.md)
 pnpm dev
 ```
 
@@ -139,9 +140,10 @@ its output in `dist/`; an application that writes elsewhere must declare it in `
 
 ## Continuous integration
 
-Every pull request to `dev`, `qa` and `main`, and every merge into `dev`, runs `pnpm check` and a
-secret scan ([`ci.yml`](.github/workflows/ci.yml)). It keeps the pnpm store and the Turborepo results
-between runs, so a task runs again only when its inputs change (a `README.md` is not an input).
+Every pull request to `dev`, `qa` and `main`, and every merge into `dev`, runs
+[`ci.yml`](.github/workflows/ci.yml): a secret scan and, only for the applications that the change
+affects, ESLint, type check, tests and build. End to end tests run before a release and every night.
+See [continuous integration](docs/ci.md) and [testing](docs/testing.md).
 
 On a computer with little memory, `pnpm check --concurrency=1` runs one task at a time.
 

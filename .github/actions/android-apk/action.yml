@@ -32,25 +32,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-      with:
-        node-version-file: .nvmrc
-    - name: Activar la versión de pnpm de package.json
-      shell: bash
-      run: corepack enable
-    - name: Ubicar el almacén de pnpm
-      id: pnpm
-      shell: bash
-      run: echo "almacen=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-    - name: Recuperar las dependencias descargadas
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ steps.pnpm.outputs.almacen }}
-        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-        restore-keys: pnpm-${{ runner.os }}-
-    - name: Instalar las dependencias del archivo de bloqueo
-      shell: bash
-      run: pnpm install --frozen-lockfile
+    - uses: ./.github/actions/preparar-node
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
@@ -133,12 +115,13 @@ runs:
         ANDROID_KEYSTORE_PASSWORD: ${{ inputs.contrasena-almacen }}
         ANDROID_KEY_ALIAS: ${{ inputs.alias }}
         ANDROID_KEY_PASSWORD: ${{ inputs.contrasena-clave }}
-      # Only the architectures of phones: it halves the compilation time and the size.
+      # Only 64-bit ARM: the native code is compiled once and the APK is smaller. The build cache
+      # reuses tasks of earlier builds when the cache of Gradle is restored.
       run: |
         # An empty variable would leave the application without the name of the institution.
         if [ -z "${EXPO_PUBLIC_INSTITUTION_NAME:-}" ]; then unset EXPO_PUBLIC_INSTITUTION_NAME; fi
-        ./gradlew assembleRelease --no-daemon \
-          -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
+        ./gradlew assembleRelease --no-daemon --build-cache \
+          -PreactNativeArchitectures=arm64-v8a \
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
 
     - name: Borrar la clave del ejecutor

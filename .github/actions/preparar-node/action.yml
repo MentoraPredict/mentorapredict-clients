@@ -1,0 +1,25 @@
+name: Preparar Node y pnpm
+description: Instala Node de .nvmrc, el pnpm de package.json y las dependencias del archivo de bloqueo.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version-file: .nvmrc
+    - name: Activar la versión de pnpm de package.json
+      shell: bash
+      run: corepack enable
+    - name: Ubicar el almacén de pnpm
+      id: pnpm
+      shell: bash
+      run: echo "almacen=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - name: Recuperar las dependencias descargadas
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm.outputs.almacen }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-${{ runner.os }}-
+    - name: Instalar las dependencias del archivo de bloqueo
+      shell: bash
+      run: pnpm install --frozen-lockfile
