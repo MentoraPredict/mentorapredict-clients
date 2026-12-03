@@ -47,6 +47,33 @@ Signing in does not go through `identity-service`: the browser is redirected to 
 back with a code. From then on, a call to the API will carry the access token as a bearer token, and
 the server decides what is allowed.
 
+## Sign-in screen
+
+Only the active methods of the institution appear, in the order of the server
+(`GET /v1/login-methods`, MPC-658). The decision to draw our own form is
+screen option B of ADR-0038 (proposed). The ADR also makes the platform's own accounts the default
+method; the server still falls back to Keycloak, and so do the clients until it changes (MPC-657).
+
+| Method | What the screen shows | Works today |
+| --- | --- | --- |
+| Only Keycloak | The button «Iniciar sesión» | Yes |
+| Keycloak among others | A button that redirects | Yes |
+| Google, Microsoft, other OIDC or SAML | A button that redirects | No: identity-service cannot start it (MPC-612, MPC-613) |
+| Local accounts, Active Directory | A user name and password form; a choice when both are active | No: there is no route (MPC-657, MPC-283), so the form is disabled |
+
+The installation serves one institution, so the request names none and the build has no setting for
+it. `identity-service` does not offer that route yet (MPC-657; its contract still asks for the
+institution in the address). Until it does, or while it is not running, the screen says that the
+methods could not be read and offers Keycloak. Local accounts do not exist in the contract yet
+either: the clients expect the kind `LOCAL`.
+
+To see the screen with invented methods, only with the development server:
+<http://localhost:5173/?metodos=keycloak,google,microsoft,local,ad>. Remove names to see each
+combination. Nothing is sent: every user name and password is rejected.
+
+Rules for the password: it goes in the body of a request over HTTPS, never in the address; it is not
+kept in the browser; the field is emptied after each attempt; a rejection never says why.
+
 ## Screens of identity
 
 | Screen | Path | Task | Server contract (services `dev`) |
