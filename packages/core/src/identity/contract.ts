@@ -17,6 +17,8 @@ export interface components {
     SessionRevocationResponse: { userId: string; revokedAt: string }
     UserRolesResponse: { userId: string; roles: string[] }
     AccessProviderKind: AccessProviderKind
+    LoginMethod: { id: string; kind: AccessProviderKind; name: string }
+    LoginMethodsResponse: { methods: components['schemas']['LoginMethod'][] }
     AccessProviderStatus: {
       id: string
       kind: AccessProviderKind
