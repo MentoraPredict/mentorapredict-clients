@@ -8,8 +8,17 @@
       "env": ["VITE_*", "EXPO_PUBLIC_*"],
       "outputs": ["dist/**"]
     },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "lint": {
+      "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "!**/README.md"]
+    },
+    "e2e": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["CI", "E2E_BASE_URL", "E2E_CHANNEL", "PLAYWRIGHT_BROWSERS_PATH"]
     },
     "typecheck": {
       "dependsOn": ["^build"],

@@ -1,0 +1,37 @@
+import { expect, expectAccessible, expectNoSideScroll, test } from '@mentorapredict/e2e/fixtures'
+import { signIn } from './support/identity'
+
+// Functional tests with a simulated sign-in and API: they cannot run against a deployed environment.
+test.skip(!!process.env.E2E_BASE_URL, 'needs the simulated sign-in')
+
+test('an administrator signs in and reaches the access providers', async ({ page }) => {
+  await page.route('**/api/v1/access-providers', (route) =>
+    route.fulfill({
+      json: {
+        providers: [
+          { id: 'a1111111-1111-4111-8111-111111111111', kind: 'KEYCLOAK', name: 'Cuentas propias', enabled: true, available: true },
+        ],
+      },
+    }),
+  )
+  await signIn(page, ['ADM'])
+
+  const applications = page.getByRole('region', { name: 'Aplicaciones' })
+  await expect(applications).toBeVisible()
+  await expectAccessible(page)
+
+  await applications.locator('a[href="/metodos-de-acceso"]').click()
+
+  await expect(page.getByRole('heading', { name: 'Métodos de acceso', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cuentas propias' })).toBeVisible()
+  await expectNoSideScroll(page)
+  await expectAccessible(page)
+})
+
+test('a teacher is not offered the administration of access', async ({ page }) => {
+  await signIn(page, ['DOC'])
+
+  const applications = page.getByRole('region', { name: 'Aplicaciones' })
+  await expect(applications).toBeVisible()
+  await expect(applications.locator('a[href="/metodos-de-acceso"]')).toHaveCount(0)
+})

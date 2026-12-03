@@ -1,3 +1,4 @@
+import e2e from '@mentorapredict/e2e/eslint'
 import js from '@eslint/js'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import reactHooks from 'eslint-plugin-react-hooks'
@@ -50,7 +51,7 @@ const featureRules = ['a', 'b', 'c'].map((feature) => ({
 }))
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage'] },
+  { ignores: ['dist', 'dist-e2e', 'coverage', 'e2e-report', 'e2e-results'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   jsxA11y.flatConfigs.recommended,
@@ -58,4 +59,5 @@ export default tseslint.config(
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   ...layerRules,
   ...featureRules,
+  ...e2e,
 )

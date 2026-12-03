@@ -1,0 +1,68 @@
+import type { Page, Route } from '@playwright/test'
+
+/*
+ * A simulated identity provider: the browser asks for it and the test answers. Nothing leaves the
+ * machine, and every person and identifier is invented. It checks the application, not Keycloak.
+ */
+
+export const ISSUER = 'http://idp.e2e.test/realms/mentora'
+
+const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64url')
+
+function token(roles: string[]) {
+  const now = Math.floor(Date.now() / 1000)
+  const claims = {
+    iss: ISSUER,
+    aud: 'mentora-web',
+    sub: 'aaaaaaaa-0000-4000-8000-000000000001',
+    tid: 'bbbbbbbb-0000-4000-8000-000000000002',
+    roles,
+    idp: 'propio',
+    iat: now,
+    exp: now + 3600,
+  }
+  return `${encode({ alg: 'RS256' })}.${encode(claims)}.unsigned`
+}
+
+const json = (route: Route, body: object) =>
+  route.fulfill({ json: body, headers: { 'Access-Control-Allow-Origin': '*' } })
+
+export async function simulateIdentity(page: Page, roles: string[]) {
+  await page.route(`${ISSUER}/**`, async (route) => {
+    const url = new URL(route.request().url())
+
+    if (url.pathname.endsWith('/openid-configuration')) {
+      return json(route, {
+        issuer: ISSUER,
+        authorization_endpoint: `${ISSUER}/auth`,
+        token_endpoint: `${ISSUER}/token`,
+        revocation_endpoint: `${ISSUER}/revoke`,
+        end_session_endpoint: `${ISSUER}/logout`,
+        jwks_uri: `${ISSUER}/certs`,
+      })
+    }
+    if (url.pathname.endsWith('/auth')) {
+      const back = new URL(url.searchParams.get('redirect_uri') ?? '')
+      back.searchParams.set('code', 'e2e-code')
+      back.searchParams.set('state', url.searchParams.get('state') ?? '')
+      return route.fulfill({
+        contentType: 'text/html',
+        // The empty icon keeps the browser from asking for one that does not exist.
+        body: `<!doctype html><link rel="icon" href="data:,"><script>location.replace(${JSON.stringify(back.href)})</script>`,
+      })
+    }
+    if (url.pathname.endsWith('/token')) {
+      const access = token(roles)
+      return json(route, { access_token: access, id_token: access, token_type: 'Bearer', expires_in: 3600, scope: 'openid' })
+    }
+    return json(route, {})
+  })
+}
+
+/** Opens the application and signs in as a person with those roles. */
+export async function signIn(page: Page, roles: string[]) {
+  await simulateIdentity(page, roles)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+  await page.getByRole('banner').waitFor()
+}
