@@ -141,8 +141,8 @@ its output in `dist/`; an application that writes elsewhere must declare it in `
 ## Continuous integration
 
 Every pull request to `dev`, `qa` and `main`, and every merge into `dev`, runs
-[`ci.yml`](.github/workflows/ci.yml): a secret scan and, only for the applications that the change
-affects, ESLint, type check, tests and build. End to end tests run before a release and every night.
+[`ci.yml`](.github/workflows/ci.yml): secret and dependency scans and, only for the applications that
+the change affects, ESLint, type check, tests and build. End to end tests run before a release.
 See [continuous integration](docs/ci.md) and [testing](docs/testing.md).
 
 On a computer with little memory, `pnpm check --concurrency=1` runs one task at a time.

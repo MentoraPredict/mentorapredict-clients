@@ -10,12 +10,19 @@ this repository and where each new test goes.
 | Static | Every package | ESLint, TypeScript | Each pull request | In place |
 | Unit | `packages/core`, `web`, `packages/keycloak-theme`, `mobile` | Vitest; Jest in `mobile` | Each pull request | In place |
 | Component (screens with a simulated API) | `web`, `mobile`, `packages/keycloak-theme` | Testing Library | Each pull request | In place |
-| Functional and end to end, with accessibility | `web/e2e` | Playwright and axe | Before a release, every night | Started |
+| Functional and end to end, with accessibility | `web/e2e` | Playwright and axe | Before a release | Started |
 | Smoke after a deployment | The tests tagged `@smoke` | Playwright with `E2E_BASE_URL` | Each deployment | Ready; nothing is deployed yet |
 | Contract with the services | | Pact (DOC-CAL-03, section 3.1) | Each pull request | Pending |
 | Integration with real services | | Playwright on a shared environment | After a merge, every night | Pending: needs that environment |
 | End to end on a phone | `mobile` | Maestro | Every night, before a release | Pending: needs the real sign-in (MPC-620) and an emulator |
 | End to end on the desktop | `desktop` | Playwright for Electron | Every night, before a release | Pending: the application does not exist yet |
+
+## Coverage
+
+`pnpm test` fails in [`packages/core`](../packages/core) when less than 80 % of its lines,
+statements, functions or branches run
+([`vitest.config.ts`](../packages/core/vitest.config.ts)). Both applications depend on that code.
+The other packages do not measure coverage yet.
 
 ## Commands
 
