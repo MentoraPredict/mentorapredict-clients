@@ -4,8 +4,28 @@ export interface Session {
   claims: AccessClaims
 }
 
+export type SignInResult =
+  | { status: 'signed-in'; session: Session }
+  /** The person closed the window of the browser. */
+  | { status: 'cancelled' }
+  /** The provider answered, and did not sign in. */
+  | { status: 'failed' }
+  /** The provider did not answer. */
+  | { status: 'unavailable' }
+
+export type ResumeResult =
+  | { status: 'signed-in'; session: Session }
+  /** There is no session kept on the phone, or the provider no longer accepts it. */
+  | { status: 'none' }
+  /** The session is kept, but the provider did not answer. */
+  | { status: 'unavailable' }
+
 export interface AuthClient {
-  signIn(roles: readonly string[]): Promise<Session>
+  /** `roles` only matters to the test sign-in: a real token brings its own. */
+  signIn(roles?: readonly string[]): Promise<SignInResult>
+  /** Recovers the session kept from the last time the application was open. */
+  resume(): Promise<ResumeResult>
   signOut(): Promise<void>
+  /** Null without a session. Rejects when the token cannot be renewed because nothing answers. */
   getAccessToken(): Promise<string | null>
 }

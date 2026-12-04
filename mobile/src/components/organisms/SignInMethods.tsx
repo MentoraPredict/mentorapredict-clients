@@ -11,6 +11,8 @@ interface SignInMethodsProps {
   methods: LoginMethod[]
   /** Null while identity-service has no route for a user name and a password (MPC-657). */
   password: PasswordSignIn | null
+  /** Opens the sign-in of Keycloak. Without it, its button only says that it is not available. */
+  keycloak?: { open: () => void; busy: boolean }
 }
 
 const FAILURES = {
@@ -19,10 +21,10 @@ const FAILURES = {
 } as const
 
 /**
- * Local accounts and Active Directory are typed inside the application. The other providers will
- * open a window of the browser (MPC-620).
+ * Local accounts and Active Directory are typed inside the application. The other providers open a
+ * window of the browser: today only Keycloak can (MPC-620).
  */
-export function SignInMethods({ methods, password }: SignInMethodsProps) {
+export function SignInMethods({ methods, password, keycloak }: SignInMethodsProps) {
   const plan = planSignIn(methods)
   const onlyKeycloak = methods.length === 1 && methods[0]!.kind === 'KEYCLOAK'
   const [pending, setPending] = useState<string | null>(null)
@@ -34,7 +36,13 @@ export function SignInMethods({ methods, password }: SignInMethodsProps) {
           key={method.id}
           label={onlyKeycloak ? 'Iniciar sesión' : `Continuar con ${method.name}`}
           variant={onlyKeycloak ? 'primary' : 'secondary'}
-          onPress={() => setPending(method.name)}
+          busy={method.kind === 'KEYCLOAK' && keycloak?.busy}
+          onPress={() => {
+            // identity-service cannot start the redirect of the other providers yet (MPC-612, MPC-613).
+            if (method.kind !== 'KEYCLOAK' || !keycloak) return setPending(method.name)
+            setPending(null)
+            keycloak.open()
+          }}
         />
       ))}
       {pending !== null && (

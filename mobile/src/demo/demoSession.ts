@@ -1,22 +1,25 @@
 import type { AuthClient } from '@/auth/authClient'
 
-/**
- * Development only. The real sign-in waits for the mobile client of the Keycloak realm (MPC-615),
- * and is built in MPC-620. Nothing here talks to a server.
- */
+/** Development only: a test sign-in with a choice of roles. Nothing here talks to a server. */
 export function createDemoAuthClient(): AuthClient {
   let signedIn = false
   return {
-    async signIn(roles) {
+    async signIn(roles = []) {
       signedIn = true
       return {
-        claims: {
-          sub: 'aaaaaaaa-0000-4000-8000-000000000001',
-          tid: 'bbbbbbbb-0000-4000-8000-000000000002',
-          roles: [...roles],
-          idp: 'prueba',
+        status: 'signed-in',
+        session: {
+          claims: {
+            sub: 'aaaaaaaa-0000-4000-8000-000000000001',
+            tid: 'bbbbbbbb-0000-4000-8000-000000000002',
+            roles: [...roles],
+            idp: 'prueba',
+          },
         },
       }
+    },
+    async resume() {
+      return { status: 'none' }
     },
     async signOut() {
       signedIn = false

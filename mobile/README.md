@@ -31,18 +31,40 @@ pnpm check                                   # from the root: lint, typecheck, t
 
 ## Sign-in
 
-The real sign-in is **not available yet**: the Keycloak realm has no client for the application
-(MPC-615), the redirect sign-in is MPC-620, and identity-service has no route for a user name and a
-password (MPC-657).
+Authorization code with **PKCE** in the browser of the phone (MPC-620). The application never sees
+the password typed in Keycloak and has no client secret. The access token stays in memory; only the
+refresh token is kept, in the secure store of the phone (Keystore or Keychain), and it is replaced
+each time it is used. The session comes back when the application is opened again. Signing out revokes
+the refresh token and empties the store, and the next sign-in asks for the account again.
 
-The screen of the methods is built (MPC-659). Only the active methods of the institution appear:
-local accounts and Active Directory are typed in a form inside the application, and Keycloak,
-Google, Microsoft and the other providers will open a window of the browser. While developing, the
-first screen shows it with every method as an example. A production build does not ask the server yet.
+It needs `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`: copy
+[`.env.example`](.env.example) to `mobile/.env` and remove the `#` of those lines. Restart Expo after
+changing them. A production build only accepts HTTPS addresses.
 
-While developing, the first screen offers a **test sign-in** with a choice of roles, and the screens
-answer with invented data that lives in memory. Nothing talks to a server. A production build does
-not contain it, and shows that the sign-in is not available.
+### Client of Keycloak
+
+The realm needs a client for the application, which belongs to `mentorapredict-services` (MPC-615):
+
+| Setting | Value |
+| --- | --- |
+| Client ID | `mentora-mobile` (proposed in MPC-615) |
+| Type | Public, standard flow, PKCE `S256` required |
+| Redirect URI of an installed build | `mentorapredict://callback` |
+| Redirect URI of Expo Go over USB, **only in the local realm** | `exp://127.0.0.1:8082/--/callback` |
+| Claims | The same as `mentora-web`: audience `mentora-api`, `roles`, `tid`, `idp` |
+| Refresh token | Rotated, and its reuse revokes the session |
+
+> **State:** the client is not in the local realm yet, so the sign-in has been verified only with
+> tests, not against a server.
+
+A user name and a password typed in the application (local accounts, Active Directory) wait for
+MPC-657, and Google, Microsoft and the other providers for MPC-612 or MPC-613.
+
+### Test sign-in
+
+While developing **without** those two settings, the first screen offers a test sign-in with a choice
+of roles, and the screens answer with invented data that lives in memory. Nothing talks to a server. A
+production build does not contain it.
 
 ## Scope on a phone
 
@@ -67,8 +89,7 @@ The Android application is delivered as an APK built with Gradle in GitHub Actio
 The APK is built only for `arm64-v8a` (64-bit ARM), which shortens the build: **it does not
 install on 32-bit phones**.
 
-> **State:** the workflow is written. No signed build has been published yet. The published
-> application cannot sign in until MPC-620.
+> **State:** the workflow is written. No signed build has been published yet.
 
 ### What triggers a build
 
@@ -110,10 +131,11 @@ They are in **Settings, Environments** of the repository. Limit each one to its 
 | `ANDROID_KEY_ALIAS` | Secret | Alias of the key (`mentorapredict`) |
 | `ANDROID_KEY_PASSWORD` | Secret | Password of the key. A PKCS12 keystore uses the same as the keystore |
 | `EXPO_PUBLIC_INSTITUTION_NAME` | Variable, optional | Public, see [`.env.example`](.env.example) |
+| `EXPO_PUBLIC_OIDC_ISSUER` | Variable | Public: HTTPS address of the realm. Without it the build cannot sign in |
+| `EXPO_PUBLIC_OIDC_CLIENT_ID` | Variable | Public: client of the application |
 
 Both environments hold the same key: the two builds share the application ID, so a phone can be
-updated from one to the other. The server and sign-in addresses of each environment will be added
-with the real sign-in (MPC-620).
+updated from one to the other.
 
 ### Signing key
 
@@ -208,7 +230,7 @@ src/
 ├── screens/      Screens of the shell, which belongs to module A.
 ├── components/   Atomic design: atoms, molecules, organisms, templates (ESLint checks the layers).
 ├── navigation/   Catalogue of sections and the applications of each role.
-├── auth/         The sign-in and the API client.
+├── auth/         The sign-in with PKCE, the secure store and the API client.
 ├── demo/         Test sign-in and invented data, only while developing.
 └── theme/        Design tokens (DOC-UXD-03).
 features/
