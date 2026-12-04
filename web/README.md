@@ -20,6 +20,7 @@ Copy-Item .env.example .env.local
 pnpm install
 
 # 3. A fictitious user, with the roles that you want to try. It prints the password once.
+#    To use identity-service too, add --tid (see "Screens of identity").
 node web/scripts/dev-user.mjs --roles ADM,DOC
 
 # 4. The web, on http://localhost:5173 (the port that Keycloak accepts).
@@ -97,6 +98,17 @@ contract. `scripts/generate-api.mjs` is meant to replace them with generated typ
 To call a real service, start it in `mentorapredict-services`
 (`docker compose up -d --build identity-service`, port 8081). The development server forwards
 `/api` to it, because the service does not allow other origins.
+
+The service serves one installation, and a token only grants its role when its `tid` claim is the
+identifier of that installation. The test user needs it, or the protected routes answer `403`. With
+the service running, in `mentorapredict-services`:
+
+```powershell
+$tid = docker compose exec -T identity-postgres psql -U identity_local_admin -d identity -tAc "select institution_id from idn.installation"
+node ..\Mentorapredict-clients\web\scripts\dev-user.mjs --roles ADM,DOC --tid $tid
+```
+
+A user created without `--tid` does not work with the service: delete it and create it again.
 
 ## Structure
 
