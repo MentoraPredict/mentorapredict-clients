@@ -3,7 +3,11 @@
 // The realm of mentorapredict-services has no users, so without one nobody can sign in.
 //
 //   node web/scripts/dev-user.mjs --roles ADM,DOC
+//   node web/scripts/dev-user.mjs --roles ADM,DOC --tid <identifier of the installation>
 //   node web/scripts/dev-user.mjs --delete dev-abc123
+//
+// identity-service only grants the roles when --tid is the identifier of its installation (see its
+// README). Without --tid the user gets an invented one, enough to try the web without that service.
 //
 // It reads the local administrator from the environment (KEYCLOAK_ADMIN_USERNAME and
 // KEYCLOAK_ADMIN_PASSWORD) or from the .env of mentorapredict-services (--env <path>, or ../
@@ -20,6 +24,7 @@ const ROLES = ['ADM', 'AUT', 'SEC', 'INS', 'DOC', 'EST', 'REP', 'DEC', 'FIN', 'C
 const { values } = parseArgs({
   options: {
     roles: { type: 'string', default: 'ADM' },
+    tid: { type: 'string' },
     env: { type: 'string' },
     url: { type: 'string' },
     delete: { type: 'string' },
@@ -54,6 +59,14 @@ if (unknown.length > 0) {
   console.error(`Unknown roles: ${unknown.join(', ')}. Use: ${ROLES.join(', ')}.`)
   process.exit(1)
 }
+
+// An empty value is rejected too: it means that reading the identifier failed.
+const installation = values.tid?.trim().toLowerCase()
+if (installation !== undefined && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(installation)) {
+  console.error('--tid must be the identifier of the installation, a UUID.')
+  process.exit(1)
+}
+const tid = installation ?? randomUUID()
 
 const request = async (path, init = {}, token) => {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -107,7 +120,7 @@ const created = await request(
       enabled: true,
       emailVerified: true,
       // The institution of the token. Only administrators can edit it.
-      attributes: { tid: [randomUUID()] },
+      attributes: { tid: [tid] },
       credentials: [{ type: 'password', value: password, temporary: false }],
     }),
   },
@@ -129,6 +142,7 @@ console.log(`
 User:      ${username}
 Password:  ${password}
 Roles:     ${roles.join(', ')}
+Tid:       ${tid}${installation ? '' : ' (invented: identity-service will answer 403, see --tid)'}
 
 Sign in at http://localhost:5173. To delete it:
   node web/scripts/dev-user.mjs --delete ${username}

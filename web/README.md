@@ -20,11 +20,15 @@ Copy-Item .env.example .env.local
 pnpm install
 
 # 3. A fictitious user, with the roles that you want to try. It prints the password once.
+#    To use identity-service too, add --tid (see "Screens of identity").
 node web/scripts/dev-user.mjs --roles ADM,DOC
 
 # 4. The web, on http://localhost:5173 (the port that Keycloak accepts).
 pnpm --filter @mentorapredict/web dev
 ```
+
+Without `identity-service`, the sign-in screen says that the methods could not be read and offers
+Keycloak. To start it too, see [Screens of identity](#screens-of-identity).
 
 To stop Keycloak: `docker compose --profile keycloak stop keycloak keycloak-postgres` in
 `mentorapredict-services`. Other commands:
@@ -44,8 +48,9 @@ The web talks to two different things, and never to Active Directory or a databa
 | **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access providers and sessions. It validates the token that Keycloak issued. | See [Screens of identity](#screens-of-identity) |
 
 Signing in does not go through `identity-service`: the browser is redirected to Keycloak and comes
-back with a code. From then on, a call to the API will carry the access token as a bearer token, and
-the server decides what is allowed.
+back with a code. The sign-in screen only asks `identity-service` which methods are active. After
+signing in, a call to the API carries the access token as a bearer token, and the server decides
+what is allowed.
 
 ## Sign-in screen
 
@@ -62,10 +67,12 @@ method; the server still falls back to Keycloak, and so do the clients until it 
 | Local accounts, Active Directory | A user name and password form; a choice when both are active | No: there is no route (MPC-657, MPC-283), so the form is disabled |
 
 The installation serves one institution, so the request names none and the build has no setting for
-it. `identity-service` does not offer that route yet (MPC-657; its contract still asks for the
-institution in the address). Until it does, or while it is not running, the screen says that the
-methods could not be read and offers Keycloak. Local accounts do not exist in the contract yet
-either: the clients expect the kind `LOCAL`.
+it. `identity-service` offers the route without a token (MPC-660). While the service cannot be
+reached, the screen says that the methods could not be read and offers Keycloak.
+
+The service only returns the kinds of its `IDN_ACCESS_PROVIDERS_AVAILABLE` setting (`KEYCLOAK` by
+default), even when an administrator has enabled others. Local accounts do not exist in its contract
+yet: the clients expect the kind `LOCAL` (MPC-657).
 
 To see the screen with invented methods, only with the development server:
 <http://localhost:5173/?metodos=keycloak,google,microsoft,local,ad>. Remove names to see each
@@ -97,6 +104,17 @@ contract. `scripts/generate-api.mjs` is meant to replace them with generated typ
 To call a real service, start it in `mentorapredict-services`
 (`docker compose up -d --build identity-service`, port 8081). The development server forwards
 `/api` to it, because the service does not allow other origins.
+
+The service serves one installation, and a token only grants its role when its `tid` claim is the
+identifier of that installation. The test user needs it, or the protected routes answer `403`. With
+the service running, in `mentorapredict-services`:
+
+```powershell
+$tid = docker compose exec -T identity-postgres psql -U identity_local_admin -d identity -tAc "select institution_id from idn.installation"
+node ..\Mentorapredict-clients\web\scripts\dev-user.mjs --roles ADM,DOC --tid $tid
+```
+
+A user created without `--tid` does not work with the service: delete it and create it again.
 
 ## Structure
 
