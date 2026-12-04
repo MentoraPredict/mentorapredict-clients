@@ -27,7 +27,21 @@ function token(roles: string[]) {
 const json = (route: Route, body: object) =>
   route.fulfill({ json: body, headers: { 'Access-Control-Allow-Origin': '*' } })
 
+/**
+ * The sign-in screen asks identity-service for its methods, and the tests have no service to answer.
+ * A deployed environment (E2E_BASE_URL) answers by itself.
+ */
+export async function simulateLoginMethods(page: Page) {
+  if (process.env.E2E_BASE_URL) return
+  await page.route('**/api/v1/login-methods', (route) =>
+    route.fulfill({
+      json: { methods: [{ id: 'c1111111-1111-4111-8111-111111111111', kind: 'KEYCLOAK', name: 'Cuentas propias' }] },
+    }),
+  )
+}
+
 export async function simulateIdentity(page: Page, roles: string[]) {
+  await simulateLoginMethods(page)
   await page.route(`${ISSUER}/**`, async (route) => {
     const url = new URL(route.request().url())
 
