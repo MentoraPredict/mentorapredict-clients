@@ -50,6 +50,45 @@ describe('roles of a user', () => {
   })
 })
 
+describe('answers of the server', () => {
+  const answering = (status: number) => jest.fn(async () => ({ ok: false, status, json: async () => ({}) }) as Response)
+  const consult = async (fetcher: typeof fetch) => {
+    await renderSignedIn(<UserRolesScreen />, ['ADM'], fetcher)
+    await fireEvent.changeText(await field(), DEMO_USER)
+    await press('Consultar')
+  }
+
+  it.each([
+    [401, 'La sesión no es válida'],
+    [403, 'No tiene permiso'],
+  ])('shows a %i without leaving the screen', async (status, title) => {
+    await consult(answering(status))
+
+    expect(await screen.findByText(title)).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Consultar' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Iniciar sesión de nuevo' }) !== null).toBe(status === 401)
+  })
+
+  it('says that the server does not answer, and repeats the request', async () => {
+    const fetcher = jest.fn(async (): Promise<Response> => Promise.reject(new TypeError('Network request failed')))
+    await consult(fetcher)
+
+    expect(await screen.findByText('El servidor no responde')).toBeOnTheScreen()
+    fetcher.mockClear()
+    await press('Repetir la solicitud')
+    expect(fetcher).toHaveBeenCalled()
+  })
+
+  it('shows a refused revocation', async () => {
+    await renderSignedIn(<RevokeSessionsScreen />, ['ADM'], answering(403))
+    await fireEvent.changeText(await field(), DEMO_USER)
+    await press('Continuar')
+    await press('Revocar todas las sesiones')
+
+    expect(await screen.findByText('No tiene permiso')).toBeOnTheScreen()
+  })
+})
+
 describe('support access', () => {
   it('is a preview that sends nothing', async () => {
     await renderSignedIn(<SupportApprovalScreen />)

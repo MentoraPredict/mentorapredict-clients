@@ -20,7 +20,7 @@ const FAILURE_TEXTS: Partial<Record<string, { title: string; body: string }>> = 
   'not-found': { title: 'Usuario no encontrado', body: 'Su institución no tiene un usuario con ese identificador.' },
   unavailable: {
     title: 'No se pudo completar la revocación',
-    body: 'Puede que los tokens ya se rechacen, pero no se confirmó el cierre de las sesiones. Repita la solicitud: es seguro.',
+    body: 'El servidor no respondió. Puede que los tokens ya se rechacen, pero no se confirmó el cierre de las sesiones. Repita la solicitud: es seguro.',
   },
 }
 
