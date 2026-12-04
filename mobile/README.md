@@ -14,6 +14,10 @@ pnpm --filter @mentorapredict/mobile start
 
 Scan the QR code with Expo Go. If Windows asks, allow Node on private networks. `Ctrl+C` stops it.
 
+The development server of Expo uses port **8082**, not its default 8081: the local environment of
+`mentorapredict-services` publishes identity-service on 8081. Both scripts, `start` and `web`, set it,
+so the two can run at the same time.
+
 A preview in the browser (`pnpm --filter @mentorapredict/mobile web`) helps with the layout, but it
 does not show how a phone behaves.
 
