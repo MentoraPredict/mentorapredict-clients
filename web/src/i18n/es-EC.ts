@@ -55,7 +55,7 @@ export const messages = {
   },
   configError: {
     title: 'La aplicación no está configurada',
-    body: 'Faltan las variables VITE_OIDC_ISSUER y VITE_OIDC_CLIENT_ID. Copie .env.example a .env.local en la raíz del repositorio.',
+    body: 'Revise las variables VITE_OIDC_ISSUER y VITE_OIDC_CLIENT_ID. Una versión desplegada necesita además VITE_API_BASE_URL con una dirección https. En su equipo, copie .env.example a .env.local en la raíz del repositorio.',
   },
   platformAccount: {
     title: 'Su cuenta es de la plataforma',

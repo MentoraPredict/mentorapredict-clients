@@ -51,8 +51,11 @@ build. The addresses below are placeholders: the public addresses do not exist y
 | --- | --- |
 | `VITE_OIDC_ISSUER` | `https://auth.<domain>/realms/mentora`, the public address of Keycloak, equal to the `iss` claim of its tokens |
 | `VITE_OIDC_CLIENT_ID` | `mentora-web` |
-| `VITE_API_BASE_URL` | `https://api.<domain>`, the public address of the REST API; it must allow the origin of the web (CORS) |
+| `VITE_API_BASE_URL` | **Required.** `https://api.<domain>`, the public address of the REST API; it must allow the origin of the web (CORS) |
 | `VITE_INSTITUTION_NAME` | Name of the institution of the installation (optional) |
+
+A build that is not served from `localhost` shows a configuration error without an HTTPS address in
+`VITE_API_BASE_URL`: a static site has nothing behind `/api`.
 
 `IDENTITY_PROXY_TARGET` is only for the development server. The optional modules of the plan are not
 a setting of the build: the back end will provide them (MPC-655), and until then the web hides

@@ -103,7 +103,8 @@ contract. `scripts/generate-api.mjs` is meant to replace them with generated typ
 
 To call a real service, start it in `mentorapredict-services`
 (`docker compose up -d --build identity-service`, port 8081). The development server forwards
-`/api` to it, because the service does not allow other origins.
+`/api` to it, because the service does not allow other origins. `vite preview` forwards it too. A
+build served from any other name needs `VITE_API_BASE_URL` with the HTTPS address of the API.
 
 The service serves one installation, and a token only grants its role when its `tid` claim is the
 identifier of that installation. The test user needs it, or the protected routes answer `403`. With
