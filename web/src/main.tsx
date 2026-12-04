@@ -13,14 +13,16 @@ import { previewSignIn } from '@/dev/signInPreview'
 import { ConfigErrorPage } from '@/pages/SessionPages'
 import '@/styles/index.css'
 
-const config = readConfig(import.meta.env)
-const authClient = config.oidc ? createOidcAuthClient(config.oidc) : null
-const apiClient = authClient && createApiClient(config.apiBaseUrl, () => authClient.getAccessToken())
+const config = readConfig(import.meta.env, window.location.hostname)
+const { apiBaseUrl } = config
+// Without the sign-in or without the API there is nothing the application can do.
+const authClient = config.oidc && apiBaseUrl !== null ? createOidcAuthClient(config.oidc) : null
+const apiClient = authClient && createApiClient(apiBaseUrl!, () => authClient.getAccessToken())
 
 // Vite removes the preview and its invented methods from a build.
 const preview = import.meta.env.DEV ? previewSignIn(window.location.search) : null
 const signInOptions: SignInOptions = preview ?? {
-  loadMethods: () => fetchLoginMethods(config.apiBaseUrl),
+  loadMethods: apiBaseUrl === null ? null : () => fetchLoginMethods(apiBaseUrl),
   password: null, // identity-service has no route for it yet (MPC-657).
 }
 
