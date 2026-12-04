@@ -45,6 +45,14 @@ describe('createApiClient', () => {
     expect(fetcher).not.toHaveBeenCalled()
   })
 
+  it('reads a token that cannot be renewed as an unavailable service, not as a closed session', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+    const client = createApiClient(BASE, () => Promise.reject(new Error('offline')), fetcher)
+
+    expect(await client.send('GET', '/v1/roles')).toEqual({ ok: false, failure: 'unavailable', body: null })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it.each([
     [400, 'invalid'],
     [401, 'unauthenticated'],
