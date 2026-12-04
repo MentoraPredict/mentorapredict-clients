@@ -5,7 +5,8 @@ React Native with Expo (SDK 58), Expo Router and TypeScript.
 ## Run it on an Android phone
 
 You need Node 24 (`.nvmrc`) and, on the phone, the free **Expo Go** application. The phone and the
-computer must be on the same Wi-Fi network.
+computer must be on the same Wi-Fi network. To use the local backend, connect the phone by USB
+instead: see [Use the local backend](#use-the-local-backend).
 
 ```powershell
 pnpm install
@@ -13,6 +14,10 @@ pnpm --filter @mentorapredict/mobile start
 ```
 
 Scan the QR code with Expo Go. If Windows asks, allow Node on private networks. `Ctrl+C` stops it.
+
+The development server of Expo uses port **8082**, not its default 8081: the local environment of
+`mentorapredict-services` publishes identity-service on 8081. Both scripts, `start` and `web`, set it,
+so the two can run at the same time.
 
 A preview in the browser (`pnpm --filter @mentorapredict/mobile web`) helps with the layout, but it
 does not show how a phone behaves.
@@ -25,20 +30,86 @@ pnpm --filter @mentorapredict/mobile build   # exports the Android bundle to dis
 pnpm check                                   # from the root: lint, typecheck, test and build
 ```
 
+## Use the local backend
+
+The application calls identity-service with the token of the session. Over USB, `adb reverse` makes
+`localhost` of the phone (or of an emulator) point to your computer, so no address of your network is
+written anywhere and Keycloak keeps its issuer, `http://localhost:8180`.
+
+1. In `mentorapredict-services`, start identity-service and Keycloak:
+
+   ```bash
+   docker compose --profile keycloak up -d --build
+   ```
+
+2. Copy [`.env.example`](.env.example) to `mobile/.env` (ignored by Git) and remove the `#` of
+   `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`.
+3. On the phone, turn on **USB debugging** (developer options), connect the cable and accept the
+   computer. Then, in PowerShell:
+
+   ```powershell
+   $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+   & $adb devices                      # the phone must appear as "device"
+   & $adb reverse tcp:8081 tcp:8081    # identity-service
+   & $adb reverse tcp:8082 tcp:8082    # Expo
+   & $adb reverse tcp:8180 tcp:8180    # Keycloak
+   pnpm --filter @mentorapredict/mobile start --localhost
+   ```
+
+4. Press `a` in that terminal, or scan the QR code with Expo Go.
+
+`adb reverse` is lost when the cable is unplugged: run those lines again. Restart Expo after changing
+`mobile/.env`. To sign in, the realm needs the client described below, and the account the role `ADM`
+and the attribute `tid` for the screens of users.
+
+The preview in the browser cannot call identity-service, which does not allow other origins (CORS).
+
+| What you see | Likely cause |
+| --- | --- |
+| "Esta versión no tiene configurado el servidor" | `mobile/.env` is missing or Expo was not restarted |
+| "El servidor no responde" or "No pudimos consultar las formas de ingreso" | A container is down or the `adb reverse` lines are missing |
+| Keycloak shows an error of the client or of the redirect address | The client below is missing or has another redirect address |
+| "No tiene permiso" | The account does not have the role `ADM` |
+
 ## Sign-in
 
-The real sign-in is **not available yet**: the Keycloak realm has no client for the application
-(MPC-615), the redirect sign-in is MPC-620, and identity-service has no route for a user name and a
-password (MPC-657).
+Authorization code with **PKCE** in the browser of the phone (MPC-620). The application never sees
+the password typed in Keycloak and has no client secret. The access token stays in memory; only the
+refresh token is kept, in the secure store of the phone (Keystore or Keychain), and it is replaced
+each time it is used. The session comes back when the application is opened again. Signing out revokes
+the refresh token and empties the store, and the next sign-in asks for the account again.
 
-The screen of the methods is built (MPC-659). Only the active methods of the institution appear:
-local accounts and Active Directory are typed in a form inside the application, and Keycloak,
-Google, Microsoft and the other providers will open a window of the browser. While developing, the
-first screen shows it with every method as an example. A production build does not ask the server yet.
+It needs `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`
+([`.env.example`](.env.example)). A production build only accepts HTTPS addresses.
 
-While developing, the first screen offers a **test sign-in** with a choice of roles, and the screens
-answer with invented data that lives in memory. Nothing talks to a server. A production build does
-not contain it, and shows that the sign-in is not available.
+The first screen asks `GET /v1/login-methods` and shows only the active methods of the institution.
+When the server does not answer, it says so, offers to ask again and keeps the sign-in with Keycloak.
+
+### Client of Keycloak
+
+The realm needs a client for the application, which belongs to `mentorapredict-services` (MPC-615):
+
+| Setting | Value |
+| --- | --- |
+| Client ID | `mentora-mobile` (proposed in MPC-615) |
+| Type | Public, standard flow, PKCE `S256` required |
+| Redirect URI of an installed build | `mentorapredict://callback` |
+| Redirect URI of Expo Go over USB, **only in the local realm** | `exp://127.0.0.1:8082/--/callback` |
+| Claims | The same as `mentora-web`: audience `mentora-api`, `roles`, `tid`, `idp` |
+| Refresh token | Rotated, and its reuse revokes the session |
+
+> **State:** the client is not in the local realm yet, so the sign-in has been verified only with
+> tests, not against a server.
+
+A user name and a password typed in the application (local accounts, Active Directory) wait for
+MPC-657, and Google, Microsoft and the other providers for MPC-612 or MPC-613.
+
+### Test sign-in
+
+Only while developing, and only when asked for with `EXPO_PUBLIC_DEMO=true` in `mobile/.env`: the first
+screen offers a test sign-in with a choice of roles and a preview of every method, and the screens
+answer with invented data that lives in memory. Nothing talks to a server. A production build does not
+contain it.
 
 ## Scope on a phone
 
@@ -63,8 +134,7 @@ The Android application is delivered as an APK built with Gradle in GitHub Actio
 The APK is built only for `arm64-v8a` (64-bit ARM), which shortens the build: **it does not
 install on 32-bit phones**.
 
-> **State:** the workflow is written. No signed build has been published yet. The published
-> application cannot sign in until MPC-620.
+> **State:** the workflow is written. No signed build has been published yet.
 
 ### What triggers a build
 
@@ -106,10 +176,12 @@ They are in **Settings, Environments** of the repository. Limit each one to its 
 | `ANDROID_KEY_ALIAS` | Secret | Alias of the key (`mentorapredict`) |
 | `ANDROID_KEY_PASSWORD` | Secret | Password of the key. A PKCS12 keystore uses the same as the keystore |
 | `EXPO_PUBLIC_INSTITUTION_NAME` | Variable, optional | Public, see [`.env.example`](.env.example) |
+| `EXPO_PUBLIC_API_BASE_URL` | Variable | Public: HTTPS address of the API. Without it the build cannot sign in |
+| `EXPO_PUBLIC_OIDC_ISSUER` | Variable | Public: HTTPS address of the realm. Without it the build cannot sign in |
+| `EXPO_PUBLIC_OIDC_CLIENT_ID` | Variable | Public: client of the application |
 
 Both environments hold the same key: the two builds share the application ID, so a phone can be
-updated from one to the other. The server and sign-in addresses of each environment will be added
-with the real sign-in (MPC-620).
+updated from one to the other.
 
 ### Signing key
 
@@ -204,7 +276,7 @@ src/
 ├── screens/      Screens of the shell, which belongs to module A.
 ├── components/   Atomic design: atoms, molecules, organisms, templates (ESLint checks the layers).
 ├── navigation/   Catalogue of sections and the applications of each role.
-├── auth/         The sign-in and the API client.
+├── auth/         The sign-in with PKCE, the secure store and the API client.
 ├── demo/         Test sign-in and invented data, only while developing.
 └── theme/        Design tokens (DOC-UXD-03).
 features/

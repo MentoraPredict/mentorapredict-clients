@@ -1,13 +1,28 @@
 import type { AccessClaims } from '@mentorapredict/core/claims'
 import { resolveAccess, type InstitutionRole } from '@mentorapredict/core/roles'
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { ResumeResult } from '@/auth/authClient'
 import type { Services } from '@/auth/createSession'
+
+/** Why nobody is signed in, when there is something to say about it. */
+export type SignInProblem =
+  | 'failed'
+  | 'unavailable'
+  /** A session is kept on the phone and could not be recovered now. */
+  | 'not-resumed'
+  /** The account signed in, and has no role in an institution. */
+  | 'no-role'
 
 interface SessionValue {
   services: Services
   /** Null while nobody is signed in. */
   session: { claims: AccessClaims; roles: InstitutionRole[]; role: InstitutionRole } | null
-  signIn(roles: readonly string[]): Promise<void>
+  /** A session is being recovered, or the person is signing in. */
+  busy: 'resuming' | 'signing-in' | null
+  problem: SignInProblem | null
+  signIn(roles?: readonly string[]): Promise<void>
+  /** Tries again to recover the session kept on the phone. */
+  resume(): Promise<void>
   signOut(): Promise<void>
   chooseRole(role: InstitutionRole): void
 }
@@ -17,6 +32,18 @@ const SessionContext = createContext<SessionValue | null>(null)
 export function SessionProvider({ services, children }: { services: Services; children: ReactNode }) {
   const [claims, setClaims] = useState<AccessClaims | null>(null)
   const [chosen, setChosen] = useState<InstitutionRole | null>(null)
+  const [busy, setBusy] = useState<SessionValue['busy']>(services.auth ? 'resuming' : null)
+  const [problem, setProblem] = useState<SignInProblem | null>(null)
+
+  const keepResumed = useCallback((result: ResumeResult) => {
+    if (result.status === 'signed-in') setClaims(result.session.claims)
+    setProblem(result.status === 'unavailable' ? 'not-resumed' : null)
+    setBusy(null)
+  }, [])
+
+  useEffect(() => {
+    void services.auth?.resume().then(keepResumed, () => keepResumed({ status: 'unavailable' }))
+  }, [services, keepResumed])
 
   const value = useMemo<SessionValue>(() => {
     const access = claims ? resolveAccess(claims) : null
@@ -25,18 +52,33 @@ export function SessionProvider({ services, children }: { services: Services; ch
     return {
       services,
       session: claims && role ? { claims, roles, role } : null,
+      busy,
+      problem: claims && !role ? 'no-role' : problem,
       async signIn(requested) {
         if (!services.auth) return
-        setClaims((await services.auth.signIn(requested)).claims)
-        setChosen(null)
+        setBusy('signing-in')
+        setProblem(null)
+        const result = await services.auth.signIn(requested)
+        setBusy(null)
+        if (result.status === 'signed-in') {
+          setClaims(result.session.claims)
+          setChosen(null)
+        } else if (result.status !== 'cancelled') setProblem(result.status)
+      },
+      async resume() {
+        if (!services.auth) return
+        setBusy('resuming')
+        keepResumed(await services.auth.resume().catch((): ResumeResult => ({ status: 'unavailable' })))
       },
       async signOut() {
-        await services.auth?.signOut()
+        // The screens close at once: forgetting the session on the server can take longer.
         setClaims(null)
+        setProblem(null)
+        await services.auth?.signOut()
       },
       chooseRole: setChosen,
     }
-  }, [services, claims, chosen])
+  }, [services, claims, chosen, busy, problem, keepResumed])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

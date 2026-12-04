@@ -75,6 +75,9 @@ jobs:
     environment: ${{ github.ref_name == 'main' && 'MOVIL-PROD' || 'MOVIL-QA' }}
     env:
       EXPO_PUBLIC_INSTITUTION_NAME: ${{ vars.EXPO_PUBLIC_INSTITUTION_NAME }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+      EXPO_PUBLIC_OIDC_ISSUER: ${{ vars.EXPO_PUBLIC_OIDC_ISSUER }}
+      EXPO_PUBLIC_OIDC_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OIDC_CLIENT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

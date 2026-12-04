@@ -39,7 +39,13 @@ export function createApiClient(
 ): ApiClient {
   return {
     async send<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
-      const token = await getAccessToken()
+      let token: string | null
+      try {
+        token = await getAccessToken()
+      } catch {
+        // The token could not be renewed because nothing answers: the session is not over.
+        return { ok: false, failure: 'unavailable', body: null }
+      }
       // Without a token the call cannot succeed, and it is not sent without authentication.
       if (!token) return { ok: false, failure: 'unauthenticated', body: null }
 
