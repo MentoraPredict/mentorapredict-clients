@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { Text } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import type { AuthClient } from '@/auth/authClient'
+import type { Services } from '@/auth/createSession'
 import { SessionProvider, useSessionContext } from '@/workspace/SessionContext'
 import { SignInScreen } from './SignInScreen'
 
@@ -22,10 +23,10 @@ function Start() {
   return session ? <Text>Con sesión</Text> : <SignInScreen />
 }
 
-const open = (auth: AuthClient | null) =>
+const open = (auth: AuthClient | null, loadMethods: Services['loadMethods'] = null) =>
   render(
     <SafeAreaProvider initialMetrics={METRICS}>
-      <SessionProvider services={{ auth, api: createApiClient('', async () => null), demo: null }}>
+      <SessionProvider services={{ auth, api: createApiClient('', async () => null), loadMethods, demo: null }}>
         <Start />
       </SessionProvider>
     </SafeAreaProvider>,
@@ -82,5 +83,34 @@ describe('real sign-in', () => {
 
     expect(auth.signOut).toHaveBeenCalled()
     expect(screen.queryByText('Su cuenta no tiene un rol en la institución')).not.toBeOnTheScreen()
+  })
+})
+
+describe('methods of the institution', () => {
+  it('shows only the active ones that the server answers', async () => {
+    await open(fakeAuth(), async () => [
+      { id: '1', kind: 'OIDC', name: 'Google' },
+      { id: '2', kind: 'ACTIVE_DIRECTORY', name: 'Active Directory' },
+    ])
+
+    expect(await screen.findByRole('button', { name: 'Continuar con Google' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Iniciar sesión' })).not.toBeOnTheScreen()
+  })
+
+  it('says that the server does not answer, keeps Keycloak and asks again', async () => {
+    const load = jest
+      .fn<ReturnType<NonNullable<Services['loadMethods']>>, []>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue([{ id: '1', kind: 'KEYCLOAK', name: 'Cuentas propias' }])
+    await open(fakeAuth(), load)
+
+    expect(await screen.findByText('No pudimos consultar las formas de ingreso')).toBeOnTheScreen()
+    expect(await signInButton()).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a consultar' }))
+
+    expect(await signInButton()).toBeOnTheScreen()
+    expect(screen.queryByText('No pudimos consultar las formas de ingreso')).not.toBeOnTheScreen()
+    expect(load).toHaveBeenCalledTimes(2)
   })
 })

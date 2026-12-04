@@ -5,7 +5,8 @@ React Native with Expo (SDK 58), Expo Router and TypeScript.
 ## Run it on an Android phone
 
 You need Node 24 (`.nvmrc`) and, on the phone, the free **Expo Go** application. The phone and the
-computer must be on the same Wi-Fi network.
+computer must be on the same Wi-Fi network. To use the local backend, connect the phone by USB
+instead: see [Use the local backend](#use-the-local-backend).
 
 ```powershell
 pnpm install
@@ -29,6 +30,47 @@ pnpm --filter @mentorapredict/mobile build   # exports the Android bundle to dis
 pnpm check                                   # from the root: lint, typecheck, test and build
 ```
 
+## Use the local backend
+
+The application calls identity-service with the token of the session. Over USB, `adb reverse` makes
+`localhost` of the phone (or of an emulator) point to your computer, so no address of your network is
+written anywhere and Keycloak keeps its issuer, `http://localhost:8180`.
+
+1. In `mentorapredict-services`, start identity-service and Keycloak:
+
+   ```bash
+   docker compose --profile keycloak up -d --build
+   ```
+
+2. Copy [`.env.example`](.env.example) to `mobile/.env` (ignored by Git) and remove the `#` of
+   `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`.
+3. On the phone, turn on **USB debugging** (developer options), connect the cable and accept the
+   computer. Then, in PowerShell:
+
+   ```powershell
+   $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+   & $adb devices                      # the phone must appear as "device"
+   & $adb reverse tcp:8081 tcp:8081    # identity-service
+   & $adb reverse tcp:8082 tcp:8082    # Expo
+   & $adb reverse tcp:8180 tcp:8180    # Keycloak
+   pnpm --filter @mentorapredict/mobile start --localhost
+   ```
+
+4. Press `a` in that terminal, or scan the QR code with Expo Go.
+
+`adb reverse` is lost when the cable is unplugged: run those lines again. Restart Expo after changing
+`mobile/.env`. To sign in, the realm needs the client described below, and the account the role `ADM`
+and the attribute `tid` for the screens of users.
+
+The preview in the browser cannot call identity-service, which does not allow other origins (CORS).
+
+| What you see | Likely cause |
+| --- | --- |
+| "Esta versión no tiene configurado el servidor" | `mobile/.env` is missing or Expo was not restarted |
+| "El servidor no responde" or "No pudimos consultar las formas de ingreso" | A container is down or the `adb reverse` lines are missing |
+| Keycloak shows an error of the client or of the redirect address | The client below is missing or has another redirect address |
+| "No tiene permiso" | The account does not have the role `ADM` |
+
 ## Sign-in
 
 Authorization code with **PKCE** in the browser of the phone (MPC-620). The application never sees
@@ -37,9 +79,11 @@ refresh token is kept, in the secure store of the phone (Keystore or Keychain), 
 each time it is used. The session comes back when the application is opened again. Signing out revokes
 the refresh token and empties the store, and the next sign-in asks for the account again.
 
-It needs `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`: copy
-[`.env.example`](.env.example) to `mobile/.env` and remove the `#` of those lines. Restart Expo after
-changing them. A production build only accepts HTTPS addresses.
+It needs `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`
+([`.env.example`](.env.example)). A production build only accepts HTTPS addresses.
+
+The first screen asks `GET /v1/login-methods` and shows only the active methods of the institution.
+When the server does not answer, it says so, offers to ask again and keeps the sign-in with Keycloak.
 
 ### Client of Keycloak
 
@@ -62,9 +106,10 @@ MPC-657, and Google, Microsoft and the other providers for MPC-612 or MPC-613.
 
 ### Test sign-in
 
-While developing **without** those two settings, the first screen offers a test sign-in with a choice
-of roles, and the screens answer with invented data that lives in memory. Nothing talks to a server. A
-production build does not contain it.
+Only while developing, and only when asked for with `EXPO_PUBLIC_DEMO=true` in `mobile/.env`: the first
+screen offers a test sign-in with a choice of roles and a preview of every method, and the screens
+answer with invented data that lives in memory. Nothing talks to a server. A production build does not
+contain it.
 
 ## Scope on a phone
 
@@ -131,6 +176,7 @@ They are in **Settings, Environments** of the repository. Limit each one to its 
 | `ANDROID_KEY_ALIAS` | Secret | Alias of the key (`mentorapredict`) |
 | `ANDROID_KEY_PASSWORD` | Secret | Password of the key. A PKCS12 keystore uses the same as the keystore |
 | `EXPO_PUBLIC_INSTITUTION_NAME` | Variable, optional | Public, see [`.env.example`](.env.example) |
+| `EXPO_PUBLIC_API_BASE_URL` | Variable | Public: HTTPS address of the API. Without it the build cannot sign in |
 | `EXPO_PUBLIC_OIDC_ISSUER` | Variable | Public: HTTPS address of the realm. Without it the build cannot sign in |
 | `EXPO_PUBLIC_OIDC_CLIENT_ID` | Variable | Public: client of the application |
 

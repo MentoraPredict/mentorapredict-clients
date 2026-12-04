@@ -2,6 +2,7 @@ import type { LoginMethod } from '@mentorapredict/core/identity/signIn'
 import { INSTITUTION_ROLES, type BaseRole } from '@mentorapredict/core/roles'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useLoginMethods } from '@/auth/useLoginMethods'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
@@ -13,6 +14,7 @@ import { useSessionContext } from '@/workspace/SessionContext'
 const PROFILES: readonly BaseRole[][] = [['ADM'], ['DOC'], ['REP'], ['EST'], ['ADM', 'DOC']]
 const profileName = (roles: readonly BaseRole[]) => roles.map((role) => INSTITUTION_ROLES[role]).join(' y ')
 
+/** What the screen offers when the methods of the institution cannot be known, as the web does. */
 const KEYCLOAK_ONLY: LoginMethod[] = [{ id: 'keycloak', kind: 'KEYCLOAK', name: 'Keycloak' }]
 
 export function SignInScreen() {
@@ -32,14 +34,17 @@ export function SignInScreen() {
       ) : services.auth ? (
         <RealSignIn />
       ) : (
-        <Alert tone="info" title="El ingreso todavía no está disponible" body="Esta versión no tiene configurado el servidor de ingreso. Use la aplicación web mientras tanto." />
+        <Alert tone="info" title="El ingreso todavía no está disponible" body="Esta versión no tiene configurado el servidor. Use la aplicación web mientras tanto.">
+          {__DEV__ && <Text style={styles.note}>Desarrollo: configure mobile/.env como indica mobile/README.md.</Text>}
+        </Alert>
       )}
     </ScrollView>
   )
 }
 
 function RealSignIn() {
-  const { busy, problem, signIn, resume, signOut } = useSessionContext()
+  const { services, busy, problem, signIn, resume, signOut } = useSessionContext()
+  const { loading, failed, methods, retry } = useLoginMethods(services.loadMethods)
 
   if (busy === 'resuming') {
     return (
@@ -66,7 +71,20 @@ function RealSignIn() {
           <Button variant="secondary" label="Cerrar sesión" onPress={() => void signOut()} />
         </Alert>
       )}
-      <SignInMethods methods={KEYCLOAK_ONLY} password={null} keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }} />
+      {failed && (
+        <Alert tone="warning" title="No pudimos consultar las formas de ingreso" body="El servidor no responde. Revise su conexión.">
+          <Button variant="secondary" label="Volver a consultar" onPress={retry} />
+        </Alert>
+      )}
+      {loading ? (
+        <View style={styles.waiting} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={colors.brand} />
+          <Text style={styles.note}>Consultando las formas de ingreso…</Text>
+        </View>
+      ) : (
+        // identity-service has no route for a user name and a password yet (MPC-657).
+        <SignInMethods methods={methods ?? KEYCLOAK_ONLY} password={null} keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }} />
+      )}
     </>
   )
 }
