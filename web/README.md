@@ -27,6 +27,9 @@ node web/scripts/dev-user.mjs --roles ADM,DOC
 pnpm --filter @mentorapredict/web dev
 ```
 
+Without `identity-service`, the sign-in screen says that the methods could not be read and offers
+Keycloak. To start it too, see [Screens of identity](#screens-of-identity).
+
 To stop Keycloak: `docker compose --profile keycloak stop keycloak keycloak-postgres` in
 `mentorapredict-services`. Other commands:
 
@@ -45,8 +48,9 @@ The web talks to two different things, and never to Active Directory or a databa
 | **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access providers and sessions. It validates the token that Keycloak issued. | See [Screens of identity](#screens-of-identity) |
 
 Signing in does not go through `identity-service`: the browser is redirected to Keycloak and comes
-back with a code. From then on, a call to the API will carry the access token as a bearer token, and
-the server decides what is allowed.
+back with a code. The sign-in screen only asks `identity-service` which methods are active. After
+signing in, a call to the API carries the access token as a bearer token, and the server decides
+what is allowed.
 
 ## Sign-in screen
 
@@ -63,10 +67,12 @@ method; the server still falls back to Keycloak, and so do the clients until it 
 | Local accounts, Active Directory | A user name and password form; a choice when both are active | No: there is no route (MPC-657, MPC-283), so the form is disabled |
 
 The installation serves one institution, so the request names none and the build has no setting for
-it. `identity-service` does not offer that route yet (MPC-657; its contract still asks for the
-institution in the address). Until it does, or while it is not running, the screen says that the
-methods could not be read and offers Keycloak. Local accounts do not exist in the contract yet
-either: the clients expect the kind `LOCAL`.
+it. `identity-service` offers the route without a token (MPC-660). While the service cannot be
+reached, the screen says that the methods could not be read and offers Keycloak.
+
+The service only returns the kinds of its `IDN_ACCESS_PROVIDERS_AVAILABLE` setting (`KEYCLOAK` by
+default), even when an administrator has enabled others. Local accounts do not exist in its contract
+yet: the clients expect the kind `LOCAL` (MPC-657).
 
 To see the screen with invented methods, only with the development server:
 <http://localhost:5173/?metodos=keycloak,google,microsoft,local,ad>. Remove names to see each

@@ -61,7 +61,7 @@ const TIMEOUT_MS = 10_000
 
 /**
  * Methods that the sign-in screen offers. The route is public, so it goes without a token, and names
- * no institution: the installation serves one and the server knows which (MPC-657). Null when the
+ * no institution: the installation serves one and the server knows which (MPC-660). Null when the
  * methods cannot be known. A kind that this version does not know is left out.
  */
 export async function fetchLoginMethods(
