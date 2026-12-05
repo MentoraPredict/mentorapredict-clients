@@ -4,6 +4,10 @@ import { createMemoryTokenStore } from './tokenStore'
 
 const mockPrompt = jest.fn()
 const mockRequests: Record<string, unknown>[] = []
+let mockExpoGo = false
+
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), isRunningInExpoGo: () => mockExpoGo }))
+jest.mock('expo-constants', () => ({ expoConfig: { hostUri: '127.0.0.1:8082' } }))
 
 jest.mock('expo-auth-session', () => ({
   AuthRequest: class {
@@ -50,6 +54,7 @@ function client(kept: string | null = null) {
 
 beforeEach(() => {
   jest.resetAllMocks()
+  mockExpoGo = false
   mockRequests.length = 0
   discovery.mockResolvedValue(DOCUMENT)
   revoke.mockResolvedValue(true)
@@ -68,6 +73,19 @@ describe('sign-in', () => {
     expect(await store.read()).toBe('first')
     expect(await auth.getAccessToken()).toBe(jwt(CLAIMS))
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [false, 'mentorapredict://callback'],
+    [true, 'exp://127.0.0.1:8082/--/callback'],
+  ])('comes back to an address the running application can open (Expo Go: %s)', async (expoGo, address) => {
+    mockExpoGo = expoGo
+    exchange.mockResolvedValue(tokens('first'))
+
+    await client().auth.signIn()
+
+    expect(mockRequests[0]).toMatchObject({ redirectUri: address })
+    expect(exchange.mock.calls[0]![0]).toMatchObject({ redirectUri: address })
   })
 
   it.each(['cancel', 'dismiss'])('keeps nothing when the window ends with %s', async (type) => {

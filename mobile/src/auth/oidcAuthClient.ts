@@ -14,6 +14,8 @@ import {
   type DiscoveryDocument,
   type TokenResponse,
 } from 'expo-auth-session'
+import { isRunningInExpoGo } from 'expo'
+import Constants from 'expo-constants'
 import * as WebBrowser from 'expo-web-browser'
 import type { OidcConfig } from '@/config'
 import type { AuthClient, ResumeResult, Session, SignInResult } from './authClient'
@@ -35,12 +37,21 @@ function limited<T>(request: Promise<T>): Promise<T> {
 }
 
 /**
+ * `mentorapredict://callback` in an installed build, `exp://<address>/--/callback` in Expo Go.
+ * Expo Go cannot open the scheme of the application and, with SDK 58, makeRedirectUri returns it
+ * there too: its address is built from the development server.
+ */
+function returnAddress() {
+  const server = isRunningInExpoGo() ? Constants.expoConfig?.hostUri : undefined
+  return server ? `exp://${server}/--/callback` : makeRedirectUri({ scheme: 'mentorapredict', path: 'callback' })
+}
+
+/**
  * Authorization code with PKCE (S256) in the browser of the system (MPC-620). The access token stays
  * in memory; only the refresh token is kept, in the secure store of the phone.
  */
 export function createOidcAuthClient(config: OidcConfig, store: TokenStore): AuthClient {
-  // `mentorapredict://callback` in an installed build, `exp://<address>/--/callback` in Expo Go.
-  const redirectUri = makeRedirectUri({ scheme: 'mentorapredict', path: 'callback' })
+  const redirectUri = returnAddress()
   let discovered: DiscoveryDocument | null = null
   let access: { token: string; expiresAt: number } | null = null
   let renewal: Promise<ResumeResult> | null = null

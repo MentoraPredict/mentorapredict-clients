@@ -68,8 +68,10 @@ The preview in the browser cannot call identity-service, which does not allow ot
 | --- | --- |
 | "Esta versión no tiene configurado el servidor" | `mobile/.env` is missing or Expo was not restarted |
 | "El servidor no responde" or "No pudimos consultar las formas de ingreso" | A container is down or the `adb reverse` lines are missing |
-| Keycloak shows an error of the client or of the redirect address | The client below is missing or has another redirect address |
+| Keycloak shows an error of the client or of the redirect address | The client below is missing (a realm created before it must be recreated, see `mentorapredict-services`) or Expo was started without `--localhost` |
+| `Cannot find native module` when the project is opened again | Close Expo Go completely and open the project again |
 | "No tiene permiso" | The account does not have the role `ADM` |
+| "Usuario no encontrado" for an account of Keycloak | identity-service has no record of it: creating the account in Keycloak does not register it there |
 
 ## Sign-in
 
@@ -87,19 +89,23 @@ When the server does not answer, it says so, offers to ask again and keeps the s
 
 ### Client of Keycloak
 
-The realm needs a client for the application, which belongs to `mentorapredict-services` (MPC-615):
+The client of the application belongs to `mentorapredict-services`, which registers it in the local
+realm (MPC-615):
 
 | Setting | Value |
 | --- | --- |
-| Client ID | `mentora-mobile` (proposed in MPC-615) |
+| Client ID | `mentora-mobile` |
 | Type | Public, standard flow, PKCE `S256` required |
 | Redirect URI of an installed build | `mentorapredict://callback` |
 | Redirect URI of Expo Go over USB, **only in the local realm** | `exp://127.0.0.1:8082/--/callback` |
 | Claims | The same as `mentora-web`: audience `mentora-api`, `roles`, `tid`, `idp` |
 | Refresh token | Rotated, and its reuse revokes the session |
 
-> **State:** the client is not in the local realm yet, so the sign-in has been verified only with
-> tests, not against a server.
+> **State:** on 2026-12-04, from an Android phone connected by USB with Expo Go 58, the sign-in
+> against the local Keycloak, signing out and the roles of a user read from identity-service were
+> verified. A successful revocation of sessions has not been tried: the local environment of
+> `mentorapredict-services` does not give identity-service the settings of the administration API of
+> Keycloak (`IDN_KEYCLOAK_*`). An emulator and an installed build have not been tried either.
 
 A user name and a password typed in the application (local accounts, Active Directory) wait for
 MPC-657, and Google, Microsoft and the other providers for MPC-612 or MPC-613.
