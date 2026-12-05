@@ -71,6 +71,7 @@ The preview in the browser cannot call identity-service, which does not allow ot
 | Keycloak shows an error of the client or of the redirect address | The client below is missing (a realm created before it must be recreated, see `mentorapredict-services`) or Expo was started without `--localhost` |
 | `Cannot find native module` when the project is opened again | Close Expo Go completely and open the project again |
 | "No tiene permiso" | The account does not have the role `ADM` |
+| "Usuario no encontrado" for an account of Keycloak | identity-service has no record of it: creating the account in Keycloak does not register it there |
 
 ## Sign-in
 
@@ -100,9 +101,11 @@ realm (MPC-615):
 | Claims | The same as `mentora-web`: audience `mentora-api`, `roles`, `tid`, `idp` |
 | Refresh token | Rotated, and its reuse revokes the session |
 
-> **State:** on 2026-12-04 the sign-in was completed against the local Keycloak from an Android phone
-> connected by USB, with Expo Go 58. The screens of users and sessions with data of the server, an
-> emulator and an installed build have not been tried.
+> **State:** on 2026-12-04, from an Android phone connected by USB with Expo Go 58, the sign-in
+> against the local Keycloak, signing out and the roles of a user read from identity-service were
+> verified. A successful revocation of sessions has not been tried: the local environment of
+> `mentorapredict-services` does not give identity-service the settings of the administration API of
+> Keycloak (`IDN_KEYCLOAK_*`). An emulator and an installed build have not been tried either.
 
 A user name and a password typed in the application (local accounts, Active Directory) wait for
 MPC-657, and Google, Microsoft and the other providers for MPC-612 or MPC-613.
