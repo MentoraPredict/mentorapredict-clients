@@ -22,6 +22,7 @@ export function AuthProvider({ client, children }: { client: AuthClient; childre
       client.subscribe({
         onRenewed: (session) => setState({ status: 'authenticated', session }),
         onExpired: () => setState({ status: 'expired' }),
+        onSignedOut: () => setState({ status: 'anonymous' }),
       }),
     [client],
   )

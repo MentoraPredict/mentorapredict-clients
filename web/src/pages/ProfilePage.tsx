@@ -41,7 +41,7 @@ export function ProfilePage() {
         </dl>
       </Card>
       <div>
-        {claims.idp === 'propio' && <Link to="/perfil/contrasena" className={buttonStyles('secondary')}>Cambiar contrase?a</Link>}
+        {claims.idp === 'propio' && <Link to="/perfil/contrasena" className={buttonStyles('secondary')}>{messages.changePassword.title}</Link>}
         <Link to="/perfil/correo" className={buttonStyles('secondary')}>
           {text.changeEmail}
         </Link>

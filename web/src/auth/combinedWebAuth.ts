@@ -28,7 +28,7 @@ export function createCombinedWebAuth(oidc: AuthClient, baseUrl: string) {
       if (!localActive) return oidc.signOut()
       localActive = false
       await local.signOut()
-      listener?.onExpired()
+      listener?.onSignedOut?.()
     },
     async getAccessToken() {
       if (!localActive) return oidc.getAccessToken()

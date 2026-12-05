@@ -16,7 +16,7 @@ export const accountApp: Section = {
   icon: UserRound,
   pages: [
     { path: '', label: 'Mi perfil', description: 'Datos de su sesión.', icon: IdCard, screen: ProfileScreen },
-    { path: 'contrasena', label: 'Cambiar contrase?a', description: 'La contrase?a de su cuenta local.', icon: KeyRound, screen: ChangePasswordScreen },
+    { path: 'contrasena', label: 'Cambiar contraseña', description: 'La contraseña de su cuenta local.', icon: KeyRound, screen: ChangePasswordScreen },
     { path: 'correo', label: 'Cambiar el correo', description: 'El correo de su cuenta.', icon: Mail, screen: ChangeEmailScreen, preview: true },
   ],
 }

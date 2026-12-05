@@ -18,8 +18,8 @@ describe('search of options', () => {
   })
 
   it('offers password changes only to local accounts', () => {
-    expect(searchOptions('DOC', 'contrase?a', 'propio').map((item) => item.href)).toContain('/perfil/contrasena')
-    expect(searchOptions('DOC', 'contrase?a', 'keycloak').map((item) => item.href)).not.toContain('/perfil/contrasena')
+    expect(searchOptions('DOC', 'contraseña', 'propio').map((item) => item.href)).toContain('/perfil/contrasena')
+    expect(searchOptions('DOC', 'contraseña', 'keycloak').map((item) => item.href)).not.toContain('/perfil/contrasena')
   })
 
   it('finds nothing without a text', () => {

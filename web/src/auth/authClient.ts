@@ -12,6 +12,7 @@ export type SignInResult =
 export interface SessionListener {
   onRenewed(session: Session): void
   onExpired(): void
+  onSignedOut?(): void
 }
 
 /** Port of the identity provider. The tests replace it with a fake. */

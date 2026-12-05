@@ -21,4 +21,19 @@ describe('combined web authentication', () => {
     expect(await auth.client.getAccessToken()).toBe(token)
     expect(oidc.client.getAccessToken).not.toHaveBeenCalled()
   })
+  it('reports an intentional local sign-out separately from expiry', async () => {
+    vi.stubGlobal('navigator', { ...navigator, locks: { request: async (_: string, callback: () => Promise<unknown>) => callback() } })
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/closure')
+      ? new Response(null, { status: 204 })
+      : new Response(JSON.stringify(session), { status: 200 })))
+    const auth = createCombinedWebAuth(createFakeAuthClient().client, '/api')
+    const listener = { onRenewed: vi.fn(), onExpired: vi.fn(), onSignedOut: vi.fn() }
+    auth.client.subscribe(listener)
+    await auth.password({ methodId: 'local', username: 'user', password: 'secret' })
+    await auth.client.signOut()
+    expect(listener.onSignedOut).toHaveBeenCalledOnce()
+    expect(listener.onExpired).not.toHaveBeenCalled()
+    expect(localStorage.getItem('mp.local-session-hint')).toBeNull()
+  })
+
 })

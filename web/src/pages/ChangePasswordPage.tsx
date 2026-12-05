@@ -8,9 +8,11 @@ import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
 import { TextField } from '@/components/molecules/TextField'
+import { messages } from '@/i18n/es-EC'
 import { usePageTitle } from '@/pages/usePageTitle'
 
 export function ChangePasswordPage() {
+  const text = messages.changePassword
   const { claims } = useWorkspace()
   const api = useApi()
   const [current, setCurrent] = useState('')
@@ -21,7 +23,7 @@ export function ChangePasswordPage() {
   const [success, setSuccess] = useState(false)
   const [busy, setBusy] = useState(false)
   const currentRef = useRef<HTMLInputElement>(null)
-  usePageTitle('Cambiar contraseña')
+  usePageTitle(text.title)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -30,7 +32,7 @@ export function ChangePasswordPage() {
     setFailure(null)
     setSuccess(false)
     if (!current || !validateNewPassword('', current, password, confirmation)) {
-      setError('Revise los datos: la contraseña nueva debe tener entre 8 y 128 caracteres, ser distinta de la actual y coincidir con la confirmación.')
+      setError(text.invalid)
       currentRef.current?.focus()
       return
     }
@@ -44,19 +46,19 @@ export function ChangePasswordPage() {
     else setFailure(result.failure)
   }
 
-  if (claims.idp !== 'propio') return <Alert tone="warning" title="No tiene permiso" focus><p>Esta opción está disponible para cuentas locales.</p></Alert>
+  if (claims.idp !== 'propio') return <Alert tone="warning" title={text.denied} focus><p>{text.localOnly}</p></Alert>
   return (
     <>
-      <h1 className="text-3xl font-bold">Cambiar contraseña</h1>
-      {success && <Alert tone="success" title="Contraseña actualizada" focus><p>Las demás sesiones se cerraron. Esta sesión continúa activa.</p></Alert>}
-      {failure && <Alert tone="danger" title={failure === 'unauthenticated' ? 'Su sesión ha vencido' : 'No pudimos cambiar su contraseña'} focus><p>{failure === 'forbidden' ? 'No se pudo verificar su cuenta o la contraseña actual.' : failure === 'unprocessable' ? 'La contraseña nueva no cumple las reglas. Elija otra.' : failure === 'unauthenticated' ? 'Ingrese de nuevo para continuar.' : 'Intente de nuevo en unos minutos.'}</p></Alert>}
-      {error && <Alert tone="danger" title="Revise los datos" focus><p>{error}</p></Alert>}
+      <h1 className="text-3xl font-bold">{text.title}</h1>
+      {success && <Alert tone="success" title={text.changed} focus><p>{text.changedBody}</p></Alert>}
+      {failure && <Alert tone="danger" title={failure === 'unauthenticated' ? text.expired : text.failed} focus><p>{failure === 'forbidden' ? text.forbidden : failure === 'unprocessable' ? text.rules : failure === 'unauthenticated' ? text.signInAgain : text.tryAgain}</p></Alert>}
+      {error && <Alert tone="danger" title={text.review} focus><p>{error}</p></Alert>}
       <Card className="max-w-2xl p-6">
         <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
-          <TextField ref={currentRef} label="Contraseña actual" type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} required />
-          <TextField label="Contraseña nueva" hint="De 8 a 128 caracteres y sin su nombre de usuario." type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={128} required />
-          <TextField label="Confirme la contraseña nueva" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} maxLength={128} required />
-          <Button type="submit" busy={busy}>Cambiar contraseña</Button>
+          <TextField ref={currentRef} label={text.current} type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} required />
+          <TextField label={text.newPassword} hint={text.hint} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={128} required />
+          <TextField label={text.confirmation} type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} maxLength={128} required />
+          <Button type="submit" busy={busy}>{text.title}</Button>
         </form>
       </Card>
     </>
