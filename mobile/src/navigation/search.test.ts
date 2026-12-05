@@ -17,6 +17,11 @@ describe('search of options', () => {
     expect(addresses('DOC', 'correo')).toContain('/perfil/correo')
   })
 
+  it('offers password changes only to local accounts', () => {
+    expect(searchOptions('DOC', 'contrase?a', 'propio').map((item) => item.href)).toContain('/perfil/contrasena')
+    expect(searchOptions('DOC', 'contrase?a', 'keycloak').map((item) => item.href)).not.toContain('/perfil/contrasena')
+  })
+
   it('finds nothing without a text', () => {
     expect(searchOptions('ADM', '   ')).toEqual([])
   })

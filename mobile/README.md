@@ -107,8 +107,10 @@ realm (MPC-615):
 > `mentorapredict-services` does not give identity-service the settings of the administration API of
 > Keycloak (`IDN_KEYCLOAK_*`). An emulator and an installed build have not been tried either.
 
-A user name and a password typed in the application (local accounts, Active Directory) wait for
-MPC-657, and Google, Microsoft and the other providers for MPC-612 or MPC-613.
+Local accounts use a user name and password in the application (MPC-657), with a mandatory change
+of a temporary password on first sign-in. Active Directory awaits MPC-283; Google, Microsoft and
+the other providers await MPC-612 or MPC-613. Local refresh tokens are stored separately in the
+secure store and rotated on demand. Local users can change their password from their profile.
 
 ### Test sign-in
 

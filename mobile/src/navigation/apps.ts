@@ -1,7 +1,8 @@
 import { sectionsOfRole } from '@mentorapredict/core/navigation'
 import type { InstitutionRole } from '@mentorapredict/core/roles'
-import { ClipboardList, IdCard, Mail, UserRound } from 'lucide-react-native'
+import { ClipboardList, IdCard, KeyRound, Mail, UserRound } from 'lucide-react-native'
 import { ChangeEmailScreen } from '@/screens/ChangeEmailScreen'
+import { ChangePasswordScreen } from '@/screens/ChangePasswordScreen'
 import { ProfileScreen } from '@/screens/ProfileScreen'
 import { SECTIONS } from './catalog'
 import type { AppPage, Section } from './types'
@@ -15,6 +16,7 @@ export const accountApp: Section = {
   icon: UserRound,
   pages: [
     { path: '', label: 'Mi perfil', description: 'Datos de su sesión.', icon: IdCard, screen: ProfileScreen },
+    { path: 'contrasena', label: 'Cambiar contrase?a', description: 'La contrase?a de su cuenta local.', icon: KeyRound, screen: ChangePasswordScreen },
     { path: 'correo', label: 'Cambiar el correo', description: 'El correo de su cuenta.', icon: Mail, screen: ChangeEmailScreen, preview: true },
   ],
 }

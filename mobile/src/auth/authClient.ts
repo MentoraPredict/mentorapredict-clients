@@ -1,3 +1,4 @@
+import type { PasswordCredentials, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
 import type { AccessClaims } from '@mentorapredict/core/claims'
 
 export interface Session {
@@ -20,7 +21,11 @@ export type ResumeResult =
   /** The session is kept, but the provider did not answer. */
   | { status: 'unavailable' }
 
+export type PasswordResult = { status: 'signed-in'; session: Session } | { status: Exclude<PasswordSignInOutcome, 'signed-in'> }
+
 export interface AuthClient {
+  onExpired?(listener: () => void): () => void
+  passwordSignIn?(credentials: PasswordCredentials): Promise<PasswordResult>
   /** `roles` only matters to the test sign-in: a real token brings its own. */
   signIn(roles?: readonly string[]): Promise<SignInResult>
   /** Recovers the session kept from the last time the application was open. */

@@ -43,7 +43,7 @@ export function SignInScreen() {
 }
 
 function RealSignIn() {
-  const { services, busy, problem, signIn, resume, signOut } = useSessionContext()
+  const { services, busy, problem, signIn, passwordSignIn, resume, signOut } = useSessionContext()
   const { loading, failed, methods, retry } = useLoginMethods(services.loadMethods)
 
   if (busy === 'resuming') {
@@ -62,6 +62,7 @@ function RealSignIn() {
           <Button variant="secondary" label="Reintentar" onPress={() => void resume()} />
         </Alert>
       )}
+      {problem === 'expired' && <Alert tone="warning" title="Su sesión ha vencido" body="Ingrese de nuevo para continuar." />}
       {problem === 'unavailable' && <Alert tone="danger" title="El servidor no responde" body="Revise su conexión e intente de nuevo en unos minutos." />}
       {problem === 'failed' && (
         <Alert tone="danger" title="No pudimos ingresar" body="Intente de nuevo. Si el problema continúa, consulte con el administrador de su institución." />
@@ -83,7 +84,7 @@ function RealSignIn() {
         </View>
       ) : (
         // identity-service has no route for a user name and a password yet (MPC-657).
-        <SignInMethods methods={methods ?? KEYCLOAK_ONLY} password={null} keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }} />
+        <SignInMethods methods={methods ?? KEYCLOAK_ONLY} password={methods?.some((method) => method.kind === 'LOCAL') ? (credentials) => methods.some((method) => method.id === credentials.methodId && method.kind === 'LOCAL') ? passwordSignIn(credentials) : Promise.resolve('unavailable') : null} keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }} />
       )}
     </>
   )

@@ -27,12 +27,12 @@ export function createMemoryTokenStore(initial: string | null = null): TokenStor
  * Keystore on Android and Keychain on iOS (DOC-UXD-04, section 5). The preview in the browser has
  * neither: there the session lasts while the page is open.
  */
-export function createTokenStore(): TokenStore {
+export function createTokenStore(key = KEY): TokenStore {
   if (Platform.OS === 'web') return createMemoryTokenStore()
   const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
   return {
-    read: () => SecureStore.getItemAsync(KEY, options),
-    write: (token) => SecureStore.setItemAsync(KEY, token, options),
-    clear: () => SecureStore.deleteItemAsync(KEY, options),
+    read: () => SecureStore.getItemAsync(key, options),
+    write: (token) => SecureStore.setItemAsync(key, token, options),
+    clear: () => SecureStore.deleteItemAsync(key, options),
   }
 }

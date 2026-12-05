@@ -12,9 +12,9 @@ import { Shell } from './Shell'
 
 export function SearchScreen() {
   const router = useRouter()
-  const { role } = useSession()
+  const { role, claims } = useSession()
   const [query, setQuery] = useState('')
-  const results = searchOptions(role, query)
+  const results = searchOptions(role, query, claims.idp)
 
   return (
     <Shell screenKey="search" tab="search">
