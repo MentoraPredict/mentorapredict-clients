@@ -71,6 +71,11 @@ export function createApiClient(
         return { ok: false, failure: 'unavailable', body: null }
       }
 
+      if (response.status === 204) {
+        clearTimeout(timer)
+        return { ok: true, status: response.status, data: undefined as T }
+      }
+
       // The time limit also covers reading the body.
       const data: unknown = await response.json().catch(() => null)
       clearTimeout(timer)

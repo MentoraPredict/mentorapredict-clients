@@ -10,6 +10,12 @@ export type Role = Schemas['Role']
 export const createAccount = (api: ApiClient, body: Schemas['CreateAccountRequest']) =>
   api.send<Schemas['AccountResponse']>('POST', '/v1/accounts', body)
 
+export const createLocalAccount = (api: ApiClient, body: Schemas['CreateLocalAccountRequest']) =>
+  api.send<Schemas['LocalAccountResponse']>('POST', '/v1/local-accounts', body)
+
+export const changePassword = (api: ApiClient, body: Schemas['PasswordChangeRequest']) =>
+  api.send<void>('POST', '/v1/password-changes', body)
+
 export const getAccessProviders = (api: ApiClient) =>
   api.send<Schemas['AccessProvidersResponse']>('GET', '/v1/access-providers')
 
