@@ -1,6 +1,7 @@
 import type { AccessProviderKind } from '../identity/api'
 
 export const KINDS: Record<AccessProviderKind, string> = {
+  LOCAL: 'Cuentas locales',
   KEYCLOAK: 'Keycloak',
   OIDC: 'OpenID Connect',
   SAML: 'SAML',

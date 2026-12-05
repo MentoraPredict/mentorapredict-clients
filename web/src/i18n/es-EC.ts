@@ -32,6 +32,9 @@ export const messages = {
       body: 'Revise su usuario y contraseña. Si el problema continúa, consulte con el administrador de su institución.',
     },
     unavailable: { title: 'El servicio no está disponible', body: 'Intente de nuevo en unos minutos.' },
+    'temporary-password': { title: 'Cambie su contraseña temporal', body: 'Elija una contraseña nueva para continuar.' },
+    'invalid-password': { title: 'Contraseña no válida', body: 'Elija una contraseña diferente que cumpla las reglas.' },
+    'rate-limited': { title: 'Demasiados intentos', body: 'Espere unos minutos e intente de nuevo.' },
     preview: {
       title: 'Vista previa con métodos de ejemplo',
       body: 'No se envía ningún dato y todo usuario y contraseña se rechaza.',

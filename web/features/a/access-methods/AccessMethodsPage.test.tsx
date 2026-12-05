@@ -53,6 +53,7 @@ describe('access providers', () => {
     expect(await screen.findByText('Configuración guardada')).toBeInTheDocument()
     expect(sent(SAVE)).toEqual([
       {
+        keepLocalAccounts: false,
         providers: [
           { id: GOOGLE.id, enabled: false },
           { id: OWN.id, enabled: true },
@@ -60,6 +61,16 @@ describe('access providers', () => {
         ],
       },
     ])
+  })
+
+  it('keeps local accounts when activating another provider', async () => {
+    const local = { id: 'local', kind: 'LOCAL', name: 'Cuentas locales', enabled: true, available: true }
+    const result = { providers: [local, { ...GOOGLE, enabled: true }] }
+    const { sent } = await open({ [READ]: { status: 200, body: { providers: [local, GOOGLE] } }, [SAVE]: { status: 200, body: result } })
+    await userEvent.click(active('Google'))
+    await save()
+    expect(await screen.findByText('Configuración guardada')).toBeInTheDocument()
+    expect(sent(SAVE)).toEqual([{ keepLocalAccounts: true, providers: [{ id: 'local', enabled: true }, { id: GOOGLE.id, enabled: true }] }])
   })
 
   it('shows why the last active provider cannot be turned off and keeps the previous settings', async () => {

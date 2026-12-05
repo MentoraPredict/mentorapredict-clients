@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import { Route, Routes } from 'react-router'
 import type { AppConfig } from '@/config/env'
 import { CallbackPage } from '@/pages/CallbackPage'
+import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
@@ -21,6 +22,7 @@ export function AppRoutes({ config }: { config: AppConfig }) {
       <Route element={<RequireAccess config={config} />}>
         <Route index element={<HomePage />} />
         <Route path="perfil" element={<ProfilePage />} />
+        <Route path="perfil/contrasena" element={<ChangePasswordPage />} />
         <Route path="perfil/correo" element={<ChangeEmailPage />} />
         <Route path="notificaciones" element={<NotificationsPage />} />
         {/* The wildcard lets a module add its own sub-routes inside its page. */}

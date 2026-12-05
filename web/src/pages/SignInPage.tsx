@@ -67,7 +67,7 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
   )
 
   const form = plan.passwords.length > 0 && (
-    <PasswordSignInForm methods={plan.passwords} submit={options.password} />
+    <PasswordSignInForm methods={plan.passwords} submit={options.preview || plan.passwords.some((method) => method.kind === 'LOCAL') ? options.password : null} />
   )
 
   const divider = buttons && form && (

@@ -1,3 +1,4 @@
+import { validateNewPassword } from '@mentorapredict/core/identity/password'
 import type { LoginMethod, PasswordSignIn, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/atoms/Button'
@@ -18,6 +19,9 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
   const [methodId, setMethodId] = useState(methods[0]!.id)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [temporary, setTemporary] = useState<string | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const [visible, setVisible] = useState(false)
   const [asked, setAsked] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -28,16 +32,24 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
     if (!submit || busy) return
     setAsked(true)
     setFailure(null)
-    if (!username.trim() || !password) return
+    if (!username.trim() || (!temporary && !password)) return
+    if (temporary && !validateNewPassword(username.trim(), temporary, newPassword, confirmation)) {
+      setFailure('invalid-password')
+      return
+    }
     setBusy(true)
-    const outcome = await submit({ methodId, username: username.trim(), password }).catch(
+    const submitted = temporary ?? password
+    setPassword('')
+    const outcome = await submit({ methodId, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch(
       (): PasswordSignInOutcome => 'unavailable',
     )
-    // The password does not stay in the screen after it was sent.
-    setPassword('')
+    setNewPassword('')
+    setConfirmation('')
     setVisible(false)
     setAsked(false)
     setBusy(false)
+    if (outcome === 'temporary-password' && !temporary) setTemporary(submitted)
+    else if (outcome !== 'invalid-password') setTemporary(null)
     if (outcome !== 'signed-in') setFailure(outcome)
   }
 
@@ -54,7 +66,7 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
           <p>{text[failure].body}</p>
         </Alert>
       )}
-      {methods.length > 1 && (
+      {!temporary && methods.length > 1 && (
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-semibold">{text.accountType}</legend>
           {methods.map((method) => (
@@ -74,7 +86,7 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
           ))}
         </fieldset>
       )}
-      <TextField
+      {!temporary && <TextField
         label={text.username}
         name="username"
         autoComplete="username"
@@ -84,8 +96,8 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
         onChange={(event) => setUsername(event.target.value)}
         error={asked && !username.trim() ? text.usernameRequired : undefined}
         disabled={!submit}
-      />
-      <TextField
+      />}
+      {!temporary && <TextField
         label={text.password}
         name="password"
         type={visible ? 'text' : 'password'}
@@ -96,11 +108,16 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
         onChange={(event) => setPassword(event.target.value)}
         error={asked && !password ? text.passwordRequired : undefined}
         disabled={!submit}
-      />
-      <label className="flex min-h-11 items-center gap-2 text-sm">
+      />}
+      {temporary && <>
+        <TextField label="Nueva contraseña" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} maxLength={128} />
+        <TextField label="Confirme la nueva contraseña" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} maxLength={128} />
+        <Button type="button" variant="secondary" onClick={() => { setTemporary(null); setNewPassword(''); setConfirmation(''); setFailure(null) }}>Cancelar</Button>
+      </>}
+      {!temporary && <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} disabled={!submit} />
         {text.reveal}
-      </label>
+      </label>}
       <Button type="submit" className="w-full" busy={busy} disabled={!submit}>
         {text.submit}
       </Button>

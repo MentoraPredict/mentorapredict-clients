@@ -106,6 +106,7 @@ describe('navigation by role', () => {
       '/',
       '/usuarios',
       '/usuarios/crear-cuenta',
+      '/usuarios/crear-cuenta-local',
       '/usuarios/roles',
       '/usuarios/asignar-roles',
       '/usuarios/sesiones',
