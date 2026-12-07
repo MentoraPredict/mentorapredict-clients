@@ -21,7 +21,7 @@ export interface SendOptions {
 
 export interface ApiClient {
   send<T>(
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     body?: unknown,
     options?: SendOptions,
