@@ -8,7 +8,6 @@ export function useLoginMethods(load: SignInOptions['loadMethods']) {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!load) return
     let current = true
     const keep = (next: LoginMethod[] | 'failed') => {
       if (current) setResult(next)
@@ -28,7 +27,7 @@ export function useLoginMethods(load: SignInOptions['loadMethods']) {
   }, [])
 
   return {
-    loading: load !== null && result === null,
+    loading: result === null,
     failed: result === 'failed',
     methods: Array.isArray(result) ? result : null,
     retry,

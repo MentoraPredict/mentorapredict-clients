@@ -7,27 +7,18 @@ describe('readConfig', () => {
   it('reads the public settings', () => {
     expect(
       read({
-        VITE_OIDC_ISSUER: ' http://localhost:8180/realms/mentora ',
-        VITE_OIDC_CLIENT_ID: 'mentora-web',
-        VITE_INSTITUTION_NAME: 'Unidad Educativa Pichincha',
+        VITE_INSTITUTION_NAME: ' Unidad Educativa Pichincha ',
         VITE_API_BASE_URL: 'https://api.example.test/',
       }),
     ).toEqual({
-      oidc: { issuer: 'http://localhost:8180/realms/mentora', clientId: 'mentora-web' },
       institutionName: 'Unidad Educativa Pichincha',
       activeModules: [],
       apiBaseUrl: 'https://api.example.test',
     })
   })
 
-  it('has no sign-in settings when one is missing', () => {
-    expect(read({ VITE_OIDC_ISSUER: 'http://x' }).oidc).toBeNull()
-    expect(read({})).toEqual({
-      oidc: null,
-      institutionName: null,
-      activeModules: [],
-      apiBaseUrl: null,
-    })
+  it('leaves out what is not configured', () => {
+    expect(read({})).toEqual({ institutionName: null, activeModules: [], apiBaseUrl: null })
   })
 
   it.each([undefined, '', '/api', 'api.example.test', 'http://api.example.test', 'https://'])(

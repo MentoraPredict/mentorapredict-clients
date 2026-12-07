@@ -10,9 +10,10 @@ export function createFakeAuthClient(result?: SignInResult) {
   let listener: SessionListener | null = null
   const client = {
     canResume: vi.fn(() => false),
+    resume: vi.fn<AuthClient['resume']>(() => Promise.resolve()),
     signIn: vi.fn<AuthClient['signIn']>(() => Promise.resolve()),
     completeSignIn: vi.fn<AuthClient['completeSignIn']>(() =>
-      Promise.resolve(result ?? { status: 'login-required', returnTo: '/' }),
+      result ? Promise.resolve(result) : Promise.reject(new Error('No sign-in to complete')),
     ),
     signOut: vi.fn<AuthClient['signOut']>(() => Promise.resolve()),
     getAccessToken: vi.fn<AuthClient['getAccessToken']>(() => Promise.resolve('fake-token')),

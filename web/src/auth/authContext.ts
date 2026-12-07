@@ -3,14 +3,14 @@ import type { Session } from './authClient'
 
 export type AuthState =
   | { status: 'loading' }
-  | { status: 'anonymous'; returnTo?: string }
+  | { status: 'anonymous' }
   | { status: 'authenticated'; session: Session }
   | { status: 'expired' }
   | { status: 'error' }
 
 export interface AuthContextValue {
   state: AuthState
-  signIn(returnTo: string): Promise<void>
+  signIn(returnTo: string, methodId?: string): Promise<void>
   /** Returns the path to open after the callback. */
   completeSignIn(): Promise<string>
   signOut(): Promise<void>

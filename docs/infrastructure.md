@@ -49,8 +49,6 @@ build. The addresses below are placeholders: the public addresses do not exist y
 
 | Variable | Value in a deployment |
 | --- | --- |
-| `VITE_OIDC_ISSUER` | `https://auth.<domain>/realms/mentora`, the public address of Keycloak, equal to the `iss` claim of its tokens |
-| `VITE_OIDC_CLIENT_ID` | `mentora-web` |
 | `VITE_API_BASE_URL` | **Required.** `https://api.<domain>`, the public address of the REST API; it must allow the origin of the web (CORS) |
 | `VITE_INSTITUTION_NAME` | Name of the institution of the installation (optional) |
 
@@ -69,7 +67,7 @@ their sections.
 | Domain, DNS and rules of Cloudflare | To be decided |
 | WAF and protection of the API origin (MPC-550, postponed) | `mentorapredict-services` |
 | Public address of the API and its CORS rules; the REST contract of module A | `mentorapredict-services` |
-| Redirect addresses of `mentora-web` in Keycloak for each environment | `mentorapredict-services` |
+| Return address of the web (`https://<web>/callback`) in `IDN_SIGN_IN_RETURN_URLS`, and the addresses of the sign-in with Keycloak, for each environment | `mentorapredict-services` |
 | Workflow that uploads the web build and purges the Cloudflare cache | This repository, once the resources exist |
 
 The web is not deployed.
@@ -77,6 +75,5 @@ The web is not deployed.
 ## Local development
 
 The backend runs from a clone of `mentorapredict-services`. Its README explains how to start
-identity-service and the optional local Keycloak with Docker Compose. Keycloak listens on
-`http://localhost:8180`, and its client `mentora-web` expects the web application on
-`http://localhost:5173`. See [`.env.example`](../.env.example) and [`web/README.md`](../web/README.md) to run the web.
+identity-service and the optional local Keycloak with Docker Compose. identity-service only returns
+to the web application on `http://localhost:5173/callback`. See [`.env.example`](../.env.example) and [`web/README.md`](../web/README.md) to run the web.

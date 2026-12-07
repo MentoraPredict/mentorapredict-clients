@@ -10,6 +10,7 @@ test('local account changes the temporary password at first sign-in', async ({ p
     if (!body.newPassword) return route.fulfill({ status: 403 })
     return route.fulfill({ json: { accessToken: `header.${claims}.signature`, tokenType: 'Bearer', expiresAt: '2099-01-01T00:00:00Z', refreshExpiresAt: '2099-01-02T00:00:00Z' } })
   })
+  await page.route('**/api/v1/modules', (route) => route.fulfill({ json: { institutionName: null, activeModules: [] } }))
   await page.goto('/')
   await page.getByLabel('Usuario').fill('maria')
   await page.getByLabel('Contraseña', { exact: true }).fill('temporal')

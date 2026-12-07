@@ -10,7 +10,6 @@ import { createFakeApi } from './fakeApi'
 import { createFakeAuthClient } from './fakeAuthClient'
 
 const defaultConfig: AppConfig = {
-  oidc: { issuer: 'http://keycloak.test/realms/mentora', clientId: 'mentora-web' },
   institutionName: 'Unidad Educativa de Prueba',
   activeModules: [],
   apiBaseUrl: '/api',
@@ -22,7 +21,7 @@ export function renderApp(
     path = '/',
     config = defaultConfig,
     api = createFakeApi().api,
-    signInOptions = { loadMethods: null, password: null },
+    signInOptions = { loadMethods: () => Promise.resolve([{ id: 'method-1', kind: 'KEYCLOAK', name: 'Cuentas propias' }]), password: null },
   }: { path?: string; config?: AppConfig; api?: ApiClient; signInOptions?: SignInOptions } = {},
 ) {
   return render(

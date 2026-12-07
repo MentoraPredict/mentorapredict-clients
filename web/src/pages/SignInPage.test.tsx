@@ -26,7 +26,7 @@ describe('sign-in methods', () => {
     const fake = open([google, keycloak, local, directory])
 
     await userEvent.click(await screen.findByRole('button', { name: 'Continuar con Cuentas propias' }))
-    expect(fake.client.signIn).toHaveBeenCalledWith('/')
+    expect(fake.client.signIn).toHaveBeenCalledWith('/', '1')
     expect(button('Continuar con Google')).toBeInTheDocument()
     expect(button('Continuar con Microsoft')).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Cuenta local' })).toBeChecked()
@@ -91,7 +91,7 @@ describe('sign-in methods', () => {
     expect(fake.client.signIn).not.toHaveBeenCalled()
   })
 
-  it('keeps Keycloak and lets the person retry when the methods cannot be known', async () => {
+  it('offers no way in and lets the person retry when the methods cannot be known', async () => {
     const loadMethods = vi
       .fn<() => Promise<LoginMethod[] | null>>()
       .mockResolvedValueOnce(null)
@@ -99,7 +99,7 @@ describe('sign-in methods', () => {
     renderApp(createFakeAuthClient(), { signInOptions: { loadMethods, password: null } })
 
     expect(await screen.findByText('No pudimos consultar los métodos de ingreso')).toBeInTheDocument()
-    expect(button('Iniciar sesión')).toBeInTheDocument()
+    expect(button('Iniciar sesión')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
 
     expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument()
