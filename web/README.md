@@ -46,8 +46,10 @@ The web talks to two different things, and never to Active Directory or a databa
 | --- | --- | --- |
 | **Keycloak** | Sign-in (OIDC, code flow with PKCE) and the access token. It issues OIDC tokens. | Done in MPC-275 |
 | **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access providers and sessions; it also issues local-account tokens. | See [Screens of identity](#screens-of-identity) |
+| **`classroom-service`** (REST, module C) | Classrooms, their students and their closing. | See [Screens of module C](#screens-of-module-c) |
 
-Keycloak sign-in redirects the browser and returns with a code. Local sign-in uses `POST /v1/sessions` on identity-service. The sign-in screen asks `identity-service` which methods are active. After
+Keycloak sign-in redirects the browser and returns with a code. Local sign-in uses `POST /v1/sessions` on
+`identity-service`. The sign-in screen asks `identity-service` which methods are active. After
 signing in, a call to the API carries the access token as a bearer token, and the server decides
 what is allowed.
 
@@ -114,6 +116,24 @@ node ..\Mentorapredict-clients\web\scripts\dev-user.mjs --roles ADM,DOC --tid $t
 ```
 
 A user created without `--tid` does not work with the service: delete it and create it again.
+
+## Screens of module C
+
+| Screen | Path | Task | Server contract |
+| --- | --- | --- | --- |
+| Classrooms | `/aulas` | MPC-421 | `GET`, `POST /v1/aulas` |
+| Classroom | `/aulas/{aulaId}` | MPC-421 | `GET /v1/aulas/{aulaId}`, `POST /v1/aulas/{aulaId}/cierre` |
+| Members | `/aulas/{aulaId}` | MPC-421 | `GET`, `POST /v1/aulas/{aulaId}/miembros`, `DELETE /v1/aulas/{aulaId}/miembros/{estudianteId}` |
+
+A teacher manages their classrooms and students. A student can open a classroom by its identifier
+and read its members, but the service does not list the classrooms of a student yet, so the screen
+does not pretend to have that list. Creating a classroom sends its `Idempotency-Key`, which is
+kept across a retry so the service returns the first classroom instead of a duplicate.
+
+Start `classroom-service` on port 8090 and run the web development server. Vite forwards
+`/api/v1/aulas` to it; the rest of `/api` still goes to `identity-service`. The optional
+`CLASSROOM_PROXY_TARGET` variable changes that destination. The classroom contract types are also
+**temporary and written by hand** until `scripts/generate-api.mjs` can generate them.
 
 ## Structure
 

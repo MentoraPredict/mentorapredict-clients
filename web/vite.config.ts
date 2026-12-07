@@ -7,10 +7,19 @@ import { defineConfig, loadEnv } from 'vite'
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 export default defineConfig(({ mode }) => {
-  // Not a VITE_ variable: only the development server reads it.
+  // Not VITE_ variables: only the development server reads them.
   const identity = loadEnv(mode, fromHere('..'), 'IDENTITY_').IDENTITY_PROXY_TARGET || 'http://localhost:8081'
-  // identity-service does not allow other origins (CORS), so in development Vite forwards /api.
-  const proxy = { '/api': { target: identity, rewrite: (path: string) => path.replace(/^\/api/, '') } }
+  const classrooms =
+    loadEnv(mode, fromHere('..'), 'CLASSROOM_').CLASSROOM_PROXY_TARGET || 'http://localhost:8090'
+  // The services do not allow other origins (CORS), so in development Vite forwards /api.
+  // Classroom routes go first: the general /api rule must not swallow them.
+  const proxy = {
+    '/api/v1/aulas': {
+      target: classrooms,
+      rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
+    '/api': { target: identity, rewrite: (path: string) => path.replace(/^\/api/, '') },
+  }
 
   return {
     plugins: [react(), tailwindcss()],

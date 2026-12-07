@@ -45,7 +45,7 @@ export const SECTION_INFO = {
   referrals: { path: 'derivaciones', label: 'Derivar', description: 'Derivaciones a consejería estudiantil.', requiresModule: 'MOD-06' },
 
   // Module C
-  classrooms: { path: 'aulas', label: 'Mis aulas', description: 'Aulas, contenidos y tareas.' },
+  classrooms: { path: 'aulas', label: 'Mis aulas', description: 'Aulas, estudiantes y cierre del año.' },
   attendance: { path: 'asistencia', label: 'Asistencia', description: 'Registro y consulta de asistencia.' },
   grades: { path: 'calificaciones', label: 'Calificaciones', description: 'Registro de calificaciones.' },
   'my-grades': { path: 'mis-calificaciones', label: 'Mis calificaciones', description: 'Consulta de sus calificaciones.' },

@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import {
   BookOpen,
   CalendarCheck,
@@ -13,7 +14,14 @@ import type { Section } from '@/navigation/types'
 
 /** Sections of module C (DOC-UXD-02, sections 5 and 9). Module C owns this folder. */
 export const moduleCSections = [
-  { id: 'classrooms', path: 'aulas', label: 'Mis aulas', description: 'Aulas, contenidos y tareas.', icon: BookOpen },
+  {
+    id: 'classrooms',
+    path: 'aulas',
+    label: 'Mis aulas',
+    description: 'Aulas, estudiantes y cierre del año.',
+    icon: BookOpen,
+    page: lazy(() => import('./classrooms/AulasPage')),
+  },
   { id: 'attendance', path: 'asistencia', label: 'Asistencia', description: 'Registro y consulta de asistencia.', icon: CalendarCheck },
   { id: 'grades', path: 'calificaciones', label: 'Calificaciones', description: 'Registro de calificaciones.', icon: NotebookPen },
   { id: 'my-grades', path: 'mis-calificaciones', label: 'Mis calificaciones', description: 'Consulta de sus calificaciones.', icon: Table2 },

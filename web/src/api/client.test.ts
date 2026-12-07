@@ -17,6 +17,17 @@ describe('API client', () => {
     expect(init?.body).toBe('{"email":"x@example.test"}')
   })
 
+  it('sends the idempotency key only when the caller asks for it', async () => {
+    const fetcher = reply(201, '{"id":"a"}')
+    const client = createApiClient('/api', withToken, fetcher)
+
+    await client.send('POST', '/v1/aulas', {}, { idempotencyKey: 'key-1' })
+    await client.send('POST', '/v1/aulas', {})
+
+    expect(fetcher.mock.calls[0]![1]?.headers).toMatchObject({ 'Idempotency-Key': 'key-1' })
+    expect(fetcher.mock.calls[1]![1]?.headers).not.toHaveProperty('Idempotency-Key')
+  })
+
   it('does not send a request without a token', async () => {
     const fetcher = reply(200, '{}')
     const result = await createApiClient('/api', () => Promise.resolve(null), fetcher).send('GET', '/v1/roles')
