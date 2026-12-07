@@ -1,4 +1,4 @@
-﻿import type { AuthClient } from './authClient'
+import type { AuthClient } from './authClient'
 import { createCombinedMobileAuth } from './combinedMobileAuth'
 import { createMemoryTokenStore } from './tokenStore'
 
@@ -31,5 +31,15 @@ describe('combined mobile authentication', () => {
     expect((await auth.resume()).status).toBe('none')
     expect(provider.resume).toHaveBeenCalledTimes(1)
     expect(await auth.getAccessToken()).toBe('oidc-token')
+  })
+
+  it('opens Keycloak even when the kept local session cannot be closed', async () => {
+    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    const provider = oidc()
+    const store = createMemoryTokenStore('old')
+    const auth = createCombinedMobileAuth(provider, 'https://example.test', store)
+    expect((await auth.signIn()).status).toBe('cancelled')
+    expect(provider.signIn).toHaveBeenCalledTimes(1)
+    expect(await store.read()).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-﻿import { createLocalMobileSession } from './localMobileSession'
+import { createLocalMobileSession } from './localMobileSession'
 import { createMemoryTokenStore } from './tokenStore'
 
 const payload = btoa(JSON.stringify({ sub: 'user', roles: ['DOC'], idp: 'propio' }))

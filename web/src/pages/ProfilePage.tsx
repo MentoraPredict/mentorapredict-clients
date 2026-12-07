@@ -40,7 +40,7 @@ export function ProfilePage() {
           </div>
         </dl>
       </Card>
-      <div>
+      <div className="flex flex-wrap gap-3">
         {claims.idp === 'propio' && <Link to="/perfil/contrasena" className={buttonStyles('secondary')}>{messages.changePassword.title}</Link>}
         <Link to="/perfil/correo" className={buttonStyles('secondary')}>
           {text.changeEmail}

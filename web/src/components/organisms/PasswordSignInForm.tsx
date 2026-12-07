@@ -62,7 +62,7 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
         </Alert>
       )}
       {failure && (
-        <Alert tone="danger" title={text[failure].title} focus>
+        <Alert tone={failure === 'temporary-password' ? 'info' : 'danger'} title={text[failure].title} focus>
           <p>{text[failure].body}</p>
         </Alert>
       )}
@@ -110,7 +110,7 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
         disabled={!submit}
       />}
       {temporary && <>
-        <TextField label="Nueva contraseña" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} maxLength={128} />
+        <TextField label="Nueva contraseña" hint="De 8 a 128 caracteres y sin su nombre de usuario." type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} maxLength={128} />
         <TextField label="Confirme la nueva contraseña" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} maxLength={128} />
         <Button type="button" variant="secondary" onClick={() => { setTemporary(null); setNewPassword(''); setConfirmation(''); setFailure(null) }}>Cancelar</Button>
       </>}

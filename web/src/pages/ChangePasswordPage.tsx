@@ -1,4 +1,4 @@
-﻿import { changePassword } from '@mentorapredict/core/identity/api'
+import { changePassword } from '@mentorapredict/core/identity/api'
 import { validateNewPassword } from '@mentorapredict/core/identity/password'
 import { useRef, useState, type FormEvent } from 'react'
 import { useApi } from '@/api/apiContext'

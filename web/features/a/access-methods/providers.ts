@@ -16,6 +16,7 @@ const REJECTIONS: Record<string, string> = {
   'At least one access provider must stay active': 'Debe quedar al menos un proveedor activo.',
   'A provider that is not available cannot be activated': 'No se puede activar un proveedor que no está disponible.',
   'The institution has a provider with that name': 'Ya existe un proveedor con ese nombre.',
+  'The institution already has local accounts': 'La institución ya tiene cuentas locales.',
   'The institution cannot keep more providers': 'La institución alcanzó el máximo de proveedores.',
 }
 

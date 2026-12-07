@@ -1,4 +1,4 @@
-﻿import { createLocalSession, createLocalSessionApi, type SignInRequest } from '@mentorapredict/core/identity/localSession'
+import { createLocalSession, createLocalSessionApi, type SignInRequest } from '@mentorapredict/core/identity/localSession'
 import { readAccessClaims } from '@mentorapredict/core/claims'
 
 const HINT = 'mp.local-session-hint'

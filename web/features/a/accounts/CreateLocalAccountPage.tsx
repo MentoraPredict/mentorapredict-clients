@@ -1,4 +1,4 @@
-﻿import { createLocalAccount } from '@mentorapredict/core/identity/api'
+import { createLocalAccount } from '@mentorapredict/core/identity/api'
 import { useRef, useState, type FormEvent } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult } from '@/api/client'

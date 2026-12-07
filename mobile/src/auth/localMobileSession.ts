@@ -1,4 +1,4 @@
-﻿import { readAccessClaims } from '@mentorapredict/core/claims'
+import { readAccessClaims } from '@mentorapredict/core/claims'
 import { createLocalSession, createLocalSessionApi, type SignInRequest } from '@mentorapredict/core/identity/localSession'
 import type { TokenStore } from './tokenStore'
 

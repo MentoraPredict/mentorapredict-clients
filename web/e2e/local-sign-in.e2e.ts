@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@mentorapredict/e2e/fixtures'
+import { expect, test } from '@mentorapredict/e2e/fixtures'
 
 test('local account changes the temporary password at first sign-in', async ({ page, pageErrors }) => {
   const claims = Buffer.from(JSON.stringify({ sub: 'user', tid: 'tenant', roles: ['DOC'], idp: 'propio' })).toString('base64url')

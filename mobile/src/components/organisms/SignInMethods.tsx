@@ -10,7 +10,7 @@ import { colors, font, radius, space, TOUCH } from '@/theme/tokens'
 interface SignInMethodsProps {
   /** The active methods of the institution, in the order of the server. */
   methods: LoginMethod[]
-  /** Null while identity-service has no route for a user name and a password (MPC-657). */
+  /** Null when the institution has no method that takes a user name and a password here. */
   password: PasswordSignIn | null
   /** Opens the sign-in of Keycloak. Without it, its button only says that it is not available. */
   keycloak?: { open: () => void; busy: boolean }
@@ -19,9 +19,9 @@ interface SignInMethodsProps {
 const FAILURES = {
   rejected: { title: 'No pudimos ingresar', body: 'Revise su usuario y contraseña. Si el problema continúa, consulte con el administrador de su institución.' },
   unavailable: { title: 'El servicio no está disponible', body: 'Intente de nuevo en unos minutos.' },
-    'temporary-password': { title: 'Cambie su contraseña temporal', body: 'Elija una contraseña nueva para continuar.' },
-    'invalid-password': { title: 'Contraseña no válida', body: 'Elija una contraseña diferente que cumpla las reglas.' },
-    'rate-limited': { title: 'Demasiados intentos', body: 'Espere unos minutos e intente de nuevo.' },
+  'temporary-password': { title: 'Cambie su contraseña temporal', body: 'Elija una contraseña nueva para continuar.' },
+  'invalid-password': { title: 'Contraseña no válida', body: 'Elija una contraseña diferente que cumpla las reglas.' },
+  'rate-limited': { title: 'Demasiados intentos', body: 'Espere unos minutos e intente de nuevo.' },
 } as const
 
 /**
@@ -103,7 +103,7 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
   return (
     <View style={styles.group}>
       {!submit && <Alert tone="info" title="El ingreso con usuario y contraseña todavía no está disponible" body="Consulte con el administrador de su institución." />}
-      {failure && <Alert tone="danger" title={FAILURES[failure].title} body={FAILURES[failure].body} />}
+      {failure && <Alert tone={failure === 'temporary-password' ? 'info' : 'danger'} title={FAILURES[failure].title} body={FAILURES[failure].body} />}
       {!temporary && methods.length > 1 && (
         <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Tipo de cuenta">
           <Text style={styles.label}>Tipo de cuenta</Text>
@@ -149,7 +149,7 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
         error={asked && !secret ? 'Escriba su contraseña.' : undefined}
       />}
       {temporary && <>
-        <TextField label="Nueva contraseña" secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={newPassword} onChangeText={setNewPassword} />
+        <TextField label="Nueva contraseña" hint="De 8 a 128 caracteres y sin su nombre de usuario." secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={newPassword} onChangeText={setNewPassword} />
         <TextField label="Confirme la nueva contraseña" secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={confirmation} onChangeText={setConfirmation} />
         <Button label="Cancelar" variant="secondary" onPress={() => { setTemporary(null); setNewPassword(''); setConfirmation(''); setFailure(null) }} />
       </>}

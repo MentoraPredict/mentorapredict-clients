@@ -1,4 +1,4 @@
-﻿import { changePassword } from '@mentorapredict/core/identity/api'
+import { changePassword } from '@mentorapredict/core/identity/api'
 import { validateNewPassword } from '@mentorapredict/core/identity/password'
 import { useState } from 'react'
 import { Button } from '@/components/atoms/Button'

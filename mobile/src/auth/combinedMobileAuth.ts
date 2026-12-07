@@ -1,4 +1,4 @@
-﻿import type { PasswordCredentials, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
+import type { PasswordCredentials, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
 import type { AuthClient, ResumeResult } from './authClient'
 import { createLocalMobileSession } from './localMobileSession'
 import type { TokenStore } from './tokenStore'
@@ -10,7 +10,8 @@ export function createCombinedMobileAuth(oidc: AuthClient, baseUrl: string, loca
   return {
     onExpired(listener) { expired = listener; return () => { expired = null } },
     async signIn(roles) {
-      if (await localStore.read()) await local.signOut()
+      // A session that cannot be closed now does not stop the sign-in with Keycloak: it expires.
+      if (await localStore.read()) await local.signOut().catch(() => undefined)
       localActive = false
       return oidc.signIn(roles)
     },

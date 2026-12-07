@@ -1,4 +1,4 @@
-import type { LoginMethod } from '@mentorapredict/core/identity/signIn'
+import type { LoginMethod, PasswordSignIn } from '@mentorapredict/core/identity/signIn'
 import { INSTITUTION_ROLES, type BaseRole } from '@mentorapredict/core/roles'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -45,6 +45,9 @@ export function SignInScreen() {
 function RealSignIn() {
   const { services, busy, problem, signIn, passwordSignIn, resume, signOut } = useSessionContext()
   const { loading, failed, methods, retry } = useLoginMethods(services.loadMethods)
+  // Only local accounts take a user name and a password today (MPC-657).
+  const localIds = methods?.filter((method) => method.kind === 'LOCAL').map((method) => method.id) ?? []
+  const password: PasswordSignIn = async (credentials) => (localIds.includes(credentials.methodId) ? passwordSignIn(credentials) : 'unavailable')
 
   if (busy === 'resuming') {
     return (
@@ -83,8 +86,11 @@ function RealSignIn() {
           <Text style={styles.note}>Consultando las formas de ingreso…</Text>
         </View>
       ) : (
-        // identity-service has no route for a user name and a password yet (MPC-657).
-        <SignInMethods methods={methods ?? KEYCLOAK_ONLY} password={methods?.some((method) => method.kind === 'LOCAL') ? (credentials) => methods.some((method) => method.id === credentials.methodId && method.kind === 'LOCAL') ? passwordSignIn(credentials) : Promise.resolve('unavailable') : null} keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }} />
+        <SignInMethods
+          methods={methods ?? KEYCLOAK_ONLY}
+          password={localIds.length > 0 ? password : null}
+          keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }}
+        />
       )}
     </>
   )

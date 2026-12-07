@@ -1,5 +1,6 @@
 // TEMPORARY: written by hand from libs/contracts/openapi/identity-service.yaml of
-// mentorapredict-services, origin/dev (1b48530). It has the same shape as the output of
+// mentorapredict-services: origin/dev (1b48530) and, for local accounts and sessions, the branch
+// feat/MPC-657-idn-local-accounts. It has the same shape as the output of
 // openapi-typescript, so it can be replaced with the generated types
 // (web/scripts/generate-api.mjs) by changing the imports.
 

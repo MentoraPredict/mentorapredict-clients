@@ -1,4 +1,4 @@
-﻿import type { PasswordCredentials, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
+import type { PasswordCredentials, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
 import type { AuthClient, SessionListener } from './authClient'
 import { createLocalWebSession } from './localWebSession'
 
@@ -6,6 +6,7 @@ import { createLocalWebSession } from './localWebSession'
 export function createCombinedWebAuth(oidc: AuthClient, baseUrl: string) {
   const local = createLocalWebSession(baseUrl)
   let localActive = false
+  let localExpired = false
   let listener: SessionListener | null = null
   const client: AuthClient = {
     canResume: () => local.canResume() || oidc.canResume(),
@@ -15,12 +16,23 @@ export function createCombinedWebAuth(oidc: AuthClient, baseUrl: string) {
         if (result.status === 'signed-in') {
           localActive = true
           listener?.onRenewed({ claims: result.claims })
-        } else if (result.status === 'rejected') listener?.onExpired()
+        } else if (result.status === 'rejected') {
+          localExpired = true
+          listener?.onExpired()
+        }
         else throw new Error('Session renewal unavailable')
         return
       }
-      if (local.canResume()) await local.signOut()
-      localActive = false
+      // A local account signs in again with the form of the application, not on the page of Keycloak.
+      if (localActive || localExpired) {
+        localActive = false
+        localExpired = false
+        listener?.onSignedOut?.()
+        await local.signOut().catch(() => undefined)
+        return
+      }
+      // A session that cannot be closed now does not stop the sign-in with Keycloak: it expires.
+      if (local.canResume()) await local.signOut().catch(() => undefined)
       return oidc.signIn(returnTo, options)
     },
     completeSignIn: () => oidc.completeSignIn(),
@@ -33,7 +45,7 @@ export function createCombinedWebAuth(oidc: AuthClient, baseUrl: string) {
     async getAccessToken() {
       if (!localActive) return oidc.getAccessToken()
       const token = await local.getAccessToken()
-      if (!token) { localActive = false; listener?.onExpired() }
+      if (!token) { localActive = false; localExpired = true; listener?.onExpired() }
       return token
     },
     subscribe(next) {
@@ -50,6 +62,7 @@ export function createCombinedWebAuth(oidc: AuthClient, baseUrl: string) {
     const result = await local.signIn(credentials).catch(() => ({ status: 'unavailable' as const }))
     if (result.status === 'signed-in') {
       localActive = true
+      localExpired = false
       listener?.onRenewed({ claims: result.claims })
       return 'signed-in'
     }

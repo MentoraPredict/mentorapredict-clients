@@ -1,4 +1,4 @@
-﻿import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createLocalSessionApi } from './localSession'
 
 const session = { accessToken: 'access', tokenType: 'Bearer', expiresAt: '2026-12-05T12:05:00Z', refreshExpiresAt: '2026-12-05T12:30:00Z' }

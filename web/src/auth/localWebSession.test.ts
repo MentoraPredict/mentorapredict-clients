@@ -1,4 +1,4 @@
-﻿import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLocalWebSession } from './localWebSession'
 
 const payload = btoa(JSON.stringify({ sub: 'user', roles: ['DOC'], idp: 'propio' }))

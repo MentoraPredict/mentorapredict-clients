@@ -1,4 +1,4 @@
-﻿import type { components } from './contract'
+import type { components } from './contract'
 
 export type SignInRequest = components['schemas']['SignInRequest']
 export type SessionResponse = components['schemas']['SessionResponse']
