@@ -115,9 +115,9 @@ secure store and rotated on demand. Local users can change their password from t
 ### Test sign-in
 
 Only while developing, and only when asked for with `EXPO_PUBLIC_DEMO=true` in `mobile/.env`: the first
-screen offers a test sign-in with a choice of roles and a preview of every method, and the screens
-answer with invented data that lives in memory. Nothing talks to a server. A production build does not
-contain it.
+screen offers a test sign-in with a choice of roles and a preview of every method. The invented
+local credentials `docente` / `Temporal123!` show the temporary-password flow, and password changes
+are simulated. The data lives in memory; nothing talks to a server. A production build does not contain it.
 
 ## Scope on a phone
 

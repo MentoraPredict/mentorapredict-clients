@@ -13,7 +13,7 @@ export function createDemoAuthClient(): AuthClient {
             sub: 'aaaaaaaa-0000-4000-8000-000000000001',
             tid: 'bbbbbbbb-0000-4000-8000-000000000002',
             roles: [...roles],
-            idp: 'prueba',
+            idp: 'propio',
           },
         },
       }

@@ -21,6 +21,7 @@ export function createDemoFetch(delayMs = 500): typeof fetch {
       if (resource === 'session-revocations' && method === 'POST')
         return answer(200, { userId, revokedAt: new Date().toISOString() })
     }
+    if (path === '/v1/password-changes' && method === 'POST') return answer(204, null)
     if (path === '/v1/roles' && method === 'GET')
       return answer(200, { roles: [{ id: CUSTOM_ID, name: 'Apoyo de secretaría', token: `CUSTOM:${CUSTOM_ID}`, permissions: [] }] })
     return answer(404, {})

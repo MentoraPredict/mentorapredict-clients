@@ -108,8 +108,15 @@ function TestSignIn({ demo }: { demo: NonNullable<ReturnType<typeof useSessionCo
         <Text style={styles.section} accessibilityRole="header">
           Vista previa de los métodos de ingreso
         </Text>
-        <Text style={styles.note}>Son ejemplos: no se envía nada y todo usuario y contraseña se rechaza.</Text>
-        <SignInMethods methods={demo.methods} password={demo.password} />
+        <Text style={styles.note}>Datos ficticios: use docente y Temporal123! para ver el cambio de contraseña. No se envía nada.</Text>
+        <SignInMethods
+          methods={demo.methods}
+          password={async (credentials) => {
+            const outcome = await demo.password(credentials)
+            if (outcome === 'signed-in') await signIn(['DOC'])
+            return outcome
+          }}
+        />
       </Card>
     </>
   )
