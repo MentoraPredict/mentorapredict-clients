@@ -224,3 +224,7 @@ can change it at `/perfil/contrasena`. Access tokens stay in memory; the server 
 refresh token in an HttpOnly cookie. Renewal happens on demand and uses Web Locks across tabs.
 The `/api` proxy targets port 8081; deployments on a different origin require `IDN_WEB_ORIGINS`
 on the service. Local end-to-end verification requires the service environment described there.
+
+> **State:** on 2026-12-07 the lint, the type check, the unit tests, the builds and the browser tests
+> (with a simulated API, in Edge) passed. The flow against a running `identity-service` has not been
+> tried yet, neither in the web nor on a phone.
