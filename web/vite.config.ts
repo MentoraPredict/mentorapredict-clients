@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
   const identity = loadEnv(mode, fromHere('..'), 'IDENTITY_').IDENTITY_PROXY_TARGET || 'http://localhost:8081'
   const classrooms =
     loadEnv(mode, fromHere('..'), 'CLASSROOM_').CLASSROOM_PROXY_TARGET || 'http://localhost:8090'
+  const tenant = loadEnv(mode, fromHere('..'), 'TENANT_').TENANT_PROXY_TARGET || 'http://localhost:8083'
+  const toTenant = { target: tenant, rewrite: (path: string) => path.replace(/^\/api/, '') }
   // The services do not allow other origins (CORS), so in development Vite forwards /api.
   // Classroom routes go first: the general /api rule must not swallow them.
   const proxy = {
@@ -18,6 +20,9 @@ export default defineConfig(({ mode }) => {
       target: classrooms,
       rewrite: (path: string) => path.replace(/^\/api/, ''),
     },
+    '/api/v1/modules': toTenant,
+    '/api/v1/module-settings': toTenant,
+    '/api/v1/institution': toTenant,
     '/api': { target: identity, rewrite: (path: string) => path.replace(/^\/api/, '') },
   }
 

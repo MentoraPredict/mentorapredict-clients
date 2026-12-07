@@ -228,3 +228,18 @@ on the service. Local end-to-end verification requires the service environment d
 > **State:** on 2026-12-07 the lint, the type check, the unit tests, the builds and the browser tests
 > (with a simulated API, in Edge) passed. The flow against a running `identity-service` has not been
 > tried yet, neither in the web nor on a phone.
+
+## Screens of the institution (tenant)
+
+An ADM turns the contracted modules on and off under `/configuracion` and edits the data of the
+institution, with its AMIE code, under `/configuracion/institucion`. `/configuracion/catalogo` lists the modules outside
+the plan, without installing them. The home page only shows the applications that have a screen. Every role gets its menu from
+the active modules (`GET /v1/modules`); while that answer is missing, no optional module shows.
+
+`tenant-service` does not exist yet. The routes follow `docs/proposals/tenant-service.openapi.yaml`,
+and the development server forwards them to `TENANT_PROXY_TARGET` (port 8083). To see the screens
+without any server, with invented data in memory:
+
+```powershell
+$env:VITE_DEMO='true'; pnpm --filter @mentorapredict/web dev
+```

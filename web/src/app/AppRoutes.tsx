@@ -26,7 +26,7 @@ export function AppRoutes({ config }: { config: AppConfig }) {
         <Route path="perfil/correo" element={<ChangeEmailPage />} />
         <Route path="notificaciones" element={<NotificationsPage />} />
         {/* The wildcard lets a module add its own sub-routes inside its page. */}
-        <Route path=":sectionPath/*" element={<SectionRoute config={config} />} />
+        <Route path=":sectionPath/*" element={<SectionRoute />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

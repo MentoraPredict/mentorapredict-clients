@@ -15,6 +15,7 @@ import { appPages, currentApp } from '@/navigation/apps'
 import { buildNavigation } from '@/navigation/roleNavigation'
 import { useActiveRole } from './useActiveRole'
 import { useCollapsedNav } from './useCollapsedNav'
+import { useInstallation } from './useInstallation'
 import { useOnline } from './useOnline'
 import { WorkspaceContext } from './workspaceContext'
 
@@ -30,10 +31,8 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
   const { pathname } = useLocation()
   const online = useOnline()
   const [activeRole, setActiveRole] = useActiveRole(claims.sub, roles)
-  const navigation = useMemo(
-    () => buildNavigation(activeRole, config.activeModules),
-    [activeRole, config.activeModules],
-  )
+  const { activeModules, institutionName, loading, reload } = useInstallation(config)
+  const navigation = useMemo(() => buildNavigation(activeRole, activeModules), [activeRole, activeModules])
 
   // The home page only shows the applications. Each application has its own side bar.
   const app = currentApp(pathname, navigation.sections)
@@ -55,12 +54,14 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
   }
 
   return (
-    <WorkspaceContext value={{ claims, roles, activeRole, navigation }}>
+    <WorkspaceContext
+      value={{ claims, roles, activeRole, navigation, activeModules, modulesLoading: loading, reloadModules: reload }}
+    >
       <AppShellTemplate
         mainRef={mainRef}
         header={
           <AppHeader
-            institutionName={config.institutionName}
+            institutionName={institutionName}
             roles={roles}
             activeRole={activeRole}
             onRoleChange={changeRole}

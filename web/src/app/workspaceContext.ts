@@ -9,6 +9,11 @@ export interface Workspace {
   roles: InstitutionRole[]
   activeRole: InstitutionRole
   navigation: Navigation
+  activeModules: readonly string[]
+  /** The modules are not known yet. */
+  modulesLoading: boolean
+  /** After a change of the modules or of the institution. */
+  reloadModules: () => void
 }
 
 export const WorkspaceContext = createContext<Workspace | null>(null)

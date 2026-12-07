@@ -98,6 +98,7 @@ export const messages = {
     body: 'Esta sección estará disponible en una próxima versión.',
   },
   home: {
+    noApplications: { title: 'Todavía no hay aplicaciones para su rol', body: 'Aparecerán aquí a medida que estén disponibles.' },
     title: 'Inicio',
     activeRole: 'Rol activo',
     apps: 'Aplicaciones',
