@@ -1,10 +1,11 @@
 import { WifiOff } from 'lucide-react'
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/authContext'
 import type { AccessClaims } from '@/auth/claims'
 import type { InstitutionRole } from '@/auth/roles'
 import { Skeleton } from '@/components/atoms/Skeleton'
+import { Breadcrumbs } from '@/components/molecules/Breadcrumbs'
 import { AppHeader } from '@/components/organisms/AppHeader'
 import { BottomNav } from '@/components/organisms/BottomNav'
 import { SideNav } from '@/components/organisms/SideNav'
@@ -12,6 +13,7 @@ import { AppShellTemplate } from '@/components/templates/AppShellTemplate'
 import type { AppConfig } from '@/config/env'
 import { messages } from '@/i18n/es-EC'
 import { appPages, currentApp } from '@/navigation/apps'
+import { breadcrumbs } from '@/navigation/breadcrumbs'
 import { buildNavigation } from '@/navigation/roleNavigation'
 import { useActiveRole } from './useActiveRole'
 import { useCollapsedNav } from './useCollapsedNav'
@@ -38,6 +40,8 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
   const app = currentApp(pathname, navigation.sections)
   const [collapsed, toggleCollapsed] = useCollapsedNav()
   const help = navigation.sections.find((section) => section.id === 'help')
+  const [detail, setDetailCrumb] = useState<string | null>(null)
+  const crumbs = breadcrumbs(pathname, navigation.sections, detail)
 
   // After a navigation the focus goes to the content, not to a link that may be gone.
   const mainRef = useRef<HTMLElement>(null)
@@ -55,13 +59,14 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
 
   return (
     <WorkspaceContext
-      value={{ claims, roles, activeRole, navigation, activeModules, modulesLoading: loading, reloadModules: reload }}
+      value={{ claims, roles, activeRole, navigation, activeModules, modulesLoading: loading, reloadModules: reload, setDetailCrumb }}
     >
       <AppShellTemplate
         mainRef={mainRef}
         header={
           <AppHeader
             institutionName={institutionName}
+            person={claims}
             roles={roles}
             activeRole={activeRole}
             onRoleChange={changeRole}
@@ -79,6 +84,7 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
         sideNav={app && <SideNav app={app} pages={appPages(app)} help={help} collapsed={collapsed} onToggle={toggleCollapsed} />}
         bottomNav={app && <BottomNav key={app.id} app={app} pages={appPages(app)} help={help} />}
       >
+        {crumbs.length > 0 && <Breadcrumbs crumbs={crumbs} />}
         <Suspense
           fallback={
             <div role="status" aria-label={messages.loading.page} className="flex flex-col gap-4">

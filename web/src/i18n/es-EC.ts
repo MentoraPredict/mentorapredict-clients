@@ -122,6 +122,7 @@ export const messages = {
     collapse: 'Contraer menú',
     expand: 'Expandir menú',
     preview: 'Preliminar',
+    breadcrumbs: 'Ruta de navegación',
   },
   notifications: {
     title: 'Notificaciones',

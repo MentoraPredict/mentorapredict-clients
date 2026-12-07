@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult, Failure } from '@/api/client'
 import { useQuery } from '@/api/useQuery'
-import { useWorkspace } from '@/app/workspaceContext'
+import { useDetailCrumb, useWorkspace } from '@/app/workspaceContext'
 import { Badge } from '@/components/atoms/Badge'
 import { Button } from '@/components/atoms/Button'
 import { buttonStyles } from '@/components/atoms/buttonStyles'
@@ -167,6 +167,7 @@ export function AulaDetallePage() {
   const list = members ?? base?.miembros ?? null
 
   usePageTitle(aula?.nombre ?? 'Aula')
+  useDetailCrumb(aula?.nombre)
 
   if (!valid) return <NotFoundPage />
 
