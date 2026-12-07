@@ -14,8 +14,18 @@ export type ApiResult<T> =
   | { ok: true; status: number; data: T }
   | { ok: false; failure: Failure; body: unknown }
 
+export interface SendOptions {
+  /** Sent as Idempotency-Key: a retry with the same key must not repeat the change. */
+  idempotencyKey?: string
+}
+
 export interface ApiClient {
-  send<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<ApiResult<T>>
+  send<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+    options?: SendOptions,
+  ): Promise<ApiResult<T>>
 }
 
 const FAILURES: Record<number, Failure> = {
@@ -38,7 +48,7 @@ export function createApiClient(
   fetcher: typeof fetch = (input, init) => fetch(input, init),
 ): ApiClient {
   return {
-    async send<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
+    async send<T>(method: string, path: string, body?: unknown, options?: SendOptions): Promise<ApiResult<T>> {
       let token: string | null
       try {
         token = await getAccessToken()
@@ -59,6 +69,7 @@ export function createApiClient(
           headers: {
             Accept: 'application/json, application/problem+json',
             Authorization: `Bearer ${token}`,
+            ...(options?.idempotencyKey && { 'Idempotency-Key': options.idempotencyKey }),
             ...(body !== undefined && { 'Content-Type': 'application/json' }),
           },
           ...(body !== undefined && { body: JSON.stringify(body) }),

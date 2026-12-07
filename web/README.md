@@ -46,6 +46,7 @@ The web talks to two different things, and never to Active Directory or a databa
 | --- | --- | --- |
 | **Keycloak** | Sign-in (OIDC, code flow with PKCE) and the access token. It is the only one that issues tokens. | Done in MPC-275 |
 | **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access providers and sessions. It validates the token that Keycloak issued. | See [Screens of identity](#screens-of-identity) |
+| **`classroom-service`** (REST, module C) | Classrooms, their students and their closing. | See [Screens of module C](#screens-of-module-c) |
 
 Signing in does not go through `identity-service`: the browser is redirected to Keycloak and comes
 back with a code. The sign-in screen only asks `identity-service` which methods are active. After
@@ -116,6 +117,24 @@ node ..\Mentorapredict-clients\web\scripts\dev-user.mjs --roles ADM,DOC --tid $t
 ```
 
 A user created without `--tid` does not work with the service: delete it and create it again.
+
+## Screens of module C
+
+| Screen | Path | Task | Server contract |
+| --- | --- | --- | --- |
+| Classrooms | `/aulas` | MPC-421 | `GET`, `POST /v1/aulas` |
+| Classroom | `/aulas/{aulaId}` | MPC-421 | `GET /v1/aulas/{aulaId}`, `POST /v1/aulas/{aulaId}/cierre` |
+| Members | `/aulas/{aulaId}` | MPC-421 | `GET`, `POST /v1/aulas/{aulaId}/miembros`, `DELETE /v1/aulas/{aulaId}/miembros/{estudianteId}` |
+
+A teacher manages their classrooms and students. A student can open a classroom by its identifier
+and read its members, but the service does not list the classrooms of a student yet, so the screen
+does not pretend to have that list. Creating a classroom sends its `Idempotency-Key`, which is
+kept across a retry so the service returns the first classroom instead of a duplicate.
+
+Start `classroom-service` on port 8090 and run the web development server. Vite forwards
+`/api/v1/aulas` to it; the rest of `/api` still goes to `identity-service`. The optional
+`CLASSROOM_PROXY_TARGET` variable changes that destination. The classroom contract types are also
+**temporary and written by hand** until `scripts/generate-api.mjs` can generate them.
 
 ## Structure
 
