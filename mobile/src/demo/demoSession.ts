@@ -14,6 +14,7 @@ export function createDemoAuthClient(): AuthClient {
             tid: 'bbbbbbbb-0000-4000-8000-000000000002',
             roles: [...roles],
             idp: 'propio',
+            name: 'María López',
           },
         },
       }

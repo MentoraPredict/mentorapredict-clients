@@ -34,12 +34,14 @@ export function AppScreen({ app, page }: { app: Section; page: AppPage }) {
   // The account and the help are reached from "Más".
   const tab = app.path === accountApp.path || app.id === 'help' ? 'more' : undefined
 
+  const trail = page.path ? [{ label: app.label, href: `/${app.path}` }, { label: page.label }] : [{ label: app.label }]
+
   const Screen = page.screen
   // The first page of an application with several options lists them.
   const summary = !Screen && page.path === '' && pages.length > 1
 
   return (
-    <Shell screenKey={`${app.path}/${page.path}`} tab={tab} side={side}>
+    <Shell screenKey={`${app.path}/${page.path}`} tab={tab} trail={trail} side={side}>
       {Screen ? (
         <Screen />
       ) : summary ? (

@@ -18,7 +18,7 @@ export function SearchScreen() {
   const results = searchOptions(role, query, claims.idp, activeModules)
 
   return (
-    <Shell screenKey="search" tab="search">
+    <Shell screenKey="search" tab="search" trail={[{ label: 'Buscar' }]}>
       <PageHeader title="Buscar" lead="Encuentre una aplicación u opción de su rol." />
       <TextField label="Texto a buscar" value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" />
       {query.trim() !== '' && results.length === 0 && <Alert tone="info" title="Sin resultados" body="Ninguna opción coincide con ese texto." />}

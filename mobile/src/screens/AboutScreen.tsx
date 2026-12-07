@@ -9,7 +9,7 @@ export function AboutScreen() {
   const { services, institutionName } = useSessionContext()
 
   return (
-    <Shell screenKey="about" tab="more">
+    <Shell screenKey="about" tab="more" trail={[{ label: 'Acerca de la app' }]}>
       <PageHeader title="Acerca de la app" />
       <DataList
         rows={[

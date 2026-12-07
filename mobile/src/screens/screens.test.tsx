@@ -74,6 +74,19 @@ describe('inside an application', () => {
     expect(screen.getByRole('button', { name: 'Mostrar las opciones de Usuarios y roles' })).toBeOnTheScreen()
   })
 
+  it('shows who is signed in in the menu of the header', async () => {
+    await renderSignedIn(usersApp())
+    await fireEvent.press(await screen.findByRole('button', { name: /Abrir el menú de usuario/ }))
+    expect(screen.getByText('María López')).toBeOnTheScreen()
+  })
+
+  it('has breadcrumbs that lead home', async () => {
+    await renderSignedIn(usersApp())
+    expect(await screen.findByLabelText('Está en Usuarios y roles')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('link', { name: 'Inicio' }))
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/')
+  })
+
   it('keeps the common bar', async () => {
     await renderSignedIn(usersApp())
     await fireEvent.press(await screen.findByRole('button', { name: 'Inicio' }))

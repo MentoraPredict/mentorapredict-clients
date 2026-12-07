@@ -1,5 +1,6 @@
 import { useRouter, type Href } from 'expo-router'
 import type { ReactNode } from 'react'
+import { Breadcrumbs, type Crumb } from '@/components/molecules/Breadcrumbs'
 import { AppHeader } from '@/components/organisms/AppHeader'
 import { BottomBar, type Tab } from '@/components/organisms/BottomBar'
 import { Frame } from '@/components/templates/Frame'
@@ -9,16 +10,18 @@ interface ShellProps {
   screenKey: string
   /** The entry of the header or of the bottom bar that this screen belongs to. */
   tab?: Tab | 'notifications'
+  /** Levels after the home page. Without them there are no breadcrumbs. */
+  trail?: readonly Crumb[]
   /** The side rail of an application. */
   side?: ReactNode
   children: ReactNode
 }
 
 /** The header and the bottom bar of every screen with a session, around its content. */
-export function Shell({ screenKey, tab, side, children }: ShellProps) {
+export function Shell({ screenKey, tab, trail, side, children }: ShellProps) {
   const router = useRouter()
   const { chooseRole, signOut, institutionName } = useSessionContext()
-  const { role, roles } = useSession()
+  const { role, roles, claims } = useSession()
 
   // Only the home page stays below another screen, so going back always returns to it.
   const go = (path: string) => () => (tab === 'home' ? router.push(path as Href) : router.replace(path as Href))
@@ -30,6 +33,7 @@ export function Shell({ screenKey, tab, side, children }: ShellProps) {
   const header = (
     <AppHeader
       institution={institutionName}
+      person={claims}
       role={role}
       roles={roles}
       onChooseRole={(next) => {
@@ -62,6 +66,7 @@ export function Shell({ screenKey, tab, side, children }: ShellProps) {
 
   return (
     <Frame header={header} footer={footer} side={side} screenKey={screenKey}>
+      {trail && <Breadcrumbs crumbs={trail} onHome={() => router.dismissTo('/' as Href)} onOpen={(href) => router.replace(href as Href)} />}
       {children}
     </Frame>
   )
