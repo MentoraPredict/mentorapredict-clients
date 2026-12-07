@@ -14,6 +14,12 @@ describe('readAccessClaims', () => {
     ).toEqual({ sub: 'u1', roles: ['DOC', 'REP'], tid: 't1', idp: 'propio', acr: undefined })
   })
 
+  it('reads who is signed in, and only a photo over an encrypted connection', () => {
+    const photo = 'https://idp.test/photo.png'
+    expect(readAccessClaims(token({ sub: 'u1', name: 'María López', picture: photo }))).toMatchObject({ name: 'María López', picture: photo })
+    expect(readAccessClaims(token({ sub: 'u1', picture: 'http://idp.test/photo.png' })).picture).toBeUndefined()
+  })
+
   it('ignores roles that are not text', () => {
     expect(readAccessClaims(token({ sub: 'u1', roles: ['ADM', 7, null] })).roles).toEqual(['ADM'])
   })
