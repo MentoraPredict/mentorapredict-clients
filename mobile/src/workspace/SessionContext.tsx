@@ -4,7 +4,7 @@ import { resolveAccess, type InstitutionRole } from '@mentorapredict/core/roles'
 import { readInstallation } from '@mentorapredict/core/tenant/api'
 import type { Installation } from '@mentorapredict/core/tenant/contract'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { ResumeResult } from '@/auth/authClient'
+import type { ResumeResult, SignInChoice } from '@/auth/authClient'
 import type { Services } from '@/auth/createSession'
 import { INSTITUTION_NAME } from '@/config'
 
@@ -25,7 +25,7 @@ interface SessionValue {
   /** A session is being recovered, or the person is signing in. */
   busy: 'resuming' | 'signing-in' | null
   problem: SignInProblem | null
-  signIn(roles?: readonly string[]): Promise<void>
+  signIn(choice?: SignInChoice): Promise<void>
   passwordSignIn: PasswordSignIn
   /** Tries again to recover the session kept on the phone. */
   resume(): Promise<void>
@@ -81,11 +81,11 @@ export function SessionProvider({ services, children }: { services: Services; ch
       session: claims && role ? { claims, roles, role } : null,
       busy,
       problem: claims && !role ? 'no-role' : problem,
-      async signIn(requested) {
+      async signIn(choice) {
         if (!services.auth) return
         setBusy('signing-in')
         setProblem(null)
-        const result = await services.auth.signIn(requested)
+        const result = await services.auth.signIn(choice)
         setBusy(null)
         if (result.status === 'signed-in') {
           setClaims(result.session.claims)

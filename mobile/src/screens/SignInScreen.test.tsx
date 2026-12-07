@@ -23,7 +23,9 @@ function Start() {
   return session ? <Text>Con sesión</Text> : <SignInScreen />
 }
 
-const open = (auth: AuthClient | null, loadMethods: Services['loadMethods'] = null) =>
+const KEYCLOAK = async () => [{ id: 'method-1', kind: 'KEYCLOAK' as const, name: 'Cuentas propias' }]
+
+const open = (auth: AuthClient | null, loadMethods: Services['loadMethods'] = KEYCLOAK) =>
   render(
     <SafeAreaProvider initialMetrics={METRICS}>
       <SessionProvider services={{ auth, api: createApiClient('', async () => null), loadMethods, demo: null }}>
@@ -47,6 +49,7 @@ describe('real sign-in', () => {
     await fireEvent.press(await signInButton())
 
     expect(await screen.findByText('Con sesión')).toBeOnTheScreen()
+    expect(auth.signIn).toHaveBeenCalledWith({ methodId: 'method-1' })
   })
 
   it('recovers the kept session without asking anything', async () => {
@@ -98,7 +101,7 @@ describe('methods of the institution', () => {
     expect(screen.queryByRole('button', { name: 'Iniciar sesión' })).not.toBeOnTheScreen()
   })
 
-  it('says that the server does not answer, keeps Keycloak and asks again', async () => {
+  it('says that the server does not answer, offers no way in and asks again', async () => {
     const load = jest
       .fn<ReturnType<NonNullable<Services['loadMethods']>>, []>()
       .mockResolvedValueOnce(null)
@@ -106,7 +109,7 @@ describe('methods of the institution', () => {
     await open(fakeAuth(), load)
 
     expect(await screen.findByText('No pudimos consultar las formas de ingreso')).toBeOnTheScreen()
-    expect(await signInButton()).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Iniciar sesión' })).not.toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a consultar' }))
 
     expect(await signInButton()).toBeOnTheScreen()

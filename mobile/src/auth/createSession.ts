@@ -2,8 +2,7 @@ import { createApiClient, type ApiClient } from '@mentorapredict/core/api'
 import { fetchLoginMethods, type LoginMethod, type PasswordSignIn } from '@mentorapredict/core/identity/signIn'
 import { CONFIG, type AppConfig } from '@/config'
 import type { AuthClient } from './authClient'
-import { createCombinedMobileAuth } from './combinedMobileAuth'
-import { createOidcAuthClient } from './oidcAuthClient'
+import { createMobileAuth } from './mobileAuth'
 import { createTokenStore } from './tokenStore'
 
 export interface Services {
@@ -26,10 +25,12 @@ export function createServices(config: AppConfig = CONFIG): Services {
     const api = createApiClient('', () => auth.getAccessToken(), createDemoFetch())
     return { auth, api, loadMethods: null, demo: { userId: DEMO_USER, methods: DEMO_METHODS, password: demoPasswordSignIn } }
   }
-  const { apiBaseUrl, oidc } = config
-  // Without both there is nobody to sign in with, or nothing to call: nothing is sent.
-  if (!apiBaseUrl || !oidc) return { auth: null, api: createApiClient('', async () => null), loadMethods: null, demo: null }
-  const auth = createCombinedMobileAuth(createOidcAuthClient(oidc, createTokenStore()), apiBaseUrl, createTokenStore('mentorapredict.local-refresh-token'))
+  const { apiBaseUrl } = config
+  // Without a server there is nobody to sign in with, nor anything to call: nothing is sent.
+  if (!apiBaseUrl) return { auth: null, api: createApiClient('', async () => null), loadMethods: null, demo: null }
+  // Earlier versions kept a token of Keycloak under this name: it is no longer used.
+  void createTokenStore('mentorapredict.refresh-token').clear().catch(() => undefined)
+  const auth = createMobileAuth(apiBaseUrl, createTokenStore())
   return {
     auth,
     api: createApiClient(apiBaseUrl, () => auth.getAccessToken()),

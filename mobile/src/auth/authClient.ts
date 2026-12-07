@@ -23,11 +23,17 @@ export type ResumeResult =
 
 export type PasswordResult = { status: 'signed-in'; session: Session } | { status: Exclude<PasswordSignInOutcome, 'signed-in'> }
 
+export interface SignInChoice {
+  /** The method of `GET /v1/login-methods` whose provider opens in the browser. */
+  methodId?: string
+  /** Only for the test sign-in: a real token brings its own. */
+  roles?: readonly string[]
+}
+
 export interface AuthClient {
   onExpired?(listener: () => void): () => void
   passwordSignIn?(credentials: PasswordCredentials): Promise<PasswordResult>
-  /** `roles` only matters to the test sign-in: a real token brings its own. */
-  signIn(roles?: readonly string[]): Promise<SignInResult>
+  signIn(choice?: SignInChoice): Promise<SignInResult>
   /** Recovers the session kept from the last time the application was open. */
   resume(): Promise<ResumeResult>
   signOut(): Promise<void>

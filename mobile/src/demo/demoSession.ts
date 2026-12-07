@@ -4,7 +4,7 @@ import type { AuthClient } from '@/auth/authClient'
 export function createDemoAuthClient(): AuthClient {
   let signedIn = false
   return {
-    async signIn(roles = []) {
+    async signIn({ roles = [] } = {}) {
       signedIn = true
       return {
         status: 'signed-in',

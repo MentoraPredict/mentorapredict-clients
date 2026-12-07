@@ -2,9 +2,10 @@ import { createServices } from './createSession'
 
 const mockToken = jest.fn(async () => 'session-token')
 
-jest.mock('./oidcAuthClient', () => ({ createOidcAuthClient: () => ({ getAccessToken: mockToken }) }))
+jest.mock('./mobileAuth', () => ({ createMobileAuth: () => ({ getAccessToken: mockToken }) }))
+jest.mock('./tokenStore', () => ({ createTokenStore: () => ({ clear: async () => undefined }) }))
 
-const config = { apiBaseUrl: 'http://localhost:8081', oidc: { issuer: 'http://localhost:8180/realms/mentora', clientId: 'mentora-mobile' }, demo: false }
+const config = { apiBaseUrl: 'http://localhost:8081', demo: false }
 const original = globalThis.fetch
 const server = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>(
   async () => ({ ok: true, status: 200, json: async () => ({ methods: [{ id: '1', kind: 'KEYCLOAK', name: 'Keycloak' }], roles: [] }) }) as Response,
@@ -37,8 +38,8 @@ describe('services of the application', () => {
     expect(server.mock.calls[0]![1]?.headers).not.toHaveProperty('Authorization')
   })
 
-  it.each([{ apiBaseUrl: null }, { oidc: null }])('sends nothing and invents nothing with %o', async (missing) => {
-    const { auth, api, loadMethods, demo } = createServices({ ...config, ...missing })
+  it('sends nothing and invents nothing without the address of the API', async () => {
+    const { auth, api, loadMethods, demo } = createServices({ ...config, apiBaseUrl: null })
 
     expect({ auth, loadMethods, demo }).toEqual({ auth: null, loadMethods: null, demo: null })
     expect(await api.send('GET', '/v1/roles')).toMatchObject({ ok: false, failure: 'unauthenticated' })
