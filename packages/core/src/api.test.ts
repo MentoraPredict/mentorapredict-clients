@@ -53,6 +53,29 @@ describe('createApiClient', () => {
     expect(fetcher).not.toHaveBeenCalled()
   })
 
+  it('sends the idempotency key only when the caller asks for it', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => json(201, { id: 'a' }))
+    const client = clientWith(fetcher)
+
+    await client.send('POST', '/v1/aulas', {}, { idempotencyKey: 'key-1' })
+    await client.send('POST', '/v1/aulas', {})
+
+    expect(fetcher.mock.calls[0]![1]?.headers).toMatchObject({ 'Idempotency-Key': 'key-1' })
+    expect(fetcher.mock.calls[1]![1]?.headers).not.toHaveProperty('Idempotency-Key')
+  })
+
+  it('keeps the token renewal failure even when the caller asks for idempotency', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+    const client = createApiClient(BASE, () => Promise.reject(new Error('offline')), fetcher)
+
+    expect(await client.send('POST', '/v1/aulas', {}, { idempotencyKey: 'key-1' })).toEqual({
+      ok: false,
+      failure: 'unavailable',
+      body: null,
+    })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it.each([
     [400, 'invalid'],
     [401, 'unauthenticated'],
