@@ -1,6 +1,7 @@
 // TEMPORARY: written by hand from libs/contracts/openapi/identity-service.yaml of
 // mentorapredict-services: origin/dev (1b48530) and, for local accounts and sessions, the branch
-// feat/MPC-657-idn-local-accounts. It has the same shape as the output of
+// feat/MPC-657-idn-local-accounts. RedirectSessionRequest comes from the working tree of
+// feat/MPC-613-idn-keycloak-sign-in, still without a commit. It has the same shape as the output of
 // openapi-typescript, so it can be replaced with the generated types
 // (web/scripts/generate-api.mjs) by changing the imports.
 
@@ -9,6 +10,7 @@ type AccessProviderKind = 'LOCAL' | 'KEYCLOAK' | 'OIDC' | 'SAML' | 'ACTIVE_DIREC
 export interface components {
   schemas: {
     SignInRequest: { methodId: string; username: string; password: string; client: 'WEB' | 'MOBILE'; newPassword?: string }
+    RedirectSessionRequest: { client: 'WEB' | 'MOBILE'; code: string; codeVerifier: string }
     SessionResponse: { accessToken: string; tokenType: string; expiresAt: string; refreshExpiresAt: string; refreshToken?: string }
     PasswordChangeRequest: { currentPassword: string; newPassword: string }
     CreateLocalAccountRequest: { personId: string; firstName: string; secondName?: string; surname: string }
