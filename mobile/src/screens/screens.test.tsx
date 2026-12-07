@@ -19,7 +19,8 @@ describe('home', () => {
   it('shows only the applications of a teacher, with the common bar and no side rail', async () => {
     await renderSignedIn(<HomeScreen />, ['DOC'])
     expect(await screen.findByText('Rol activo: Docente')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Mis aulas. Próximamente' })).toBeOnTheScreen()
+    // None of the applications of a teacher has screens on a phone yet.
+    expect(screen.getByText('Todavía no hay aplicaciones para su rol')).toBeOnTheScreen()
     expect(screen.queryByText('Usuarios y roles')).not.toBeOnTheScreen()
     for (const name of ['Inicio', 'Buscar', 'Más', 'Notificaciones']) expect(screen.getByRole('button', { name })).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: /Mostrar las opciones/ })).not.toBeOnTheScreen()

@@ -22,8 +22,12 @@ export const accountApp: Section = {
 }
 
 /** Applications of a role on a phone, without the home page. */
-export const appsOfRole = (role: InstitutionRole) =>
-  sectionsOfRole(SECTIONS, role, []).filter((section) => section.path !== '' && !section.webOnly)
+export const appsOfRole = (role: InstitutionRole, activeModules: readonly string[] = []) =>
+  sectionsOfRole(SECTIONS, role, activeModules).filter((section) => section.path !== '' && !section.webOnly)
+
+/** The ones that have screens: another application appears when its module adds them. */
+export const availableApps = (role: InstitutionRole, activeModules: readonly string[] = []) =>
+  appsOfRole(role, activeModules).filter((app) => app.pages)
 
 export const appPages = (app: Section): readonly AppPage[] =>
   app.pages ?? [{ path: '', label: 'Resumen', description: app.description, icon: ClipboardList }]
@@ -34,9 +38,13 @@ export type Destination =
   | { kind: 'forbidden' }
   | { kind: 'unknown' }
 
-export function resolveDestination(segments: readonly string[], role: InstitutionRole): Destination {
+export function resolveDestination(
+  segments: readonly string[],
+  role: InstitutionRole,
+  activeModules: readonly string[] = [],
+): Destination {
   const [first = '', second = '', ...rest] = segments
-  const app = first === accountApp.path ? accountApp : appsOfRole(role).find((section) => section.path === first)
+  const app = first === accountApp.path ? accountApp : appsOfRole(role, activeModules).find((section) => section.path === first)
   if (!app) return { kind: SECTIONS.some((section) => section.path === first) ? 'forbidden' : 'unknown' }
   const page = appPages(app).find((candidate) => candidate.path === second)
   return page && rest.length === 0 ? { kind: 'page', app, page } : { kind: 'unknown' }

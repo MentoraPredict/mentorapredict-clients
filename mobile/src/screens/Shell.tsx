@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { AppHeader } from '@/components/organisms/AppHeader'
 import { BottomBar, type Tab } from '@/components/organisms/BottomBar'
 import { Frame } from '@/components/templates/Frame'
-import { INSTITUTION_NAME } from '@/config'
 import { useSession, useSessionContext } from '@/workspace/SessionContext'
 
 interface ShellProps {
@@ -18,7 +17,7 @@ interface ShellProps {
 /** The header and the bottom bar of every screen with a session, around its content. */
 export function Shell({ screenKey, tab, side, children }: ShellProps) {
   const router = useRouter()
-  const { chooseRole, signOut } = useSessionContext()
+  const { chooseRole, signOut, institutionName } = useSessionContext()
   const { role, roles } = useSession()
 
   // Only the home page stays below another screen, so going back always returns to it.
@@ -30,7 +29,7 @@ export function Shell({ screenKey, tab, side, children }: ShellProps) {
 
   const header = (
     <AppHeader
-      institution={INSTITUTION_NAME}
+      institution={institutionName}
       role={role}
       roles={roles}
       onChooseRole={(next) => {

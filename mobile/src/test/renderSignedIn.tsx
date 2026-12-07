@@ -12,7 +12,11 @@ const METRICS = { frame: { x: 0, y: 0, width: 360, height: 740 }, insets: { top:
 
 function testServices(fetcher: typeof fetch): Services {
   const auth = createDemoAuthClient()
-  return { auth, api: createApiClient('', () => auth.getAccessToken(), fetcher), loadMethods: null, demo: { userId: DEMO_USER, methods: DEMO_METHODS, password: demoPasswordSignIn } }
+  // The session asks for the installation on its own: it does not count as a call of the screen.
+  const installation = createDemoFetch(0)
+  const server: typeof fetch = (input, init) =>
+    String(input).endsWith('/v1/modules') ? installation(input, init) : fetcher(input, init)
+  return { auth, api: createApiClient('', () => auth.getAccessToken(), server),loadMethods: null, demo: { userId: DEMO_USER, methods: DEMO_METHODS, password: demoPasswordSignIn } }
 }
 
 function SignedIn({ roles, children }: { roles: string[]; children: ReactNode }) {

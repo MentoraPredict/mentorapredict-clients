@@ -2,12 +2,11 @@ import Constants from 'expo-constants'
 import { Alert } from '@/components/molecules/Alert'
 import { DataList } from '@/components/molecules/DataList'
 import { PageHeader } from '@/components/molecules/PageHeader'
-import { INSTITUTION_NAME } from '@/config'
 import { useSessionContext } from '@/workspace/SessionContext'
 import { Shell } from './Shell'
 
 export function AboutScreen() {
-  const { services } = useSessionContext()
+  const { services, institutionName } = useSessionContext()
 
   return (
     <Shell screenKey="about" tab="more">
@@ -16,7 +15,7 @@ export function AboutScreen() {
         rows={[
           ['Aplicación', 'MentoraPredict'],
           ['Versión instalada', Constants.expoConfig?.version ?? 'No disponible'],
-          ['Institución', INSTITUTION_NAME],
+          ['Institución', institutionName],
         ]}
       />
       <Alert

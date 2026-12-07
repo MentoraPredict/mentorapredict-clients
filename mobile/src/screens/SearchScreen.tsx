@@ -7,14 +7,15 @@ import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { searchOptions } from '@/navigation/search'
 import { colors, font } from '@/theme/tokens'
-import { useSession } from '@/workspace/SessionContext'
+import { useSession, useSessionContext } from '@/workspace/SessionContext'
 import { Shell } from './Shell'
 
 export function SearchScreen() {
   const router = useRouter()
   const { role, claims } = useSession()
+  const { activeModules } = useSessionContext()
   const [query, setQuery] = useState('')
-  const results = searchOptions(role, query, claims.idp)
+  const results = searchOptions(role, query, claims.idp, activeModules)
 
   return (
     <Shell screenKey="search" tab="search">
