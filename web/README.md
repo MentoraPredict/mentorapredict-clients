@@ -22,9 +22,10 @@ pnpm install
 pnpm --filter @mentorapredict/web dev
 ```
 
-Only somebody whose account identity-service created (`POST /v1/accounts`) can sign in with Keycloak:
-existing in Keycloak is not enough. The README of the service explains how the first administrator is
-made. Without `identity-service` there is no way to sign in: the screen says that the methods could
+To try the application, sign in with the user `adminmentorapredict` and the password of
+`IDN_FIRST_ADMINISTRATOR_PASSWORD` in the `.env` of `mentorapredict-services`; the first sign-in asks
+to change it. With Keycloak only somebody whose account identity-service created (`POST /v1/accounts`)
+can sign in: existing in Keycloak is not enough. Without `identity-service` there is no way to sign in: the screen says that the methods could
 not be read and offers to ask again.
 
 To stop Keycloak: `docker compose --profile keycloak stop keycloak keycloak-postgres` in
@@ -88,6 +89,9 @@ kept in the browser; the field is emptied after each attempt; a rejection never 
 | Roles of a user | `/usuarios/asignar-roles` | MPC-611 | `/v1/users/{userId}/roles` |
 | Revoke sessions | `/usuarios/sesiones` | MPC-601 | `/v1/users/{userId}/session-revocations` |
 | Direct permissions | `/usuarios/permisos` | MPC-599 | **None yet**: preview with disabled controls |
+| Connection with Keycloak | `/metodos-de-acceso/conexion-keycloak` | MPC-674 | `/v1/keycloak-configuration` (not in `dev` yet) |
+| History and notes (first on the connection with Keycloak) | `/metodos-de-acceso/conexion-keycloak` and `/usuarios/enlazar-keycloak` | MPC-676 | `/v1/keycloak-configuration/history`, `/v1/users/{userId}/history` (not in `dev` yet) |
+| Link accounts of Keycloak | `/usuarios/enlazar-keycloak` | MPC-675 | `/v1/users`, `/v1/keycloak-accounts`, `/v1/users/{userId}/keycloak-account` (not in `dev` yet) |
 | Support access | `/usuarios/soporte` | MPC-602 | **None yet**: preview, institution side only |
 | Change email | `/perfil/correo` | MPC-603 | **None yet**: preview with disabled controls |
 

@@ -97,6 +97,7 @@ describe('navigation by role', () => {
       '/usuarios/roles',
       '/usuarios/asignar-roles',
       '/usuarios/sesiones',
+      '/usuarios/enlazar-keycloak',
       '/usuarios/permisos',
       '/usuarios/soporte',
       '/ayuda',

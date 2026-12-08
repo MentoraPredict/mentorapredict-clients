@@ -26,6 +26,17 @@ test('an administrator signs in and reaches the access providers', async ({ page
   await expect(page.getByRole('heading', { name: 'Cuentas propias' })).toBeVisible()
   await expectNoSideScroll(page)
   await expectAccessible(page)
+
+  // Not a 404: the browser writes it in the console, and the tests do not allow errors there.
+  await page.route('**/api/v1/keycloak-configuration', (route) =>
+    route.fulfill({ json: { baseUrl: 'http://keycloak:8080', publicUrl: 'http://localhost:8180', realm: 'mentora', clientId: 'identity-service' } }),
+  )
+  await page.route('**/api/v1/keycloak-configuration/history', (route) => route.fulfill({ json: { entries: [] } }))
+  // The side bar on a wide screen, the bottom one on a phone.
+  await page.locator('a[href="/metodos-de-acceso/conexion-keycloak"]').filter({ visible: true }).click()
+  await expect(page.getByLabel('Secreto del cliente')).toBeVisible()
+  await expectNoSideScroll(page)
+  await expectAccessible(page)
 })
 
 test('a teacher is not offered the administration of access', async ({ page }) => {
