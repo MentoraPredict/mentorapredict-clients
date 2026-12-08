@@ -8,6 +8,7 @@ import { AppRoutes } from '@/app/AppRoutes'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { SignInOptionsContext, type SignInOptions } from '@/auth/signInOptions'
 import { createWebAuth } from '@/auth/webAuth'
+import { basePath } from '@/config/basePath'
 import { readConfig } from '@/config/env'
 import { createDemo } from '@/dev/demo'
 import { previewSignIn } from '@/dev/signInPreview'
@@ -41,7 +42,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider client={authClient}>
         <ApiContext value={apiClient}>
           <SignInOptionsContext value={signInOptions}>
-            <BrowserRouter>
+            <BrowserRouter basename={basePath || '/'}>
               <AppRoutes config={config} />
             </BrowserRouter>
           </SignInOptionsContext>

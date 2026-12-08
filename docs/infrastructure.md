@@ -58,7 +58,8 @@ It tries the QA of the laboratories A, B and C. Each one is a GitHub environment
 | `AWS_REGION` | Variable | `us-east-1` or `us-west-2` |
 | `PERMITIR_DESPLIEGUE_AWS` | Variable | `true` to let the workflow change the account |
 | `WEB_BUCKET` | Variable | Name of the bucket of the web |
-| `VITE_API_BASE_URL` | Variable | `https://` address of the API |
+| `VITE_API_BASE_URL` | Variable | `https://` address of the API; in QA, see below |
+| `WEB_BASE_PATH` | Variable | Path the web is published under; empty at the root of a site |
 | `VITE_INSTITUTION_NAME` | Variable | Optional |
 
 A laboratory that is off, or whose session ended, is skipped with a warning: the run stays green even
@@ -76,15 +77,31 @@ credentials of the laboratory, which live in the GitHub environment because they
 The web itself has no secrets: everything in it is public. A long-lived secret that a later step
 needs, such as a Cloudflare token to purge its cache, goes in Secrets Manager (DOC-A-INF-07, 3.4).
 
+### QA without a domain (MPC-662)
+
+While there is no domain, API Gateway serves the files of the bucket at `https://<api>/qa/web/` and
+the API at `https://<api>/qa/v1/...`. One HTTPS address for both is what the session cookie
+(`SameSite=Strict`) and the sign-in with Keycloak need. The address of the S3 website itself does not
+work: it only speaks HTTP. Cloudflare has no part until there is a domain.
+
+| Variable of `MOD-*-QA` | Value |
+| --- | --- |
+| `VITE_API_BASE_URL` | The output `public_url` of `70-edge`, which ends in `/qa` |
+| `WEB_BASE_PATH` | `/qa/web/`, with both slashes; empty once there is a domain |
+| `WEB_BUCKET` | The name of the bucket |
+
+identity-service must also accept `https://<api>/qa/web/callback` as a return address
+(`IDN_SIGN_IN_RETURN_URLS`).
+
 ### The bucket
 
-`mentorapredict-services` has to provide it:
+`mentorapredict-services` creates it with `infra/terraform/scripts/qa-web-bucket.ps1`: a static
+website with `index.html` as the index and as the error document, and public read of its objects. A
+script and not Terraform, because the laboratory denies a read that `aws_s3_bucket` needs. An address
+of the application loaded directly answers the page with status 404, and the browser shows it.
 
-- Static website with `index.html` as the index and as the error document, so the addresses of the
-  application open. S3 answers those with status 404; a rewrite rule in Cloudflare avoids it.
-- Public read only of its objects, if possible only from the addresses of Cloudflare.
-- The laboratory denies `s3:GetBucketObjectLockConfiguration`, which `aws_s3_bucket` of Terraform
-  reads: the bootstrap of the state found it, and the same adaptation may be needed here.
+API Gateway has no binary media types for these files, and the build only has text files (HTML,
+JavaScript, CSS and SVG). An image or a font in the build needs that setting first.
 
 ### Settings of a deployed build
 
@@ -107,7 +124,7 @@ their sections.
 
 | Item | Where it belongs |
 | --- | --- |
-| The S3 bucket of the web (above); until it exists the publication has nowhere to go | `mentorapredict-services` |
+| Creating the bucket and applying `70-edge` in each laboratory; until then the publication has nowhere to go | `mentorapredict-services` |
 | The GitHub environments `MOD-*-QA` of this repository and their values | This repository, in GitHub |
 | Domain, DNS and rules of Cloudflare | To be decided |
 | WAF and protection of the API origin (MPC-550, postponed) | `mentorapredict-services` |

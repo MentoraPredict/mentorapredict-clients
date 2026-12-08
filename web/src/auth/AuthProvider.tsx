@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { appPath } from '@/config/basePath'
 import type { AuthClient } from './authClient'
 import { AuthContext, type AuthState } from './authContext'
 
 const PUBLIC_RETURN_PATHS = ['/callback', '/sesion-cerrada']
 
 const shouldResume = (client: AuthClient) =>
-  !PUBLIC_RETURN_PATHS.includes(window.location.pathname) && client.canResume()
+  !PUBLIC_RETURN_PATHS.includes(appPath(window.location.pathname)) && client.canResume()
 
 const initialState = (client: AuthClient): AuthState =>
-  window.location.pathname === '/callback' || shouldResume(client)
+  appPath(window.location.pathname) === '/callback' || shouldResume(client)
     ? { status: 'loading' }
     : { status: 'anonymous' }
 

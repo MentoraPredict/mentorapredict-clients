@@ -1,5 +1,6 @@
 import { base64Url, codeVerifierFrom, redirectSignInUrl } from '@mentorapredict/core/identity/redirectSignIn'
 import type { PasswordCredentials, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
+import { basePath } from '@/config/basePath'
 import type { AuthClient, SessionListener } from './authClient'
 import { createLocalWebSession } from './localWebSession'
 import { safeReturnTo } from './returnTo'
@@ -54,7 +55,7 @@ export function createWebAuth(baseUrl: string, go: (url: string) => void = (url)
       const codeChallenge = await challengeOf(codeVerifier)
       const pending: Pending = { codeVerifier, returnTo: safeReturnTo(returnTo) }
       window.sessionStorage.setItem(PENDING, JSON.stringify(pending))
-      const returnUri = `${window.location.origin}/callback`
+      const returnUri = `${window.location.origin}${basePath}/callback`
       go(redirectSignInUrl(baseUrl, { methodId, client: 'WEB', returnUri, codeChallenge }))
     },
     async completeSignIn() {
@@ -71,7 +72,7 @@ export function createWebAuth(baseUrl: string, go: (url: string) => void = (url)
     async signOut() {
       active = false
       await session.signOut()
-      go('/sesion-cerrada')
+      go(`${basePath}/sesion-cerrada`)
     },
     async getAccessToken() {
       if (!active) return null
