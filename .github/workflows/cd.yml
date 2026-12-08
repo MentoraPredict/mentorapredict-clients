@@ -1,0 +1,82 @@
+name: CD · Web en S3
+
+# Publishes the web in the S3 bucket of each laboratory of QA (docs/infrastructure.md). Nothing is
+# published unless the checks of ci.yml pass on the same commit. Production has no publication yet.
+# The bucket is not created here: all the Terraform lives in mentorapredict-services.
+
+on:
+  push:
+    branches: [qa]
+    paths:
+      - .github/workflows/ci.yml
+      - .github/workflows/cd.yml
+      - .github/actions/preparar-node/**
+      - .github/scripts/publish-web.py
+      - web/**
+      - packages/core/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .nvmrc
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A publication is never cancelled halfway.
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+jobs:
+  # The merge into qa does not run ci.yml by itself, so it is called from here.
+  pruebas:
+    name: 1 · Pruebas previas
+    uses: ./.github/workflows/ci.yml
+    with:
+      alcance: "@mentorapredict/web"
+
+  publicar:
+    name: 2 · Publicar en el laboratorio ${{ matrix.lab }}
+    needs: pruebas
+    if: github.ref == 'refs/heads/qa'
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: [A, B, C]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The environments of mentorapredict-services, with the same names, created in this repository.
+    environment: MOD-${{ matrix.lab }}-QA
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      PERMITIR_DESPLIEGUE_AWS: ${{ vars.PERMITIR_DESPLIEGUE_AWS }}
+      WEB_BUCKET: ${{ vars.WEB_BUCKET }}
+      # Everything of a build is public: never a secret in a VITE_ variable.
+      VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+      VITE_INSTITUTION_NAME: ${{ vars.VITE_INSTITUTION_NAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comprobar si el laboratorio recibe la web
+        id: laboratorio
+        run: python3 .github/scripts/publish-web.py check
+      - uses: ./.github/actions/preparar-node
+        if: steps.laboratorio.outputs.publicar == 'true'
+      # Built for each laboratory: Vite writes its API address into the files.
+      - name: Compilar la web
+        if: steps.laboratorio.outputs.publicar == 'true'
+        run: pnpm --filter @mentorapredict/web build
+      - name: Copiar la web al bucket
+        if: steps.laboratorio.outputs.publicar == 'true'
+        run: |
+          python3 .github/scripts/publish-web.py upload
+          echo "Web publicada en el laboratorio ${{ matrix.lab }}, commit \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"

@@ -42,6 +42,50 @@ Still to decide or verify:
 - The S3 static website endpoint only speaks HTTP, so the connection from Cloudflare to S3 is not
   encrypted if that endpoint is the origin.
 
+### Publication in S3
+
+[`cd.yml`](../.github/workflows/cd.yml) runs after a merge into `qa` that changes the
+web, once the checks of CI pass, and by hand on `qa`. Production has no publication yet.
+
+It tries the QA of the laboratories A, B and C. Each one is a GitHub environment of this repository,
+`MOD-A-QA`, `MOD-B-QA` and `MOD-C-QA`, limited to the `qa` branch, with the names that
+`mentorapredict-services` already uses:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Secret | Credentials of the lab session; update them before a merge into `qa` |
+| `AWS_ACCOUNT_ID` | Secret | The 12 digits of the account |
+| `AWS_REGION` | Variable | `us-east-1` or `us-west-2` |
+| `PERMITIR_DESPLIEGUE_AWS` | Variable | `true` to let the workflow change the account |
+| `WEB_BUCKET` | Variable | Name of the bucket of the web |
+| `VITE_API_BASE_URL` | Variable | `https://` address of the API |
+| `VITE_INSTITUTION_NAME` | Variable | Optional |
+
+A laboratory that is off, or whose session ended, is skipped with a warning: the run stays green even
+if no laboratory received the web. One that is on but badly configured fails.
+
+The files with a hash in their name are copied first, kept by browsers for a year; `index.html` goes
+last and is always asked again. So Cloudflare needs no purge as long as it follows the
+`Cache-Control` of the files. Nothing is deleted from the bucket. To go back, run again the jobs of an
+earlier run, or revert the change in `qa`.
+
+### Secrets
+
+The publication needs **nothing in AWS Secrets Manager**. Its only secrets are the temporary
+credentials of the laboratory, which live in the GitHub environment because they are what opens AWS.
+The web itself has no secrets: everything in it is public. A long-lived secret that a later step
+needs, such as a Cloudflare token to purge its cache, goes in Secrets Manager (DOC-A-INF-07, 3.4).
+
+### The bucket
+
+`mentorapredict-services` has to provide it:
+
+- Static website with `index.html` as the index and as the error document, so the addresses of the
+  application open. S3 answers those with status 404; a rewrite rule in Cloudflare avoids it.
+- Public read only of its objects, if possible only from the addresses of Cloudflare.
+- The laboratory denies `s3:GetBucketObjectLockConfiguration`, which `aws_s3_bucket` of Terraform
+  reads: the bootstrap of the state found it, and the same adaptation may be needed here.
+
 ### Settings of a deployed build
 
 Vite writes the `VITE_` values into the files at build time, so each environment needs its own
@@ -63,12 +107,12 @@ their sections.
 
 | Item | Where it belongs |
 | --- | --- |
-| Terraform for the S3 bucket of the web | `mentorapredict-services` |
+| The S3 bucket of the web (above); until it exists the publication has nowhere to go | `mentorapredict-services` |
+| The GitHub environments `MOD-*-QA` of this repository and their values | This repository, in GitHub |
 | Domain, DNS and rules of Cloudflare | To be decided |
 | WAF and protection of the API origin (MPC-550, postponed) | `mentorapredict-services` |
 | Public address of the API and its CORS rules; the REST contract of module A | `mentorapredict-services` |
 | Return address of the web (`https://<web>/callback`) in `IDN_SIGN_IN_RETURN_URLS`, and the addresses of the sign-in with Keycloak, for each environment | `mentorapredict-services` |
-| Workflow that uploads the web build and purges the Cloudflare cache | This repository, once the resources exist |
 
 The web is not deployed.
 
