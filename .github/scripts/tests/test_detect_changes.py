@@ -94,6 +94,11 @@ class ExtraJobsTest(unittest.TestCase):
                 self.assertEqual(decide([".github/actions/android-apk/action.yml"], base=base)["apk"], "true")
                 self.assertEqual(decide(["mobile/src/x.ts"], base=base)["apk"], "false")
 
+    def test_there_is_no_test_apk_while_the_repository_has_no_mobile_app(self):
+        without_mobile = {name: data for name, data in PACKAGES.items() if "mobile" not in name}
+        result = detect.decide(without_mobile, "pull_request", "qa", "", [".github/actions/preparar-node/action.yml"])
+        self.assertEqual(result["apk"], "false")
+
     def test_there_is_no_test_apk_for_dev_or_after_a_merge(self):
         self.assertEqual(decide(["mobile/app.json"], base="dev")["apk"], "false")
         self.assertEqual(decide(["mobile/app.json"], event="push", base="qa")["apk"], "false")
@@ -101,9 +106,14 @@ class ExtraJobsTest(unittest.TestCase):
 
 class WorkspaceTest(unittest.TestCase):
     def test_reads_the_packages_of_this_repository(self):
+        # Only the packages whose folder exists are checked: a branch may carry part of the
+        # applications, for example while dev is promoted to qa in several pull requests.
         packages = detect.workspace(ROOT)
-        self.assertIn("@mentorapredict/e2e", packages)
         self.assertEqual(packages["@mentorapredict/core"]["folder"], "packages/core")
+        for name, folder in (("@mentorapredict/web", "web"), ("@mentorapredict/mobile", "mobile")):
+            if (ROOT / folder / "package.json").is_file():
+                self.assertIn(name, packages)
+                self.assertIn("@mentorapredict/core", packages[name]["needs"])
 
 
 if __name__ == "__main__":

@@ -51,6 +51,7 @@ APK_PATHS = (
 )
 
 RELEASE_BRANCHES = ("qa", "main")
+MOBILE = "@mentorapredict/mobile"
 
 
 def matches(path: str, pattern: str) -> bool:
@@ -149,6 +150,7 @@ def decide(packages: dict, event: str, base_branch: str, scope: str, paths) -> d
         build_apk = (
             event == "pull_request"
             and base_branch in RELEASE_BRANCHES
+            and MOBILE in packages
             and any(matches(path, pattern) for path in changed for pattern in APK_PATHS)
         )
     names = sorted(selected)
