@@ -29,7 +29,7 @@ importers:
         specifier: ^24.19.4
         version: 24.19.4
       electron:
-        specifier: ~44.12.1
+        specifier: 44.12.1
         version: 44.12.1
       electron-builder:
         specifier: ^26.18.0

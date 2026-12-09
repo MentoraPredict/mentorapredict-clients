@@ -20,7 +20,7 @@
     "@mentorapredict/web": "workspace:*",
     "@playwright/test": "^1.64.0",
     "@types/node": "^24.19.4",
-    "electron": "~44.12.1",
+    "electron": "44.12.1",
     "electron-builder": "^26.18.0",
     "eslint": "~9.39.5",
     "globals": "^17.14.0",
