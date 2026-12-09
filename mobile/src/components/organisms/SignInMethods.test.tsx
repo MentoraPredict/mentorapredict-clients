@@ -2,7 +2,7 @@ import type { LoginMethod, PasswordSignIn } from '@mentorapredict/core/identity/
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { SignInMethods } from './SignInMethods'
 
-const keycloak: LoginMethod = { id: '1', kind: 'KEYCLOAK', name: 'Cuentas propias' }
+const keycloak: LoginMethod = { id: '1', kind: 'KEYCLOAK', name: 'Keycloak' }
 const google: LoginMethod = { id: '2', kind: 'OIDC', name: 'Google' }
 const local: LoginMethod = { id: '3', kind: 'LOCAL', name: 'Cuenta local' }
 const directory: LoginMethod = { id: '4', kind: 'ACTIVE_DIRECTORY', name: 'Active Directory' }
@@ -10,13 +10,27 @@ const directory: LoginMethod = { id: '4', kind: 'ACTIVE_DIRECTORY', name: 'Activ
 const button = (name: string) => screen.queryByRole('button', { name })
 
 describe('sign-in methods', () => {
-  it('shows only the active methods', async () => {
-    await render(<SignInMethods methods={[google, local, directory]} password={null} />)
+  it('offers every active method and nothing else until one is chosen', async () => {
+    await render(<SignInMethods methods={[local, keycloak, google, directory]} password={null} />)
 
-    expect(button('Continuar con Google')).toBeOnTheScreen()
-    expect(button('Continuar con Cuentas propias')).not.toBeOnTheScreen()
-    expect(screen.getByRole('radio', { name: 'Cuenta local' })).toBeChecked()
-    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeDisabled()
+    expect(button('Ingresar con usuario y contraseña')).toBeOnTheScreen()
+    expect(button('Ingresar con Keycloak')).toBeOnTheScreen()
+    expect(button('Ingresar con Google')).toBeOnTheScreen()
+    expect(button('Ingresar con Active Directory')).toBeOnTheScreen()
+    expect(button('Ingresar con Microsoft')).not.toBeOnTheScreen()
+    expect(screen.queryByLabelText('Contraseña')).not.toBeOnTheScreen()
+  })
+
+  it('shows the form of the chosen method alone, and goes back to the choice', async () => {
+    await render(<SignInMethods methods={[local, keycloak]} password={null} />)
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ingresar con usuario y contraseña' }))
+    expect(screen.getByLabelText('Contraseña')).toBeOnTheScreen()
+    expect(button('Ingresar con Keycloak')).not.toBeOnTheScreen()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Elegir otro método' }))
+    expect(button('Ingresar con Keycloak')).toBeOnTheScreen()
+    expect(screen.queryByLabelText('Contraseña')).not.toBeOnTheScreen()
   })
 
   it('has no form when Keycloak is the only method', async () => {
@@ -28,7 +42,7 @@ describe('sign-in methods', () => {
 
   it('says that a provider cannot be opened yet', async () => {
     await render(<SignInMethods methods={[google]} password={null} />)
-    await fireEvent.press(screen.getByRole('button', { name: 'Continuar con Google' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Ingresar con Google' }))
 
     expect(screen.getByText('El ingreso con Google todavía no está disponible')).toBeOnTheScreen()
   })
@@ -37,7 +51,7 @@ describe('sign-in methods', () => {
     const password = jest.fn<ReturnType<PasswordSignIn>, Parameters<PasswordSignIn>>(async () => 'rejected')
     await render(<SignInMethods methods={[local, directory]} password={password} />)
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Active Directory' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Ingresar con Active Directory' }))
     await fireEvent.changeText(screen.getByLabelText('Usuario'), 'docente')
     await fireEvent.changeText(screen.getByLabelText('Contraseña'), 'una clave de prueba')
     await fireEvent.press(screen.getByRole('button', { name: 'Ingresar' }))

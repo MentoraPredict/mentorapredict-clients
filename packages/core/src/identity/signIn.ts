@@ -36,24 +36,6 @@ const KINDS: readonly string[] = [...PASSWORD_KINDS, 'KEYCLOAK', 'OIDC', 'SAML']
 
 export const usesPassword = (method: LoginMethod) => PASSWORD_KINDS.includes(method.kind)
 
-export interface SignInPlan {
-  /** One button each, in the order of the server. */
-  redirects: LoginMethod[]
-  /** One form for all of them, with a choice when there is more than one. */
-  passwords: LoginMethod[]
-  /** The group of the first method of the server goes first. */
-  passwordFirst: boolean
-}
-
-export function planSignIn(methods: readonly LoginMethod[]): SignInPlan {
-  const first = methods[0]
-  return {
-    redirects: methods.filter((method) => !usesPassword(method)),
-    passwords: methods.filter(usesPassword),
-    passwordFirst: first !== undefined && usesPassword(first),
-  }
-}
-
 function isLoginMethod(value: unknown): value is LoginMethod {
   if (typeof value !== 'object' || value === null) return false
   const { id, kind, name } = value as Record<string, unknown>
