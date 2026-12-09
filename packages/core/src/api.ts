@@ -17,6 +17,8 @@ export type ApiResult<T> =
 export interface SendOptions {
   /** Sent as Idempotency-Key: a retry with the same key must not repeat the change. */
   idempotencyKey?: string
+  /** For an operation that the server takes long to answer. By default, 15 seconds. */
+  timeoutMs?: number
 }
 
 export interface ApiClient {
@@ -61,7 +63,7 @@ export function createApiClient(
 
       // A timer instead of AbortSignal.timeout, which the mobile runtime does not have.
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+      const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? TIMEOUT_MS)
       let response: Response
       try {
         response = await fetcher(`${baseUrl}${path}`, {
