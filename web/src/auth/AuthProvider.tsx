@@ -27,18 +27,17 @@ export function AuthProvider({ client, children }: { client: AuthClient; childre
     [client],
   )
 
-  // After a reload the memory is empty: ask the provider again, without showing a screen.
+  // After a reload the memory is empty: renew with the cookie, without showing a screen.
   useEffect(() => {
     if (resumeStarted.current || !shouldResume(client)) return
     resumeStarted.current = true
-    const { pathname, search } = window.location
-    client.signIn(pathname + search, { silent: true }).catch(() => setState({ status: 'error' }))
+    client.resume().catch(() => setState({ status: 'error' }))
   }, [client])
 
   const signIn = useCallback(
-    async (returnTo: string) => {
+    async (returnTo: string, methodId?: string) => {
       try {
-        await client.signIn(returnTo)
+        await client.signIn(returnTo, methodId)
       } catch {
         setState({ status: 'error' })
       }
@@ -47,14 +46,10 @@ export function AuthProvider({ client, children }: { client: AuthClient; childre
   )
 
   const completeSignIn = useCallback(() => {
-    // The authorization code works once, and StrictMode runs the effects twice.
+    // The code works once, and StrictMode runs the effects twice.
     callback.current ??= client.completeSignIn().then(
       (result) => {
-        setState(
-          result.status === 'signed-in'
-            ? { status: 'authenticated', session: result.session }
-            : { status: 'anonymous', returnTo: result.returnTo },
-        )
+        setState({ status: 'authenticated', session: result.session })
         return result.returnTo
       },
       () => {

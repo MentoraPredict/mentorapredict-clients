@@ -14,6 +14,7 @@ const UserRolesPage = lazy(() => import('../user-roles/UserRolesPage'))
 const RevokeSessionsPage = lazy(() => import('../sessions/RevokeSessionsPage'))
 const DirectPermissionsPage = lazy(() => import('../preview/DirectPermissionsPage'))
 const SupportApprovalPage = lazy(() => import('../preview/SupportApprovalPage'))
+const KeycloakLinksPage = lazy(() => import('../keycloak-links/KeycloakLinksPage'))
 
 function UsersHome() {
   usePageTitle('Usuarios y roles')
@@ -52,6 +53,7 @@ export default function UsersPage() {
       <Route path="sesiones" element={<RevokeSessionsPage />} />
       <Route path="permisos" element={<DirectPermissionsPage />} />
       <Route path="soporte" element={<SupportApprovalPage />} />
+      <Route path="enlazar-keycloak" element={<KeycloakLinksPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

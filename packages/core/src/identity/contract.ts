@@ -1,6 +1,8 @@
 // TEMPORARY: written by hand from libs/contracts/openapi/identity-service.yaml of
 // mentorapredict-services: origin/dev (1b48530) and, for local accounts and sessions, the branch
-// feat/MPC-657-idn-local-accounts. It has the same shape as the output of
+// feat/MPC-657-idn-local-accounts. RedirectSessionRequest comes from the working tree of
+// feat/MPC-613-idn-keycloak-sign-in, still without a commit. The Keycloak configuration comes from
+// feat/MPC-675-idn-link-keycloak-accounts (a99dec7), which includes MPC-674 and MPC-676. It has the same shape as the output of
 // openapi-typescript, so it can be replaced with the generated types
 // (web/scripts/generate-api.mjs) by changing the imports.
 
@@ -9,6 +11,7 @@ type AccessProviderKind = 'LOCAL' | 'KEYCLOAK' | 'OIDC' | 'SAML' | 'ACTIVE_DIREC
 export interface components {
   schemas: {
     SignInRequest: { methodId: string; username: string; password: string; client: 'WEB' | 'MOBILE'; newPassword?: string }
+    RedirectSessionRequest: { client: 'WEB' | 'MOBILE'; code: string; codeVerifier: string }
     SessionResponse: { accessToken: string; tokenType: string; expiresAt: string; refreshExpiresAt: string; refreshToken?: string }
     PasswordChangeRequest: { currentPassword: string; newPassword: string }
     CreateLocalAccountRequest: { personId: string; firstName: string; secondName?: string; surname: string }
@@ -36,5 +39,26 @@ export interface components {
     CreateAccessProviderRequest: { kind: AccessProviderKind; name: string }
     AccessProviderSetting: { id: string; enabled: boolean }
     AccessProvidersRequest: { keepLocalAccounts?: boolean; providers: components['schemas']['AccessProviderSetting'][] }
+    KeycloakConfigurationView: { baseUrl: string; publicUrl: string; realm: string; clientId: string }
+    // Without a secret, the server keeps the saved one. It never returns it.
+    KeycloakConfigurationChange: { baseUrl: string; publicUrl: string; realm: string; clientId: string; secret?: string; confirmAccountsThatStopWorking?: boolean }
+    KeycloakProblemResponse: {
+      reason:
+        | 'ADDRESS_NOT_ALLOWED'
+        | 'SECRET_REQUIRED'
+        | 'UNREACHABLE'
+        | 'REALM_NOT_FOUND'
+        | 'PUBLIC_ADDRESS_MISMATCH'
+        | 'CLIENT_REJECTED'
+        | 'MISSING_PERMISSIONS'
+        | 'CALLBACK_NOT_ALLOWED'
+    }
+    KeycloakConfirmationResponse: { accountsThatStopWorking: number }
+    UserReference: { userId: string }
+    UserKeycloakAccount: { subject: string; found: boolean; username?: string; email?: string }
+    KeycloakAccountItem: { subject: string; username: string; email?: string; firstName?: string; lastName?: string; linkedUserId?: string }
+    KeycloakAccountsResponse: { accounts: components['schemas']['KeycloakAccountItem'][] }
+    KeycloakAccountLinkRequest: { subject: string }
+    KeycloakLinkProblem: { reason: 'USER_NOT_FOUND' | 'ACCOUNT_NOT_FOUND' | 'ACCOUNT_IN_USE' }
   }
 }

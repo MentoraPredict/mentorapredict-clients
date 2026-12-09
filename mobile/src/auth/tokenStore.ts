@@ -8,7 +8,7 @@ export interface TokenStore {
   clear(): Promise<void>
 }
 
-const KEY = 'mentorapredict.refresh-token'
+const KEY = 'mentorapredict.local-refresh-token'
 
 export function createMemoryTokenStore(initial: string | null = null): TokenStore {
   let kept = initial

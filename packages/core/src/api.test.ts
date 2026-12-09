@@ -123,6 +123,23 @@ describe('createApiClient', () => {
     expect(await pending).toEqual({ ok: false, failure: 'unavailable', body: null })
   })
 
+  it('waits longer when the caller asks for it', async () => {
+    vi.useFakeTimers()
+    let signal: AbortSignal | null | undefined
+    const never: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        signal = init?.signal
+        signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+
+    const pending = clientWith(never).send('PUT', '/', {}, { timeoutMs: 60_000 })
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(signal?.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(await pending).toEqual({ ok: false, failure: 'unavailable', body: null })
+  })
+
   it('uses the fetch of the platform when none is given', async () => {
     const fetcher = vi.fn(async () => json(200, { ok: 1 }))
     vi.stubGlobal('fetch', fetcher)

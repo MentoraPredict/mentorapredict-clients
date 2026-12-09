@@ -32,18 +32,23 @@ pnpm check                                   # from the root: lint, typecheck, t
 
 ## Use the local backend
 
-The application calls identity-service with the token of the session. Over USB, `adb reverse` makes
-`localhost` of the phone (or of an emulator) point to your computer, so no address of your network is
-written anywhere and Keycloak keeps its issuer, `http://localhost:8180`.
+The application signs in and calls identity-service. Over USB, `adb reverse` makes `localhost` of the
+phone (or of an emulator) point to your computer, so no address of your network is written anywhere
+and Keycloak keeps its issuer, `http://localhost:8180`.
 
-1. In `mentorapredict-services`, start identity-service and Keycloak:
+1. In `mentorapredict-services`, add the address of Expo Go to `.env`, next to the secret of the
+   client `identity-service` of Keycloak (its README explains both), and start identity-service and
+   Keycloak:
 
    ```bash
+   # In .env
+   IDN_SIGN_IN_RETURN_URLS=http://localhost:5173/callback,mentorapredict://callback,exp://127.0.0.1:8082/--/callback
+
    docker compose --profile keycloak up -d --build
    ```
 
 2. Copy [`.env.example`](.env.example) to `mobile/.env` (ignored by Git) and remove the `#` of
-   `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`.
+   `EXPO_PUBLIC_API_BASE_URL`.
 3. On the phone, turn on **USB debugging** (developer options), connect the cable and accept the
    computer. Then, in PowerShell:
 
@@ -59,8 +64,8 @@ written anywhere and Keycloak keeps its issuer, `http://localhost:8180`.
 4. Press `a` in that terminal, or scan the QR code with Expo Go.
 
 `adb reverse` is lost when the cable is unplugged: run those lines again. Restart Expo after changing
-`mobile/.env`. To sign in, the realm needs the client described below, and the account the role `ADM`
-and the attribute `tid` for the screens of users.
+`mobile/.env`. To sign in with Keycloak, identity-service must have created the account
+(`POST /v1/accounts`): existing in Keycloak is not enough.
 
 The preview in the browser cannot call identity-service, which does not allow other origins (CORS).
 
@@ -68,49 +73,40 @@ The preview in the browser cannot call identity-service, which does not allow ot
 | --- | --- |
 | "Esta versión no tiene configurado el servidor" | `mobile/.env` is missing or Expo was not restarted |
 | "El servidor no responde" or "No pudimos consultar las formas de ingreso" | A container is down or the `adb reverse` lines are missing |
-| Keycloak shows an error of the client or of the redirect address | The client below is missing (a realm created before it must be recreated, see `mentorapredict-services`) or Expo was started without `--localhost` |
+| The browser shows an error before the page of Keycloak | The return address is not in `IDN_SIGN_IN_RETURN_URLS`, or Expo was started without `--localhost` |
+| "No pudimos ingresar" after the password of Keycloak | identity-service did not create that account |
 | `Cannot find native module` when the project is opened again | Close Expo Go completely and open the project again |
 | "No tiene permiso" | The account does not have the role `ADM` |
-| "Usuario no encontrado" for an account of Keycloak | identity-service has no record of it: creating the account in Keycloak does not register it there |
 
 ## Sign-in
 
-Authorization code with **PKCE** in the browser of the phone (MPC-620). The application never sees
-the password typed in Keycloak and has no client secret. The access token stays in memory; only the
-refresh token is kept, in the secure store of the phone (Keystore or Keychain), and it is replaced
-each time it is used. The session comes back when the application is opened again. Signing out revokes
-the refresh token and empties the store, and the next sign-in asks for the account again.
+identity-service is the only issuer of the sessions (MPC-659). With Keycloak, the application opens
+`/v1/redirect-sign-ins` in the browser of the phone with a **PKCE** challenge, receives a one-time
+code at `mentorapredict://callback` and exchanges it for the same session as a local account. The
+application never talks to Keycloak nor sees its password or tokens.
 
-It needs `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`
-([`.env.example`](.env.example)). A production build only accepts HTTPS addresses.
+The access token stays in memory; only the refresh token is kept, in the secure store of the phone
+(Keystore or Keychain), and it is replaced each time it is used. The session comes back when the
+application is opened again. Signing out closes the session in identity-service and empties the
+store; identity-service also closes the one of Keycloak, so the next sign-in asks for the password.
+
+It needs `EXPO_PUBLIC_API_BASE_URL` ([`.env.example`](.env.example)). A production build only accepts
+an HTTPS address.
 
 The first screen asks `GET /v1/login-methods` and shows only the active methods of the institution.
-When the server does not answer, it says so, offers to ask again and keeps the sign-in with Keycloak.
+When the server does not answer, there is no way to sign in: it says so and offers to ask again.
 
-### Client of Keycloak
-
-The client of the application belongs to `mentorapredict-services`, which registers it in the local
-realm (MPC-615):
-
-| Setting | Value |
+| Return address | Where |
 | --- | --- |
-| Client ID | `mentora-mobile` |
-| Type | Public, standard flow, PKCE `S256` required |
-| Redirect URI of an installed build | `mentorapredict://callback` |
-| Redirect URI of Expo Go over USB, **only in the local realm** | `exp://127.0.0.1:8082/--/callback` |
-| Claims | The same as `mentora-web`: audience `mentora-api`, `roles`, `tid`, `idp` |
-| Refresh token | Rotated, and its reuse revokes the session |
+| `mentorapredict://callback` | An installed build |
+| `exp://<address>:<port>/--/callback` | Expo Go; it must be added exactly to `IDN_SIGN_IN_RETURN_URLS` |
 
-> **State:** on 2026-12-04, from an Android phone connected by USB with Expo Go 58, the sign-in
-> against the local Keycloak, signing out and the roles of a user read from identity-service were
-> verified. A successful revocation of sessions has not been tried: the local environment of
-> `mentorapredict-services` does not give identity-service the settings of the administration API of
-> Keycloak (`IDN_KEYCLOAK_*`). An emulator and an installed build have not been tried either.
+> **State:** on 2026-12-07 the sign-in through identity-service passed its tests with a simulated
+> server. It has not been tried on a phone or against the service, whose part (MPC-613) is not merged.
 
 Local accounts use a user name and password in the application (MPC-657), with a mandatory change
 of a temporary password on first sign-in. Active Directory awaits MPC-283; Google, Microsoft and
-the other providers await MPC-612 or MPC-613. Local refresh tokens are stored separately in the
-secure store and rotated on demand. Local users can change their password from their profile.
+the other providers await MPC-612. Local users can change their password from their profile.
 
 ### Test sign-in
 
@@ -185,8 +181,6 @@ They are in **Settings, Environments** of the repository. Limit each one to its 
 | `ANDROID_KEY_PASSWORD` | Secret | Password of the key. A PKCS12 keystore uses the same as the keystore |
 | `EXPO_PUBLIC_INSTITUTION_NAME` | Variable, optional | Public, see [`.env.example`](.env.example) |
 | `EXPO_PUBLIC_API_BASE_URL` | Variable | Public: HTTPS address of the API. Without it the build cannot sign in |
-| `EXPO_PUBLIC_OIDC_ISSUER` | Variable | Public: HTTPS address of the realm. Without it the build cannot sign in |
-| `EXPO_PUBLIC_OIDC_CLIENT_ID` | Variable | Public: client of the application |
 
 Both environments hold the same key: the two builds share the application ID, so a phone can be
 updated from one to the other.

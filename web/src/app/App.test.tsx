@@ -9,7 +9,6 @@ const CUSTOM = 'CUSTOM:3f2b8c1e-5a4d-4e7b-9c0a-1b2c3d4e5f60'
 /** Signs in through the callback, as the browser does after Keycloak. */
 async function signedIn(roles: string[], path = '/', extra = {}) {
   const fake = createFakeAuthClient({
-    status: 'signed-in',
     session: session(roles, extra),
     returnTo: path,
   })
@@ -33,13 +32,12 @@ describe('sign-in', () => {
     expect(screen.getByRole('heading', { name: 'Portal de gestión escolar' })).toBeInTheDocument()
     expect(screen.getByText('Unidad Educativa de Prueba')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
-    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios')
+    await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }))
+    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios', 'method-1')
   })
 
   it('opens the page of the callback once and shows the application', async () => {
     const fake = createFakeAuthClient({
-      status: 'signed-in',
       session: session(['ADM']),
       returnTo: '/usuarios',
     })
@@ -58,24 +56,15 @@ describe('sign-in', () => {
     expect(screen.queryByText(/invalid_grant/)).not.toBeInTheDocument()
   })
 
-  it('goes back to the entry page when a silent attempt finds no session', async () => {
-    const fake = createFakeAuthClient({ status: 'login-required', returnTo: '/usuarios' })
-    renderApp(fake, { path: '/callback' })
-
-    await screen.findByRole('heading', { name: 'Portal de gestión escolar' })
-    await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
-    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios')
-  })
-
-  it('asks the identity provider again after a reload when the tab had a session', async () => {
+  it('resumes the session after a reload when the browser had one', async () => {
     const fake = createFakeAuthClient()
     fake.client.canResume.mockReturnValue(true)
-    // The provider reads the real address, which MemoryRouter does not change.
+    // AuthProvider reads the real address, which MemoryRouter does not change.
     window.history.pushState({}, '', '/usuarios')
     renderApp(fake, { path: '/usuarios' })
 
     expect(screen.getByText('Verificando su sesión…')).toBeInTheDocument()
-    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios', { silent: true })
+    expect(fake.client.resume).toHaveBeenCalledOnce()
   })
 })
 
@@ -108,6 +97,7 @@ describe('navigation by role', () => {
       '/usuarios/roles',
       '/usuarios/asignar-roles',
       '/usuarios/sesiones',
+      '/usuarios/enlazar-keycloak',
       '/usuarios/permisos',
       '/usuarios/soporte',
       '/ayuda',
@@ -237,7 +227,7 @@ describe('guards', () => {
   })
 
   it('does not open the shell for a platform account', async () => {
-    const fake = createFakeAuthClient({ status: 'signed-in', session: session(['PLT_ADMIN']), returnTo: '/' })
+    const fake = createFakeAuthClient({ session: session(['PLT_ADMIN']), returnTo: '/' })
     renderApp(fake, { path: '/callback' })
     expect(await screen.findByRole('heading', { name: 'Su cuenta es de la plataforma' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
@@ -245,7 +235,6 @@ describe('guards', () => {
 
   it('does not open the shell without institution or role', async () => {
     const fake = createFakeAuthClient({
-      status: 'signed-in',
       session: session(['ADM'], { tid: undefined }),
       returnTo: '/',
     })
@@ -261,7 +250,7 @@ describe('session', () => {
 
     expect(await screen.findByRole('heading', { name: 'Su sesión ha vencido' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión de nuevo' }))
-    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios')
+    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios', undefined)
   })
 
   it('updates the roles when the token is renewed', async () => {
@@ -292,11 +281,10 @@ describe('session', () => {
 
 describe('configuration', () => {
   it('opens an optional section when its module is active', async () => {
-    const fake = createFakeAuthClient({ status: 'signed-in', session: session(['ADM']), returnTo: '/cobros' })
+    const fake = createFakeAuthClient({ session: session(['ADM']), returnTo: '/cobros' })
     renderApp(fake, {
       path: '/callback',
       config: {
-        oidc: { issuer: 'http://keycloak.test', clientId: 'mentora-web' },
         institutionName: null,
         activeModules: ['MOD-09'],
         apiBaseUrl: '/api',

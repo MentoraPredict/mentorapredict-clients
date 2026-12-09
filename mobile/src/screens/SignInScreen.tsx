@@ -1,4 +1,4 @@
-import type { LoginMethod, PasswordSignIn } from '@mentorapredict/core/identity/signIn'
+import type { PasswordSignIn } from '@mentorapredict/core/identity/signIn'
 import { INSTITUTION_ROLES, type BaseRole } from '@mentorapredict/core/roles'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -13,9 +13,6 @@ import { useSessionContext } from '@/workspace/SessionContext'
 
 const PROFILES: readonly BaseRole[][] = [['ADM'], ['DOC'], ['REP'], ['EST'], ['ADM', 'DOC']]
 const profileName = (roles: readonly BaseRole[]) => roles.map((role) => INSTITUTION_ROLES[role]).join(' y ')
-
-/** What the screen offers when the methods of the institution cannot be known, as the web does. */
-const KEYCLOAK_ONLY: LoginMethod[] = [{ id: 'keycloak', kind: 'KEYCLOAK', name: 'Keycloak' }]
 
 export function SignInScreen() {
   const { top, bottom } = useSafeAreaInsets()
@@ -87,9 +84,9 @@ function RealSignIn() {
         </View>
       ) : (
         <SignInMethods
-          methods={methods ?? KEYCLOAK_ONLY}
+          methods={methods ?? []}
           password={localIds.length > 0 ? password : null}
-          keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }}
+          keycloak={{ open: (methodId) => void signIn({ methodId }), busy: busy === 'signing-in' }}
         />
       )}
     </>
@@ -103,7 +100,7 @@ function TestSignIn({ demo }: { demo: NonNullable<ReturnType<typeof useSessionCo
       <Card>
         <Alert tone="warning" title="Ingreso de prueba" body="Los datos son inventados y no salen del teléfono." />
         {PROFILES.map((roles) => (
-          <Button key={roles.join()} label={`Entrar como ${profileName(roles)}`} onPress={() => void signIn(roles)} />
+          <Button key={roles.join()} label={`Entrar como ${profileName(roles)}`} onPress={() => void signIn({ roles })} />
         ))}
         <Text style={styles.note}>Identificador de ejemplo para las pantallas de usuarios:</Text>
         <Text style={styles.example} selectable>
@@ -119,7 +116,7 @@ function TestSignIn({ demo }: { demo: NonNullable<ReturnType<typeof useSessionCo
           methods={demo.methods}
           password={async (credentials) => {
             const outcome = await demo.password(credentials)
-            if (outcome === 'signed-in') await signIn(['DOC'])
+            if (outcome === 'signed-in') await signIn({ roles: ['DOC'] })
             return outcome
           }}
         />

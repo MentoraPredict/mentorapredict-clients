@@ -22,7 +22,7 @@ function testServices(fetcher: typeof fetch): Services {
 function SignedIn({ roles, children }: { roles: string[]; children: ReactNode }) {
   const { session, signIn } = useSessionContext()
   useEffect(() => {
-    void signIn(roles)
+    void signIn({ roles })
     // Only once: the test starts signed in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

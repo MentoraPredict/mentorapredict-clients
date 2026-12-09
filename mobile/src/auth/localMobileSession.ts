@@ -1,8 +1,13 @@
 import { readAccessClaims } from '@mentorapredict/core/claims'
-import { createLocalSession, createLocalSessionApi, type SignInRequest } from '@mentorapredict/core/identity/localSession'
+import {
+  createLocalSession,
+  createLocalSessionApi,
+  type RedirectSessionRequest,
+  type SignInRequest,
+} from '@mentorapredict/core/identity/localSession'
 import type { TokenStore } from './tokenStore'
 
-/** Local tokens use a distinct secure-store key from the OIDC provider. */
+/** The session of identity-service, with its refresh token in the secure store. */
 export function createLocalMobileSession(baseUrl: string, store: TokenStore) {
   const local = createLocalSession(createLocalSessionApi(baseUrl, 'MOBILE'), 'MOBILE', store)
 
@@ -19,6 +24,9 @@ export function createLocalMobileSession(baseUrl: string, store: TokenStore) {
   return {
     async signIn(credentials: Omit<SignInRequest, 'client'>) {
       return toResult(await local.signIn(credentials))
+    },
+    async signInWithCode(grant: Omit<RedirectSessionRequest, 'client'>) {
+      return toResult(await local.signInWithCode(grant))
     },
     async resume() {
       return toResult(await local.resume())

@@ -48,7 +48,7 @@ describe('local session rotation', () => {
     const events: string[] = []
     const mobileSession = { ...session, expiresAt: '2099-01-01T00:00:00Z', refreshToken: 'new' }
     const api: LocalSessionApi = {
-      signIn: vi.fn(),
+      signIn: vi.fn(), redeem: vi.fn(),
       renew: vi.fn(async () => { events.push('renew'); return { status: 'success' as const, session: mobileSession } }),
       close: vi.fn(),
     }
@@ -61,7 +61,7 @@ describe('local session rotation', () => {
   })
 
   it('clears the secure store and closes with the stored refresh token', async () => {
-    const api: LocalSessionApi = { signIn: vi.fn(), renew: vi.fn(), close: vi.fn(async () => 'closed' as const) }
+    const api: LocalSessionApi = { signIn: vi.fn(), redeem: vi.fn(), renew: vi.fn(), close: vi.fn(async () => 'closed' as const) }
     const store = { read: vi.fn(async () => 'refresh'), write: vi.fn(async () => {}), clear: vi.fn(async () => {}) }
     await createLocalSession(api, 'MOBILE', store).signOut()
     expect(store.clear).toHaveBeenCalledOnce()
@@ -103,7 +103,7 @@ describe('local session error handling', () => {
   })
 
   it('clears a rejected mobile refresh token', async () => {
-    const api: LocalSessionApi = { signIn: vi.fn(), renew: vi.fn(async () => ({ status: 'rejected' as const })), close: vi.fn() }
+    const api: LocalSessionApi = { signIn: vi.fn(), redeem: vi.fn(), renew: vi.fn(async () => ({ status: 'rejected' as const })), close: vi.fn() }
     const store = { read: vi.fn(async () => 'old'), write: vi.fn(async () => {}), clear: vi.fn(async () => {}) }
     const local = createLocalSession(api, 'MOBILE', store)
     expect(await local.getAccessToken()).toBeNull()
@@ -111,7 +111,7 @@ describe('local session error handling', () => {
   })
 
   it('does not send a renewal when mobile has no token', async () => {
-    const api: LocalSessionApi = { signIn: vi.fn(), renew: vi.fn(), close: vi.fn() }
+    const api: LocalSessionApi = { signIn: vi.fn(), redeem: vi.fn(), renew: vi.fn(), close: vi.fn() }
     const store = { read: vi.fn(async () => null), write: vi.fn(async () => {}), clear: vi.fn(async () => {}) }
     expect((await createLocalSession(api, 'MOBILE', store).resume()).status).toBe('rejected')
     expect(api.renew).not.toHaveBeenCalled()
@@ -119,21 +119,21 @@ describe('local session error handling', () => {
 
   it('does not expose a session when secure storage fails', async () => {
     const reply = { ...session, expiresAt: '2099-01-01T00:00:00Z', refreshToken: 'new' }
-    const api: LocalSessionApi = { signIn: vi.fn(async () => ({ status: 'success' as const, session: reply })), renew: vi.fn(), close: vi.fn() }
+    const api: LocalSessionApi = { signIn: vi.fn(async () => ({ status: 'success' as const, session: reply })), redeem: vi.fn(), renew: vi.fn(), close: vi.fn() }
     const store = { read: vi.fn(async () => null), write: vi.fn(async () => { throw new Error('storage') }), clear: vi.fn(async () => {}) }
     expect((await createLocalSession(api, 'MOBILE', store).signIn(request)).status).toBe('unavailable')
     expect(store.clear).toHaveBeenCalledOnce()
   })
 
   it('reports an unsuccessful server closure after forgetting the local token', async () => {
-    const api: LocalSessionApi = { signIn: vi.fn(), renew: vi.fn(), close: vi.fn(async () => 'unavailable' as const) }
+    const api: LocalSessionApi = { signIn: vi.fn(), redeem: vi.fn(), renew: vi.fn(), close: vi.fn(async () => 'unavailable' as const) }
     const store = { read: vi.fn(async () => 'old'), write: vi.fn(async () => {}), clear: vi.fn(async () => {}) }
     await expect(createLocalSession(api, 'MOBILE', store).signOut()).rejects.toThrow('Session closure unavailable')
     expect(store.clear).toHaveBeenCalledOnce()
   })
 
   it('reports unavailable without ending a session on a renewal failure', async () => {
-    const api: LocalSessionApi = { signIn: vi.fn(), renew: vi.fn(async () => ({ status: 'unavailable' as const })), close: vi.fn() }
+    const api: LocalSessionApi = { signIn: vi.fn(), redeem: vi.fn(), renew: vi.fn(async () => ({ status: 'unavailable' as const })), close: vi.fn() }
     const store = { read: vi.fn(async () => 'old'), write: vi.fn(async () => {}), clear: vi.fn(async () => {}) }
     await expect(createLocalSession(api, 'MOBILE', store).getAccessToken()).rejects.toThrow()
     expect(store.clear).not.toHaveBeenCalled()
@@ -150,7 +150,7 @@ describe('shared web cookie rotation', () => {
     let highest = 0
     let calls = 0
     const api: LocalSessionApi = {
-      signIn: vi.fn(), close: vi.fn(),
+      signIn: vi.fn(), redeem: vi.fn(), close: vi.fn(),
       renew: vi.fn(async () => {
         active += 1
         highest = Math.max(highest, active)

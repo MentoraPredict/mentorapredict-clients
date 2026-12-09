@@ -55,7 +55,7 @@ export function AddProviderForm({ count, onAdded }: { count: number; onAdded: (p
     <Card className="max-w-2xl p-6">
       <h2 className="mb-1 text-xl font-bold">Añadir proveedor</h2>
       <p className="mb-4 text-ink-soft">
-        Se añade al final y desactivado. La configuración de su conexión todavía no se hace desde aquí.
+        Se añade al final y desactivado. Por ahora solo se configura la conexión de Keycloak, en la opción «Conexión con Keycloak».
       </p>
       <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
         <SelectField label="Tipo" value={kind} onChange={(event) => setKind(event.target.value as AccessProviderKind)} disabled={sending || full}>

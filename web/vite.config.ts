@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => {
         '@features': fromHere('./features'),
       },
     },
-    // The Keycloak client mentora-web only accepts redirects to this port.
+    // identity-service only returns to this port after Keycloak (IDN_SIGN_IN_RETURN_URLS).
     server: { port: 5173, strictPort: true, proxy },
     preview: { port: 5173, strictPort: true, proxy },
     test: {

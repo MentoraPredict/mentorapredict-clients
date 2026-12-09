@@ -1,4 +1,10 @@
-import { createLocalSession, createLocalSessionApi, type SignInRequest } from '@mentorapredict/core/identity/localSession'
+import {
+  createLocalSession,
+  createLocalSessionApi,
+  type LocalSessionResult,
+  type RedirectSessionRequest,
+  type SignInRequest,
+} from '@mentorapredict/core/identity/localSession'
 import { readAccessClaims } from '@mentorapredict/core/claims'
 
 const HINT = 'mp.local-session-hint'
@@ -12,22 +18,22 @@ export function createLocalWebSession(baseUrl: string) {
   }
   const local = createLocalSession(createLocalSessionApi(baseUrl, 'WEB'), 'WEB', null, exclusive)
 
+  async function opened(result: LocalSessionResult) {
+    if (result.status !== 'success') return result
+    try {
+      const claims = readAccessClaims(result.session.accessToken)
+      window.localStorage.setItem(HINT, '1')
+      return { status: 'signed-in' as const, claims }
+    } catch {
+      await local.signOut()
+      return { status: 'unavailable' as const }
+    }
+  }
+
   return {
     canResume: () => window.localStorage.getItem(HINT) === '1',
-    async signIn(credentials: Omit<SignInRequest, 'client'>) {
-      const result = await local.signIn(credentials)
-      if (result.status === 'success') {
-        try {
-          const claims = readAccessClaims(result.session.accessToken)
-          window.localStorage.setItem(HINT, '1')
-          return { status: 'signed-in' as const, claims }
-        } catch {
-          await local.signOut()
-          return { status: 'unavailable' as const }
-        }
-      }
-      return result
-    },
+    signIn: async (credentials: Omit<SignInRequest, 'client'>) => opened(await local.signIn(credentials)),
+    signInWithCode: async (grant: Omit<RedirectSessionRequest, 'client'>) => opened(await local.signInWithCode(grant)),
     async resume() {
       const result = await local.resume().catch(() => ({ status: 'unavailable' as const }))
       if (result.status === 'success') {

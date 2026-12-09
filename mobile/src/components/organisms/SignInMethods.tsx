@@ -13,7 +13,7 @@ interface SignInMethodsProps {
   /** Null when the institution has no method that takes a user name and a password here. */
   password: PasswordSignIn | null
   /** Opens the sign-in of Keycloak. Without it, its button only says that it is not available. */
-  keycloak?: { open: () => void; busy: boolean }
+  keycloak?: { open: (methodId: string) => void; busy: boolean }
 }
 
 const FAILURES = {
@@ -26,7 +26,7 @@ const FAILURES = {
 
 /**
  * Local accounts and Active Directory are typed inside the application. The other providers open a
- * window of the browser: today only Keycloak can (MPC-620).
+ * window of the browser: today only Keycloak can (MPC-659).
  */
 export function SignInMethods({ methods, password, keycloak }: SignInMethodsProps) {
   const plan = planSignIn(methods)
@@ -42,10 +42,10 @@ export function SignInMethods({ methods, password, keycloak }: SignInMethodsProp
           variant={onlyKeycloak ? 'primary' : 'secondary'}
           busy={method.kind === 'KEYCLOAK' && keycloak?.busy}
           onPress={() => {
-            // identity-service cannot start the redirect of the other providers yet (MPC-612, MPC-613).
+            // identity-service cannot start the redirect of the other providers yet (MPC-612).
             if (method.kind !== 'KEYCLOAK' || !keycloak) return setPending(method.name)
             setPending(null)
-            keycloak.open()
+            keycloak.open(method.id)
           }}
         />
       ))}

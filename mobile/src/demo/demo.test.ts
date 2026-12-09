@@ -12,7 +12,7 @@ describe('offline local account preview', () => {
 
   it('opens a local demo session and simulates password changes without a server', async () => {
     const auth = createDemoAuthClient()
-    const session = await auth.signIn(['DOC'])
+    const session = await auth.signIn({ roles: ['DOC'] })
     expect(session.status === 'signed-in' && session.session.claims.idp).toBe('propio')
     const response = await createDemoFetch(0)('/v1/password-changes', { method: 'POST' })
     expect(response.status).toBe(204)

@@ -16,7 +16,6 @@
     "@expo/metro-runtime": "~58.0.17",
     "@mentorapredict/core": "workspace:*",
     "expo": "~58.1.0",
-    "expo-auth-session": "~58.0.20",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-linking": "~58.0.17",

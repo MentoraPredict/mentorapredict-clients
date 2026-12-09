@@ -2,6 +2,7 @@ import { createTenantDemo } from '@mentorapredict/core/tenant/demo'
 import { createApiClient } from '@/api/client'
 import type { AuthClient, SessionListener } from '@/auth/authClient'
 import { INSTITUTION_ROLES } from '@/auth/roles'
+import type { SignInOptions } from '@/auth/signInOptions'
 
 // A drawing in place of the photograph of an invented person.
 const PHOTO = `data:image/svg+xml,${encodeURIComponent(
@@ -26,11 +27,10 @@ export function createDemo() {
   const enter = () => listener?.onRenewed({ claims })
   const auth: AuthClient = {
     canResume: () => true,
-    // The silent attempt of the first load has nothing to do: the session starts when subscribing.
-    signIn: async (_, options) => {
-      if (!options?.silent) enter()
-    },
-    completeSignIn: async () => ({ status: 'signed-in', session: { claims }, returnTo: '/' }),
+    // After a reload there is nothing to do: the session starts when subscribing.
+    resume: async () => {},
+    signIn: async () => enter(),
+    completeSignIn: async () => ({ session: { claims }, returnTo: '/' }),
     signOut: async () => listener?.onSignedOut?.(),
     getAccessToken: async () => 'demo',
     subscribe: (next) => {
@@ -46,5 +46,10 @@ export function createDemo() {
     const answer = tenant(init?.method ?? 'GET', String(input), init?.body ? JSON.parse(String(init.body)) : undefined)
     return new Response(answer ? JSON.stringify(answer.body) : null, { status: answer?.status ?? 503 })
   })
-  return { auth, api }
+  // One button to come back after signing out.
+  const signInOptions: SignInOptions = {
+    loadMethods: () => Promise.resolve([{ id: 'demo', kind: 'KEYCLOAK', name: 'Demostración' }]),
+    password: null,
+  }
+  return { auth, api, signInOptions }
 }

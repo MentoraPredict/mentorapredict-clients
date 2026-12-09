@@ -24,7 +24,7 @@ export function RequireAccess({ config }: { config: AppConfig }) {
     case 'loading':
       return <LoadingSessionPage />
     case 'anonymous':
-      return <SignInPage returnTo={state.returnTo ?? here} institutionName={config.institutionName} />
+      return <SignInPage returnTo={here} institutionName={config.institutionName} />
     case 'expired':
       return <SessionExpiredPage returnTo={here} />
     case 'error':

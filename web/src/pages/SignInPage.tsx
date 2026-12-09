@@ -17,9 +17,6 @@ interface SignInPageProps {
   institutionName: string | null
 }
 
-/** What the screen offers when the methods of the institution cannot be known, as the server does. */
-const KEYCLOAK_ONLY: LoginMethod[] = [{ id: 'keycloak', kind: 'KEYCLOAK', name: 'Keycloak' }]
-
 /**
  * Only the active methods of the institution appear. A user name and a password of the local
  * accounts or Active Directory are typed here; the other providers open their own page.
@@ -33,15 +30,15 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
   const [pending, setPending] = useState<string | null>(null)
   usePageTitle(messages.signIn.action)
 
-  const offered = methods ?? KEYCLOAK_ONLY
+  const offered = methods ?? []
   const plan = planSignIn(offered)
   const onlyKeycloak = offered.length === 1 && offered[0]!.kind === 'KEYCLOAK'
 
   const open = (method: LoginMethod) => {
-    // identity-service cannot start the redirect of the other providers yet (MPC-612, MPC-613).
+    // identity-service cannot start the redirect of the other providers yet (MPC-612).
     if (method.kind !== 'KEYCLOAK') return setPending(method.name)
     setBusy(true)
-    void signIn(returnTo)
+    void signIn(returnTo, method.id)
   }
 
   const buttons = plan.redirects.length > 0 && (

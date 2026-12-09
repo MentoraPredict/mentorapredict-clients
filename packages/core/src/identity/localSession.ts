@@ -5,6 +5,7 @@ export type SessionResponse = components['schemas']['SessionResponse']
 export type PasswordChangeRequest = components['schemas']['PasswordChangeRequest']
 export type CreateLocalAccountRequest = components['schemas']['CreateLocalAccountRequest']
 export type LocalAccountResponse = components['schemas']['LocalAccountResponse']
+export type RedirectSessionRequest = components['schemas']['RedirectSessionRequest']
 
 export type LocalSessionResult =
   | { status: 'success'; session: SessionResponse }
@@ -56,6 +57,11 @@ export function createLocalSessionApi(baseUrl: string, client: 'WEB' | 'MOBILE',
   return {
     async signIn(request: Omit<SignInRequest, 'client'>): Promise<LocalSessionResult> {
       try { return await readSession(await post('/v1/sessions', { ...request, client })) }
+      catch { return { status: 'unavailable' } }
+    },
+    /** Exchanges the code a provider sent back. It works once and for one minute. */
+    async redeem(request: Omit<RedirectSessionRequest, 'client'>): Promise<LocalSessionResult> {
+      try { return await readSession(await post('/v1/redirect-sign-ins/sessions', { ...request, client })) }
       catch { return { status: 'unavailable' } }
     },
     async renew(refreshToken?: string): Promise<LocalSessionResult> {
@@ -138,25 +144,29 @@ export function createLocalSession(
     return pending
   }
 
-  return {
-    async signIn(request: Omit<SignInRequest, 'client'>): Promise<LocalSessionResult> {
-      const started = ++generation
-      return exclusive(async () => {
-        if (started !== generation) return { status: 'rejected' }
-        const result = await api.signIn(request)
-        if (started !== generation) return { status: 'rejected' }
-        if (result.status === 'success') {
-          try {
-            if (!(await keep(result.session, started))) return { status: 'rejected' }
-          } catch {
-            access = null
-            await store?.clear()
-            return { status: 'unavailable' }
-          }
+  /** A sign-in replaces whatever session there was, however the person proved who they are. */
+  function open(request: () => Promise<LocalSessionResult>): Promise<LocalSessionResult> {
+    const started = ++generation
+    return exclusive(async () => {
+      if (started !== generation) return { status: 'rejected' }
+      const result = await request()
+      if (started !== generation) return { status: 'rejected' }
+      if (result.status === 'success') {
+        try {
+          if (!(await keep(result.session, started))) return { status: 'rejected' }
+        } catch {
+          access = null
+          await store?.clear()
+          return { status: 'unavailable' }
         }
-        return result
-      })
-    },
+      }
+      return result
+    })
+  }
+
+  return {
+    signIn: (request: Omit<SignInRequest, 'client'>) => open(() => api.signIn(request)),
+    signInWithCode: (request: Omit<RedirectSessionRequest, 'client'>) => open(() => api.redeem(request)),
     resume: renew,
     async getAccessToken(): Promise<string | null> {
       if (access && access.expiresAt - Date.now() > 30_000) return access.token
