@@ -4,3 +4,10 @@ packages:
   - desktop
   - site
   - packages/*
+# Install scripts of dependencies run only when they are listed here as true.
+allowBuilds:
+  # Comes with the Jest tooling of the mobile app. It ships prebuilt binaries; its script only
+  # compiles from source, which is not needed.
+  '@parcel/watcher': false
+  # Comes with electron-builder for Squirrel installers. The desktop app ships an NSIS one.
+  electron-winstaller: false

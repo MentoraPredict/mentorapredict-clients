@@ -85,9 +85,10 @@ mentorapredict-clients/
 ├── web/            web application (React + Vite + TypeScript)
 │   └── features/   feature folders: a/, b/ and c/ (one per module)
 ├── mobile/         mobile application (React Native with Expo)
+│   └── features/   feature folders: a/, b/ and c/ (one per module)
 ├── desktop/        desktop application (Electron, packages the web app)
 ├── site/           public site (Astro)
-├── packages/       shared components and generated API client
+├── packages/       core/ (shared by web and mobile) and e2e/ (end to end tests)
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
@@ -105,10 +106,11 @@ Rules:
 | Tool | Used for |
 | --- | --- |
 | Git | Cloning and working with branches |
-| Node.js 20 or later | Running the tools |
-| pnpm | Package manager of the workspace (`corepack enable` activates it) |
+| Node.js 22.13 or later (CI uses the version of [`.nvmrc`](.nvmrc)) | Running the tools |
+| pnpm | Package manager of the workspace. `corepack enable` activates the version of `packageManager` in `package.json` |
 
 Turborepo is not installed separately: it comes as a development dependency of the root `package.json`.
+The CI scripts in `.github/scripts` also need Python 3, and the secret scan needs Docker.
 
 ## Getting started
 
@@ -125,9 +127,38 @@ Root commands (they run the task in every package that defines it, with cache):
 ```bash
 pnpm build
 pnpm lint
+pnpm typecheck
 pnpm test
+pnpm check     # lint, typecheck, test and build
+pnpm e2e       # end to end tests with Playwright (docs/testing.md)
 pnpm dev
 ```
+
+A package takes part in a task when its `package.json` has a script with that name. `build` expects
+its output in `dist/`; an application that writes elsewhere must declare it in `turbo.json`.
+[`.env.example`](.env.example) lists the public settings of the web application.
+
+## Continuous integration
+
+Every pull request to `dev`, `qa` and `main`, and every merge into `dev`, runs
+[`ci.yml`](.github/workflows/ci.yml): secret and dependency scans and, only for the applications that
+the change affects, ESLint, type check, tests and build. End to end tests run before a release.
+See [continuous integration](docs/ci.md) and [testing](docs/testing.md).
+
+On a computer with little memory, `pnpm check --concurrency=1` runs one task at a time.
+
+To run the scan and the script tests locally:
+
+```bash
+python .github/scripts/scan-security.py repo
+python -m unittest discover -s .github/scripts/tests
+```
+
+## Infrastructure
+
+The frontend and the backend share one AWS infrastructure. Its Terraform lives in
+`mentorapredict-services`; see [shared infrastructure](docs/infrastructure.md). The web is not
+deployed yet.
 
 Work branches start from `dev`. Before opening your first pull request, read the [contributing guide](CONTRIBUTING.md).
 
