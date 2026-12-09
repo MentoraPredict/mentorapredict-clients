@@ -1,0 +1,57 @@
+/// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig, loadEnv } from 'vite'
+
+const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+
+export default defineConfig(({ mode }) => {
+  // Not VITE_ variables: only the development server reads them.
+  const identity = loadEnv(mode, fromHere('..'), 'IDENTITY_').IDENTITY_PROXY_TARGET || 'http://localhost:8081'
+  const classrooms =
+    loadEnv(mode, fromHere('..'), 'CLASSROOM_').CLASSROOM_PROXY_TARGET || 'http://localhost:8090'
+  const tenant = loadEnv(mode, fromHere('..'), 'TENANT_').TENANT_PROXY_TARGET || 'http://localhost:8083'
+  const toTenant = { target: tenant, rewrite: (path: string) => path.replace(/^\/api/, '') }
+  // The services do not allow other origins (CORS), so in development Vite forwards /api.
+  // Classroom routes go first: the general /api rule must not swallow them.
+  const proxy = {
+    '/api/v1/aulas': {
+      target: classrooms,
+      rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
+    '/api/v1/modules': toTenant,
+    '/api/v1/module-settings': toTenant,
+    '/api/v1/institution': toTenant,
+    '/api': { target: identity, rewrite: (path: string) => path.replace(/^\/api/, '') },
+  }
+
+  return {
+    // A published build may live below the root of a site, as in QA behind API Gateway.
+    base: process.env.WEB_BASE_PATH || '/',
+    plugins: [react(), tailwindcss()],
+    // The .env files live at the repository root, next to .env.example.
+    envDir: fromHere('..'),
+    resolve: {
+      alias: {
+        '@': fromHere('./src'),
+        '@features': fromHere('./features'),
+      },
+    },
+    // identity-service only returns to this port after Keycloak (IDN_SIGN_IN_RETURN_URLS).
+    server: { port: 5173, strictPort: true, proxy },
+    preview: { port: 5173, strictPort: true, proxy },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+      include: ['{src,features}/**/*.test.{ts,tsx}'],
+      restoreMocks: true,
+      // Turborepo runs lint, typecheck, build and test at the same time. One thread starts faster
+      // than several processes on a busy machine, where the worker can time out.
+      pool: 'threads',
+      // Filling a whole form can take more than the default 5 seconds on that machine.
+      testTimeout: 20_000,
+      maxWorkers: 1,
+    },
+  }
+})
