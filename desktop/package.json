@@ -1,0 +1,31 @@
+{
+  "name": "@mentorapredict/desktop",
+  "productName": "MentoraPredict",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MentoraPredict desktop application: Electron around the web application",
+  "author": "MentoraPredict",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "package": "node scripts/build.mjs --release && electron-builder --win --publish never",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e:app": "node scripts/build.mjs && playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "~9.39.5",
+    "@mentorapredict/web": "workspace:*",
+    "@playwright/test": "^1.64.0",
+    "@types/node": "^24.19.4",
+    "electron": "44.12.1",
+    "electron-builder": "^26.18.0",
+    "eslint": "~9.39.5",
+    "globals": "^17.14.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12"
+  }
+}

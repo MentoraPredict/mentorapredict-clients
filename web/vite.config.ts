@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    // A published build may live below the root of a site, as in QA behind API Gateway.
+    base: process.env.WEB_BASE_PATH || '/',
     plugins: [react(), tailwindcss()],
     // The .env files live at the repository root, next to .env.example.
     envDir: fromHere('..'),

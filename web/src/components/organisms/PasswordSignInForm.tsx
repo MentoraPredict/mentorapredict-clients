@@ -1,22 +1,24 @@
 import { validateNewPassword } from '@mentorapredict/core/identity/password'
 import type { LoginMethod, PasswordSignIn, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/atoms/Button'
 import { Alert } from '@/components/molecules/Alert'
 import { TextField } from '@/components/molecules/TextField'
 import { messages } from '@/i18n/es-EC'
 
 interface PasswordSignInFormProps {
-  /** The active methods that use a user name and a password. At least one. */
-  methods: LoginMethod[]
+  /** The method the user name and the password belong to. */
+  method: LoginMethod
+  /** The person has just chosen this method: the user name takes the focus. */
+  focus: boolean
   submit: PasswordSignIn | null
 }
 
 type Failed = Exclude<PasswordSignInOutcome, 'signed-in'>
 
-export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps) {
+export function PasswordSignInForm({ method, focus, submit }: PasswordSignInFormProps) {
   const text = messages.signIn
-  const [methodId, setMethodId] = useState(methods[0]!.id)
+  const form = useRef<HTMLFormElement>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [temporary, setTemporary] = useState<string | null>(null)
@@ -26,6 +28,10 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
   const [asked, setAsked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Failed | null>(null)
+
+  useEffect(() => {
+    if (focus) form.current?.querySelector('input')?.focus()
+  }, [focus])
 
   async function send(event: FormEvent) {
     event.preventDefault()
@@ -40,7 +46,7 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
     setBusy(true)
     const submitted = temporary ?? password
     setPassword('')
-    const outcome = await submit({ methodId, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch(
+    const outcome = await submit({ methodId: method.id, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch(
       (): PasswordSignInOutcome => 'unavailable',
     )
     setNewPassword('')
@@ -55,7 +61,7 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
 
   return (
     // With "post", the password never reaches the address, not even if the script failed.
-    <form method="post" noValidate onSubmit={(event) => void send(event)} className="flex w-full flex-col gap-4">
+    <form ref={form} method="post" noValidate onSubmit={(event) => void send(event)} className="flex w-full flex-col gap-4">
       {!submit && (
         <Alert tone="info" title={text.passwordPending.title}>
           <p>{text.passwordPending.body}</p>
@@ -65,26 +71,6 @@ export function PasswordSignInForm({ methods, submit }: PasswordSignInFormProps)
         <Alert tone={failure === 'temporary-password' ? 'info' : 'danger'} title={text[failure].title} focus>
           <p>{text[failure].body}</p>
         </Alert>
-      )}
-      {!temporary && methods.length > 1 && (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-semibold">{text.accountType}</legend>
-          {methods.map((method) => (
-            <label
-              key={method.id}
-              className="flex min-h-11 items-center gap-2 rounded-control border border-control px-3 text-sm has-checked:border-brand has-checked:bg-brand-soft has-checked:font-semibold"
-            >
-              <input
-                type="radio"
-                name="method"
-                value={method.id}
-                checked={method.id === methodId}
-                onChange={() => setMethodId(method.id)}
-              />
-              {method.name}
-            </label>
-          ))}
-        </fieldset>
       )}
       {!temporary && <TextField
         label={text.username}

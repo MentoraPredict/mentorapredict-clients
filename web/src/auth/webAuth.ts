@@ -1,6 +1,8 @@
 import { base64Url, codeVerifierFrom, redirectSignInUrl } from '@mentorapredict/core/identity/redirectSignIn'
 import type { PasswordCredentials, PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
+import { basePath } from '@/config/basePath'
 import type { AuthClient, SessionListener } from './authClient'
+import type { DesktopBridge } from './desktop'
 import { createLocalWebSession } from './localWebSession'
 import { safeReturnTo } from './returnTo'
 
@@ -25,9 +27,14 @@ function takePending(): Pending | null {
 
 /**
  * The only issuer of the sessions is identity-service: with a user name and a password typed here,
- * or after the page of Keycloak. `go` loads another page.
+ * or after the page of Keycloak. `go` loads another page. Inside the desktop application, that page
+ * opens in the browser of the computer.
  */
-export function createWebAuth(baseUrl: string, go: (url: string) => void = (url) => window.location.assign(url)) {
+export function createWebAuth(
+  baseUrl: string,
+  go: (url: string) => void = (url) => window.location.assign(url),
+  desktop?: DesktopBridge,
+) {
   const session = createLocalWebSession(baseUrl)
   let active = false
   let listener: SessionListener | null = null
@@ -54,8 +61,10 @@ export function createWebAuth(baseUrl: string, go: (url: string) => void = (url)
       const codeChallenge = await challengeOf(codeVerifier)
       const pending: Pending = { codeVerifier, returnTo: safeReturnTo(returnTo) }
       window.sessionStorage.setItem(PENDING, JSON.stringify(pending))
-      const returnUri = `${window.location.origin}/callback`
-      go(redirectSignInUrl(baseUrl, { methodId, client: 'WEB', returnUri, codeChallenge }))
+      const returnUri = desktop?.returnUri ?? `${window.location.origin}${basePath}/callback`
+      const url = redirectSignInUrl(baseUrl, { methodId, client: 'WEB', returnUri, codeChallenge })
+      if (desktop) await desktop.openSignIn(url)
+      else go(url)
     },
     async completeSignIn() {
       const pending = takePending()
@@ -71,7 +80,7 @@ export function createWebAuth(baseUrl: string, go: (url: string) => void = (url)
     async signOut() {
       active = false
       await session.signOut()
-      go('/sesion-cerrada')
+      go(`${basePath}/sesion-cerrada`)
     },
     async getAccessToken() {
       if (!active) return null

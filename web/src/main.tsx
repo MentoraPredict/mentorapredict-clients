@@ -8,6 +8,7 @@ import { AppRoutes } from '@/app/AppRoutes'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { SignInOptionsContext, type SignInOptions } from '@/auth/signInOptions'
 import { createWebAuth } from '@/auth/webAuth'
+import { basePath } from '@/config/basePath'
 import { readConfig } from '@/config/env'
 import { createDemo } from '@/dev/demo'
 import { previewSignIn } from '@/dev/signInPreview'
@@ -19,7 +20,7 @@ const { apiBaseUrl } = config
 // Vite removes the demo and its invented data from a build.
 const demo = import.meta.env.DEV && import.meta.env.VITE_DEMO === 'true' ? createDemo() : null
 // Without the API there is no sign-in, and nothing the application can do.
-const web = apiBaseUrl !== null ? createWebAuth(apiBaseUrl) : null
+const web = apiBaseUrl !== null ? createWebAuth(apiBaseUrl, undefined, window.mentoraDesktop) : null
 const authClient = demo?.auth ?? web?.client ?? null
 let localMethodIds = new Set<string>()
 const apiClient = demo?.api ?? (authClient && createApiClient(apiBaseUrl!, () => authClient.getAccessToken()))
@@ -33,6 +34,7 @@ const signInOptions: SignInOptions = preview ?? demo?.signInOptions ?? {
     return methods
   },
   password: web ? (credentials) => localMethodIds.has(credentials.methodId) ? web.password(credentials) : Promise.resolve('unavailable') : null,
+  opensOutside: window.mentoraDesktop !== undefined,
 }
 
 createRoot(document.getElementById('root')!).render(
@@ -41,7 +43,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider client={authClient}>
         <ApiContext value={apiClient}>
           <SignInOptionsContext value={signInOptions}>
-            <BrowserRouter>
+            <BrowserRouter basename={basePath || '/'}>
               <AppRoutes config={config} />
             </BrowserRouter>
           </SignInOptionsContext>

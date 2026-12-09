@@ -9,6 +9,8 @@ export interface SignInOptions {
   password: PasswordSignIn | null
   /** True with the invented methods of the development preview. */
   preview?: boolean
+  /** True when the page of a provider opens in another program, as in the desktop application. */
+  opensOutside?: boolean
 }
 
 export const SignInOptionsContext = createContext<SignInOptions>({ loadMethods: () => Promise.resolve(null), password: null })

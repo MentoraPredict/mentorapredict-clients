@@ -8,6 +8,8 @@ coverage/
 
 # End to end tests (Playwright)
 dist-e2e/
+# Installers of the desktop application
+desktop/release/
 e2e-report/
 e2e-results/
 *.tsbuildinfo

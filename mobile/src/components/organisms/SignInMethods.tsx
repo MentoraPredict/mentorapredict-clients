@@ -1,11 +1,11 @@
 import { validateNewPassword } from '@mentorapredict/core/identity/password'
-import { planSignIn, type LoginMethod, type PasswordSignIn, type PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
+import { usesPassword, type LoginMethod, type PasswordSignIn, type PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Button } from '@/components/atoms/Button'
 import { Alert } from '@/components/molecules/Alert'
 import { TextField } from '@/components/molecules/TextField'
-import { colors, font, radius, space, TOUCH } from '@/theme/tokens'
+import { space } from '@/theme/tokens'
 
 interface SignInMethodsProps {
   /** The active methods of the institution, in the order of the server. */
@@ -25,28 +25,49 @@ const FAILURES = {
 } as const
 
 /**
- * Local accounts and Active Directory are typed inside the application. The other providers open a
- * window of the browser: today only Keycloak can (MPC-659).
+ * With more than one method, the person chooses first. Local accounts and Active Directory are typed
+ * inside the application. The other providers open a window of the browser: today only Keycloak can
+ * (MPC-659).
  */
 export function SignInMethods({ methods, password, keycloak }: SignInMethodsProps) {
-  const plan = planSignIn(methods)
-  const onlyKeycloak = methods.length === 1 && methods[0]!.kind === 'KEYCLOAK'
   const [pending, setPending] = useState<string | null>(null)
+  /** The method with a password the person chose among several. */
+  const [chosen, setChosen] = useState<string | null>(null)
+  const only = methods.length === 1 ? methods[0]! : null
+  /** The method whose form is on screen. */
+  const typed = methods.find((method) => usesPassword(method) && method.id === (only?.id ?? chosen))
 
-  const buttons = plan.redirects.length > 0 && (
-    <View style={styles.group} key="buttons">
-      {plan.redirects.map((method) => (
+  const open = (method: LoginMethod) => {
+    setPending(null)
+    if (usesPassword(method)) return setChosen(method.id)
+    // identity-service cannot start the redirect of the other providers yet (MPC-612).
+    if (method.kind !== 'KEYCLOAK' || !keycloak) return setPending(method.name)
+    keycloak.open(method.id)
+  }
+
+  const label = (method: LoginMethod) => {
+    if (only?.kind === 'KEYCLOAK') return 'Iniciar sesión'
+    return method.kind === 'LOCAL' ? 'Ingresar con usuario y contraseña' : `Ingresar con ${method.name}`
+  }
+
+  if (typed) {
+    return (
+      <View style={styles.group}>
+        <PasswordForm key={typed.id} method={typed} focus={!only} submit={password} />
+        {!only && <Button label="Elegir otro método" variant="secondary" onPress={() => setChosen(null)} />}
+      </View>
+    )
+  }
+
+  return (
+    <View style={styles.group}>
+      {methods.map((method, index) => (
         <Button
           key={method.id}
-          label={onlyKeycloak ? 'Iniciar sesión' : `Continuar con ${method.name}`}
-          variant={onlyKeycloak ? 'primary' : 'secondary'}
+          label={label(method)}
+          variant={index === 0 ? 'primary' : 'secondary'}
           busy={method.kind === 'KEYCLOAK' && keycloak?.busy}
-          onPress={() => {
-            // identity-service cannot start the redirect of the other providers yet (MPC-612).
-            if (method.kind !== 'KEYCLOAK' || !keycloak) return setPending(method.name)
-            setPending(null)
-            keycloak.open(method.id)
-          }}
+          onPress={() => open(method)}
         />
       ))}
       {pending !== null && (
@@ -54,19 +75,9 @@ export function SignInMethods({ methods, password, keycloak }: SignInMethodsProp
       )}
     </View>
   )
-  const form = plan.passwords.length > 0 && <PasswordForm key="form" methods={plan.passwords} submit={password} />
-
-  return (
-    <View style={styles.content}>
-      {plan.passwordFirst ? form : buttons}
-      {buttons && form && <Text style={styles.divider}>{plan.passwordFirst ? 'o continúe con' : 'o con usuario y contraseña'}</Text>}
-      {plan.passwordFirst ? buttons : form}
-    </View>
-  )
 }
 
-function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: PasswordSignIn | null }) {
-  const [methodId, setMethodId] = useState(methods[0]!.id)
+function PasswordForm({ method, focus, submit }: { method: LoginMethod; focus: boolean; submit: PasswordSignIn | null }) {
   const [username, setUsername] = useState('')
   const [secret, setSecret] = useState('')
   const [temporary, setTemporary] = useState<string | null>(null)
@@ -89,7 +100,7 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
     setBusy(true)
     const submitted = temporary ?? secret
     setSecret('')
-    const outcome = await submit({ methodId, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch((): PasswordSignInOutcome => 'unavailable')
+    const outcome = await submit({ methodId: method.id, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch((): PasswordSignInOutcome => 'unavailable')
     setNewPassword('')
     setConfirmation('')
     setVisible(false)
@@ -104,27 +115,6 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
     <View style={styles.group}>
       {!submit && <Alert tone="info" title="El ingreso con usuario y contraseña todavía no está disponible" body="Consulte con el administrador de su institución." />}
       {failure && <Alert tone={failure === 'temporary-password' ? 'info' : 'danger'} title={FAILURES[failure].title} body={FAILURES[failure].body} />}
-      {!temporary && methods.length > 1 && (
-        <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Tipo de cuenta">
-          <Text style={styles.label}>Tipo de cuenta</Text>
-          {methods.map((method) => {
-            const chosen = method.id === methodId
-            return (
-              <Pressable
-                key={method.id}
-                accessibilityRole="radio"
-                accessibilityLabel={method.name}
-                accessibilityState={{ checked: chosen }}
-                onPress={() => setMethodId(method.id)}
-                style={[styles.choice, chosen && styles.chosen]}
-              >
-                <View style={[styles.dot, chosen && styles.dotChosen]} />
-                <Text style={styles.choiceText}>{method.name}</Text>
-              </Pressable>
-            )
-          })}
-        </View>
-      )}
       {!temporary && <TextField
         label="Usuario"
         value={username}
@@ -132,6 +122,7 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="username"
+        autoFocus={focus}
         textContentType="username"
         editable={submit !== null}
         error={asked && !username.trim() ? 'Escriba su usuario.' : undefined}
@@ -160,14 +151,5 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space.lg },
   group: { gap: space.md },
-  divider: { color: colors.inkSoft, fontSize: font.small, textAlign: 'center' },
-  label: { color: colors.ink, fontSize: font.body, fontWeight: '600' },
-  choices: { gap: space.sm },
-  choice: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.control, borderRadius: radius.control, backgroundColor: colors.sheet },
-  chosen: { borderColor: colors.brand, borderWidth: 2, backgroundColor: colors.brandSoft },
-  dot: { width: 16, height: 16, borderRadius: radius.full, borderWidth: 2, borderColor: colors.control },
-  dotChosen: { borderColor: colors.brand, borderWidth: 5 },
-  choiceText: { color: colors.ink, fontSize: font.body },
 })

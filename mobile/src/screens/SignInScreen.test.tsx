@@ -23,7 +23,7 @@ function Start() {
   return session ? <Text>Con sesión</Text> : <SignInScreen />
 }
 
-const KEYCLOAK = async () => [{ id: 'method-1', kind: 'KEYCLOAK' as const, name: 'Cuentas propias' }]
+const KEYCLOAK = async () => [{ id: 'method-1', kind: 'KEYCLOAK' as const, name: 'Keycloak' }]
 
 const open = (auth: AuthClient | null, loadMethods: Services['loadMethods'] = KEYCLOAK) =>
   render(
@@ -96,8 +96,8 @@ describe('methods of the institution', () => {
       { id: '2', kind: 'ACTIVE_DIRECTORY', name: 'Active Directory' },
     ])
 
-    expect(await screen.findByRole('button', { name: 'Continuar con Google' })).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Ingresar con Google' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Ingresar con Active Directory' })).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: 'Iniciar sesión' })).not.toBeOnTheScreen()
   })
 
@@ -105,7 +105,7 @@ describe('methods of the institution', () => {
     const load = jest
       .fn<ReturnType<NonNullable<Services['loadMethods']>>, []>()
       .mockResolvedValueOnce(null)
-      .mockResolvedValue([{ id: '1', kind: 'KEYCLOAK', name: 'Cuentas propias' }])
+      .mockResolvedValue([{ id: '1', kind: 'KEYCLOAK', name: 'Keycloak' }])
     await open(fakeAuth(), load)
 
     expect(await screen.findByText('No pudimos consultar las formas de ingreso')).toBeOnTheScreen()

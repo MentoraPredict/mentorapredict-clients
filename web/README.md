@@ -54,7 +54,8 @@ token, and the server decides what is allowed.
 ## Sign-in screen
 
 Only the active methods of the institution appear, in the order of the server
-(`GET /v1/login-methods`, MPC-658). The decision to draw our own form is
+(`GET /v1/login-methods`, MPC-658). With more than one, the screen shows a button for each and the
+person chooses; a method with a password then shows its form, with a way back to the choice. The decision to draw our own form is
 screen option B of ADR-0038 (proposed).
 
 | Method | What the screen shows | Works today |

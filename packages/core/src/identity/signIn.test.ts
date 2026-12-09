@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchLoginMethods, planSignIn, type LoginMethod } from './signIn'
+import { fetchLoginMethods, usesPassword, type LoginMethod } from './signIn'
 
-const keycloak: LoginMethod = { id: '1', kind: 'KEYCLOAK', name: 'Cuentas propias' }
+const keycloak: LoginMethod = { id: '1', kind: 'KEYCLOAK', name: 'Keycloak' }
 const google: LoginMethod = { id: '2', kind: 'OIDC', name: 'Google' }
 const local: LoginMethod = { id: '3', kind: 'LOCAL', name: 'Cuenta local' }
 const directory: LoginMethod = { id: '4', kind: 'ACTIVE_DIRECTORY', name: 'Active Directory' }
@@ -9,17 +9,9 @@ const directory: LoginMethod = { id: '4', kind: 'ACTIVE_DIRECTORY', name: 'Activ
 const answer = (body: unknown, status = 200) =>
   vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify(body), { status })))
 
-describe('planSignIn', () => {
-  it('types the password only for local accounts and Active Directory, and keeps the order', () => {
-    expect(planSignIn([google, local, keycloak, directory])).toEqual({
-      redirects: [google, keycloak],
-      passwords: [local, directory],
-      passwordFirst: false,
-    })
-  })
-
-  it('puts the form first when the first method uses a password', () => {
-    expect(planSignIn([directory, keycloak]).passwordFirst).toBe(true)
+describe('usesPassword', () => {
+  it('types the password only for local accounts and Active Directory', () => {
+    expect([google, local, keycloak, directory].filter(usesPassword)).toEqual([local, directory])
   })
 })
 

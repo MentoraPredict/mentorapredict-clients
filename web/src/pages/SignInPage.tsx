@@ -1,4 +1,4 @@
-import { planSignIn, type LoginMethod } from '@mentorapredict/core/identity/signIn'
+import { usesPassword, type LoginMethod } from '@mentorapredict/core/identity/signIn'
 import { LogIn } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { useAuth } from '@/auth/authContext'
@@ -18,8 +18,9 @@ interface SignInPageProps {
 }
 
 /**
- * Only the active methods of the institution appear. A user name and a password of the local
- * accounts or Active Directory are typed here; the other providers open their own page.
+ * Only the active methods of the institution appear. With more than one, the person chooses first. A
+ * user name and a password of the local accounts or Active Directory are typed here; the other
+ * providers open their own page.
  */
 export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
   const { signIn } = useAuth()
@@ -28,52 +29,36 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
   const [busy, setBusy] = useState(false)
   /** Name of a provider that cannot be opened yet. */
   const [pending, setPending] = useState<string | null>(null)
+  /** The page of the provider is open in another program. */
+  const [waiting, setWaiting] = useState(false)
+  /** The method with a password the person chose among several. */
+  const [chosen, setChosen] = useState<string | null>(null)
   usePageTitle(messages.signIn.action)
 
   const offered = methods ?? []
-  const plan = planSignIn(offered)
-  const onlyKeycloak = offered.length === 1 && offered[0]!.kind === 'KEYCLOAK'
+  const only = offered.length === 1 ? offered[0]! : null
+  /** The method whose form is on screen. */
+  const typed = offered.find((method) => usesPassword(method) && method.id === (only?.id ?? chosen))
 
   const open = (method: LoginMethod) => {
+    setPending(null)
+    setWaiting(false)
+    if (usesPassword(method)) return setChosen(method.id)
     // identity-service cannot start the redirect of the other providers yet (MPC-612).
     if (method.kind !== 'KEYCLOAK') return setPending(method.name)
     setBusy(true)
-    void signIn(returnTo, method.id)
+    void signIn(returnTo, method.id).then(() => {
+      if (!options.opensOutside) return
+      // This screen stays: the person may close that page and has to be able to open it again.
+      setBusy(false)
+      setWaiting(true)
+    })
   }
 
-  const buttons = plan.redirects.length > 0 && (
-    <div className="flex w-full flex-col gap-3">
-      {plan.redirects.map((method) => (
-        <Button
-          key={method.id}
-          className="w-full"
-          variant={onlyKeycloak ? 'primary' : 'secondary'}
-          busy={busy && method.kind === 'KEYCLOAK'}
-          onClick={() => open(method)}
-        >
-          <LogIn className="size-4" aria-hidden="true" />
-          {onlyKeycloak ? messages.signIn.action : messages.signIn.continueWith(method.name)}
-        </Button>
-      ))}
-      {pending && (
-        <Alert tone="info" title={messages.signIn.redirectPending(pending)} focus>
-          <p>{messages.signIn.redirectPendingBody}</p>
-        </Alert>
-      )}
-    </div>
-  )
-
-  const form = plan.passwords.length > 0 && (
-    <PasswordSignInForm methods={plan.passwords} submit={options.preview || plan.passwords.some((method) => method.kind === 'LOCAL') ? options.password : null} />
-  )
-
-  const divider = buttons && form && (
-    <div className="flex w-full items-center gap-3 text-xs text-ink-soft">
-      <span aria-hidden="true" className="h-px flex-1 bg-line" />
-      <span>{plan.passwordFirst ? messages.signIn.orProvider : messages.signIn.orPassword}</span>
-      <span aria-hidden="true" className="h-px flex-1 bg-line" />
-    </div>
-  )
+  const label = (method: LoginMethod) => {
+    if (only?.kind === 'KEYCLOAK') return messages.signIn.action
+    return method.kind === 'LOCAL' ? messages.signIn.enterWithPassword : messages.signIn.enterWith(method.name)
+  }
 
   return (
     <CenteredTemplate>
@@ -101,9 +86,48 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
               </Button>
             </Alert>
           )}
-          {plan.passwordFirst ? form : buttons}
-          {divider}
-          {plan.passwordFirst ? buttons : form}
+          {typed ? (
+            <>
+              <PasswordSignInForm
+                key={typed.id}
+                method={typed}
+                focus={!only}
+                submit={options.preview || offered.some((method) => method.kind === 'LOCAL') ? options.password : null}
+              />
+              {!only && (
+                <Button variant="secondary" className="w-full" onClick={() => setChosen(null)}>
+                  {messages.signIn.otherMethod}
+                </Button>
+              )}
+            </>
+          ) : (
+            offered.length > 0 && (
+              <div className="flex w-full flex-col gap-3">
+                {offered.map((method, index) => (
+                  <Button
+                    key={method.id}
+                    className="w-full"
+                    variant={index === 0 ? 'primary' : 'secondary'}
+                    busy={busy && method.kind === 'KEYCLOAK'}
+                    onClick={() => open(method)}
+                  >
+                    <LogIn className="size-4" aria-hidden="true" />
+                    {label(method)}
+                  </Button>
+                ))}
+                {pending && (
+                  <Alert tone="info" title={messages.signIn.redirectPending(pending)} focus>
+                    <p>{messages.signIn.redirectPendingBody}</p>
+                  </Alert>
+                )}
+                {waiting && (
+                  <Alert tone="info" title={messages.signIn.continueOutside} focus>
+                    <p>{messages.signIn.continueOutsideBody}</p>
+                  </Alert>
+                )}
+              </div>
+            )
+          )}
         </>
       )}
       <p className="w-full border-t border-line pt-4 text-center text-xs text-ink-soft">

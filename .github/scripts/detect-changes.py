@@ -37,6 +37,7 @@ OWNED_ELSEWHERE = {
     ".env.example": "@mentorapredict/web",
     ".github/workflows/mobile-apk.yml": "@mentorapredict/mobile",
     ".github/actions/android-apk/": "@mentorapredict/mobile",
+    ".github/workflows/desktop-installer.yml": "@mentorapredict/desktop",
 }
 
 # What can break the native build of the Android application: a pull request to qa or main builds a

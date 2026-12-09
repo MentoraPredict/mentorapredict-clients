@@ -5,6 +5,7 @@ import { buttonStyles } from '@/components/atoms/buttonStyles'
 import { Spinner } from '@/components/atoms/Spinner'
 import { StateMessage } from '@/components/molecules/StateMessage'
 import { CenteredTemplate } from '@/components/templates/CenteredTemplate'
+import { basePath } from '@/config/basePath'
 import { messages } from '@/i18n/es-EC'
 import { usePageTitle } from './usePageTitle'
 
@@ -42,7 +43,7 @@ export function SignInErrorPage() {
     <CenteredTemplate>
       <StateMessage icon={CircleAlert} tone="danger" title={title} body={body}>
         {/* A full load starts again with a clean state. */}
-        <a href="/" className={buttonStyles('primary', 'w-full')}>
+        <a href={`${basePath}/`} className={buttonStyles('primary', 'w-full')}>
           {action}
         </a>
       </StateMessage>
@@ -56,7 +57,7 @@ export function SignedOutPage() {
   return (
     <CenteredTemplate>
       <StateMessage icon={CircleCheck} title={title} body={body}>
-        <a href="/" className={buttonStyles('primary', 'w-full')}>
+        <a href={`${basePath}/`} className={buttonStyles('primary', 'w-full')}>
           {action}
         </a>
       </StateMessage>

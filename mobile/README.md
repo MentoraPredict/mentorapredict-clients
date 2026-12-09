@@ -94,6 +94,7 @@ It needs `EXPO_PUBLIC_API_BASE_URL` ([`.env.example`](.env.example)). A producti
 an HTTPS address.
 
 The first screen asks `GET /v1/login-methods` and shows only the active methods of the institution.
+With more than one, the person chooses first; only the form of the chosen method appears.
 When the server does not answer, there is no way to sign in: it says so and offers to ask again.
 
 | Return address | Where |

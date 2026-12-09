@@ -7,7 +7,7 @@ import { previewSignIn } from '@/dev/signInPreview'
 import { createFakeAuthClient } from '@/test/fakeAuthClient'
 import { renderApp } from '@/test/renderApp'
 
-const keycloak: LoginMethod = { id: '1', kind: 'KEYCLOAK', name: 'Cuentas propias' }
+const keycloak: LoginMethod = { id: '1', kind: 'KEYCLOAK', name: 'Keycloak' }
 const google: LoginMethod = { id: '2', kind: 'OIDC', name: 'Google' }
 const local: LoginMethod = { id: '3', kind: 'LOCAL', name: 'Cuenta local' }
 const directory: LoginMethod = { id: '4', kind: 'ACTIVE_DIRECTORY', name: 'Active Directory' }
@@ -22,22 +22,35 @@ function open(methods: LoginMethod[] | null, password: PasswordSignIn | null = n
 const button = (name: string) => screen.queryByRole('button', { name })
 
 describe('sign-in methods', () => {
-  it('shows only the active methods, and a choice between the two kinds of password', async () => {
+  it('offers every active method and nothing else until one is chosen', async () => {
     const fake = open([google, keycloak, local, directory])
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Continuar con Cuentas propias' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ingresar con Keycloak' }))
     expect(fake.client.signIn).toHaveBeenCalledWith('/', '1')
-    expect(button('Continuar con Google')).toBeInTheDocument()
-    expect(button('Continuar con Microsoft')).not.toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Cuenta local' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Active Directory' })).toBeInTheDocument()
+    expect(button('Ingresar con Google')).toBeInTheDocument()
+    expect(button('Ingresar con usuario y contraseña')).toBeInTheDocument()
+    expect(button('Ingresar con Active Directory')).toBeInTheDocument()
+    expect(button('Ingresar con Microsoft')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument()
+  })
+
+  it('shows the form of the chosen method alone, and goes back to the choice', async () => {
+    open([local, keycloak], vi.fn<PasswordSignIn>())
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ingresar con usuario y contraseña' }))
+    expect(screen.getByLabelText('Usuario')).toHaveFocus()
+    expect(button('Ingresar con Keycloak')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir otro método' }))
+    expect(button('Ingresar con Keycloak')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument()
   })
 
   it('shows only the form when Active Directory is the only method', async () => {
     open([directory])
 
     expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument()
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(button('Elegir otro método')).not.toBeInTheDocument()
     expect(button('Iniciar sesión')).not.toBeInTheDocument()
   })
 
@@ -60,7 +73,7 @@ describe('sign-in methods', () => {
     const password = vi.fn<PasswordSignIn>(() => Promise.resolve('rejected'))
     open([local, directory], password)
 
-    await userEvent.click(await screen.findByRole('radio', { name: 'Active Directory' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ingresar con Active Directory' }))
     await userEvent.type(screen.getByLabelText('Usuario'), ' docente ')
     await userEvent.type(screen.getByLabelText('Contraseña'), 'una clave de prueba')
     await userEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
@@ -82,10 +95,22 @@ describe('sign-in methods', () => {
     expect(password).not.toHaveBeenCalled()
   })
 
+  it('stays usable while the provider is open in another program', async () => {
+    const signInOptions: SignInOptions = { loadMethods: () => Promise.resolve([keycloak]), password: null, opensOutside: true }
+    const fake = createFakeAuthClient()
+    renderApp(fake, { signInOptions })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }))
+
+    expect(await screen.findByText('Continúe en el navegador')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+    expect(fake.client.signIn).toHaveBeenCalledTimes(2)
+  })
+
   it('says that a provider cannot be opened yet', async () => {
     const fake = open([google])
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ingresar con Google' }))
 
     expect(screen.getByText('El ingreso con Google todavía no está disponible')).toBeInTheDocument()
     expect(fake.client.signIn).not.toHaveBeenCalled()
