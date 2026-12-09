@@ -1,0 +1,32 @@
+# Installer for Windows (MPC-680). It is not signed yet: Windows warns when it is opened.
+appId: ec.mentorapredict.desktop
+# There are no native modules to compile.
+npmRebuild: false
+directories:
+  output: release
+  # Not build/, which Git ignores.
+  buildResources: assets
+files:
+  - dist/**/*
+  - package.json
+# Closes the doors Electron leaves open by default to run other code with the application.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: assets/icon.png
+  executableName: MentoraPredict
+nsis:
+  # Installed for the current user, without administrator rights.
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: MentoraPredict
+  artifactName: MentoraPredict-Setup-${version}.${ext}
