@@ -1,0 +1,50 @@
+import { createTenantDemo } from '@mentorapredict/core/tenant/demo'
+import { createApiClient } from '@/api/client'
+import type { AuthClient, SessionListener } from '@/auth/authClient'
+import { INSTITUTION_ROLES } from '@/auth/roles'
+
+// A drawing in place of the photograph of an invented person.
+const PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#cfd8ea"/><circle cx="20" cy="17" r="9" fill="#5b3a29"/><circle cx="20" cy="19" r="7.5" fill="#d9a27c"/><path d="M5 40c1-10 8-13 15-13s14 3 15 13z" fill="#37517e"/></svg>',
+)}`
+
+/**
+ * Development only, with `VITE_DEMO=true`: signs in an invented person with every role of an
+ * institution, chosen in the user menu, and answers the routes of tenant-service in memory, to see the
+ * screens without any server.
+ */
+export function createDemo() {
+  const claims = {
+    sub: 'demo-person',
+    tid: 'demo-institution',
+    roles: Object.keys(INSTITUTION_ROLES),
+    idp: 'prueba',
+    name: 'María López',
+    picture: PHOTO,
+  }
+  let listener: SessionListener | null = null
+  const enter = () => listener?.onRenewed({ claims })
+  const auth: AuthClient = {
+    canResume: () => true,
+    // The silent attempt of the first load has nothing to do: the session starts when subscribing.
+    signIn: async (_, options) => {
+      if (!options?.silent) enter()
+    },
+    completeSignIn: async () => ({ status: 'signed-in', session: { claims }, returnTo: '/' }),
+    signOut: async () => listener?.onSignedOut?.(),
+    getAccessToken: async () => 'demo',
+    subscribe: (next) => {
+      listener = next
+      queueMicrotask(enter)
+      return () => {
+        listener = null
+      }
+    },
+  }
+  const tenant = createTenantDemo()
+  const api = createApiClient('', async () => 'demo', async (input, init) => {
+    const answer = tenant(init?.method ?? 'GET', String(input), init?.body ? JSON.parse(String(init.body)) : undefined)
+    return new Response(answer ? JSON.stringify(answer.body) : null, { status: answer?.status ?? 503 })
+  })
+  return { auth, api }
+}

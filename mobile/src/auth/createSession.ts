@@ -2,6 +2,7 @@ import { createApiClient, type ApiClient } from '@mentorapredict/core/api'
 import { fetchLoginMethods, type LoginMethod, type PasswordSignIn } from '@mentorapredict/core/identity/signIn'
 import { CONFIG, type AppConfig } from '@/config'
 import type { AuthClient } from './authClient'
+import { createCombinedMobileAuth } from './combinedMobileAuth'
 import { createOidcAuthClient } from './oidcAuthClient'
 import { createTokenStore } from './tokenStore'
 
@@ -28,7 +29,7 @@ export function createServices(config: AppConfig = CONFIG): Services {
   const { apiBaseUrl, oidc } = config
   // Without both there is nobody to sign in with, or nothing to call: nothing is sent.
   if (!apiBaseUrl || !oidc) return { auth: null, api: createApiClient('', async () => null), loadMethods: null, demo: null }
-  const auth = createOidcAuthClient(oidc, createTokenStore())
+  const auth = createCombinedMobileAuth(createOidcAuthClient(oidc, createTokenStore()), apiBaseUrl, createTokenStore('mentorapredict.local-refresh-token'))
   return {
     auth,
     api: createApiClient(apiBaseUrl, () => auth.getAccessToken()),

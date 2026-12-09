@@ -1,12 +1,18 @@
 // TEMPORARY: written by hand from libs/contracts/openapi/identity-service.yaml of
-// mentorapredict-services, origin/dev (1b48530). It has the same shape as the output of
+// mentorapredict-services: origin/dev (1b48530) and, for local accounts and sessions, the branch
+// feat/MPC-657-idn-local-accounts. It has the same shape as the output of
 // openapi-typescript, so it can be replaced with the generated types
 // (web/scripts/generate-api.mjs) by changing the imports.
 
-type AccessProviderKind = 'KEYCLOAK' | 'OIDC' | 'SAML' | 'ACTIVE_DIRECTORY'
+type AccessProviderKind = 'LOCAL' | 'KEYCLOAK' | 'OIDC' | 'SAML' | 'ACTIVE_DIRECTORY'
 
 export interface components {
   schemas: {
+    SignInRequest: { methodId: string; username: string; password: string; client: 'WEB' | 'MOBILE'; newPassword?: string }
+    SessionResponse: { accessToken: string; tokenType: string; expiresAt: string; refreshExpiresAt: string; refreshToken?: string }
+    PasswordChangeRequest: { currentPassword: string; newPassword: string }
+    CreateLocalAccountRequest: { personId: string; firstName: string; secondName?: string; surname: string }
+    LocalAccountResponse: { userId: string; username: string; temporaryPassword: string }
     CreateAccountRequest: { personId: string; email: string }
     AccountResponse: { accountId: string }
     PermissionCatalogueResponse: { permissions: string[] }
@@ -29,6 +35,6 @@ export interface components {
     AccessProvidersResponse: { providers: components['schemas']['AccessProviderStatus'][] }
     CreateAccessProviderRequest: { kind: AccessProviderKind; name: string }
     AccessProviderSetting: { id: string; enabled: boolean }
-    AccessProvidersRequest: { providers: components['schemas']['AccessProviderSetting'][] }
+    AccessProvidersRequest: { keepLocalAccounts?: boolean; providers: components['schemas']['AccessProviderSetting'][] }
   }
 }

@@ -5,10 +5,19 @@ export interface AccessClaims {
   tid?: string
   idp?: string
   acr?: string
+  /** Only to show who is signed in: not every issuer sends them. */
+  name?: string
+  picture?: string
 }
 
 const optionalText = (value: unknown) =>
   typeof value === 'string' && value !== '' ? value : undefined
+
+/** A photo is only loaded over an encrypted connection. */
+const secureAddress = (value: unknown) => {
+  const text = optionalText(value)
+  return text?.startsWith('https://') ? text : undefined
+}
 
 /**
  * Reads the payload to decide what to show. It does NOT validate the token: signature, issuer,
@@ -33,5 +42,7 @@ export function readAccessClaims(accessToken: string): AccessClaims {
     tid: optionalText(data.tid),
     idp: optionalText(data.idp),
     acr: optionalText(data.acr),
+    name: optionalText(data.name),
+    picture: secureAddress(data.picture),
   }
 }

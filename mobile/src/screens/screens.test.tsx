@@ -19,7 +19,8 @@ describe('home', () => {
   it('shows only the applications of a teacher, with the common bar and no side rail', async () => {
     await renderSignedIn(<HomeScreen />, ['DOC'])
     expect(await screen.findByText('Rol activo: Docente')).toBeOnTheScreen()
-    expect(screen.getByRole('button', { name: 'Mis aulas. Próximamente' })).toBeOnTheScreen()
+    // None of the applications of a teacher has screens on a phone yet.
+    expect(screen.getByText('Todavía no hay aplicaciones para su rol')).toBeOnTheScreen()
     expect(screen.queryByText('Usuarios y roles')).not.toBeOnTheScreen()
     for (const name of ['Inicio', 'Buscar', 'Más', 'Notificaciones']) expect(screen.getByRole('button', { name })).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: /Mostrar las opciones/ })).not.toBeOnTheScreen()
@@ -71,6 +72,19 @@ describe('inside an application', () => {
     await fireEvent.press(inPanel!)
     expect(mockRouter.replace).toHaveBeenCalledWith('/usuarios/sesiones')
     expect(screen.getByRole('button', { name: 'Mostrar las opciones de Usuarios y roles' })).toBeOnTheScreen()
+  })
+
+  it('shows who is signed in in the menu of the header', async () => {
+    await renderSignedIn(usersApp())
+    await fireEvent.press(await screen.findByRole('button', { name: /Abrir el menú de usuario/ }))
+    expect(screen.getByText('María López')).toBeOnTheScreen()
+  })
+
+  it('has breadcrumbs that lead home', async () => {
+    await renderSignedIn(usersApp())
+    expect(await screen.findByLabelText('Está en Usuarios y roles')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('link', { name: 'Inicio' }))
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/')
   })
 
   it('keeps the common bar', async () => {

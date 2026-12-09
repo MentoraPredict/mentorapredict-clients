@@ -40,8 +40,21 @@ export async function simulateLoginMethods(page: Page) {
   )
 }
 
+/**
+ * Once signed in, the application asks tenant-service which modules the institution has. The tests have
+ * no such service (the dev server's proxy answers 502, which the browser reports as an error), so an
+ * installation without modules answers. A deployed environment (E2E_BASE_URL) answers by itself.
+ */
+export async function simulateInstallation(page: Page) {
+  if (process.env.E2E_BASE_URL) return
+  await page.route('**/api/v1/modules', (route) =>
+    route.fulfill({ json: { institutionName: 'Unidad Educativa de Prueba', activeModules: [] } }),
+  )
+}
+
 export async function simulateIdentity(page: Page, roles: string[]) {
   await simulateLoginMethods(page)
+  await simulateInstallation(page)
   await page.route(`${ISSUER}/**`, async (route) => {
     const url = new URL(route.request().url())
 

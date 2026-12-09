@@ -9,5 +9,8 @@ export const DEMO_METHODS: LoginMethod[] = [
   { id: 'demo-ad', kind: 'ACTIVE_DIRECTORY', name: 'Active Directory' },
 ]
 
-/** Nothing is sent to a server: every attempt is rejected. */
-export const demoPasswordSignIn: PasswordSignIn = async () => 'rejected'
+/** Invented credentials for viewing the temporary-password flow. Nothing is sent to a server. */
+export const demoPasswordSignIn: PasswordSignIn = async ({ methodId, username, password, newPassword }) => {
+  if (methodId !== 'demo-local' || username !== 'docente' || password !== 'Temporal123!') return 'rejected'
+  return newPassword ? 'signed-in' : 'temporary-password'
+}

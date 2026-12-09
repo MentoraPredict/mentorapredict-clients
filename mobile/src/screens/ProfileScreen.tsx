@@ -1,10 +1,11 @@
 import { roleLabel } from '@mentorapredict/core/roles'
 import { DataList } from '@/components/molecules/DataList'
 import { PageHeader } from '@/components/molecules/PageHeader'
-import { useSession } from '@/workspace/SessionContext'
+import { useSession, useSessionContext } from '@/workspace/SessionContext'
 
 export function ProfileScreen() {
   const { claims, roles } = useSession()
+  const { institutionName } = useSessionContext()
 
   return (
     <>
@@ -13,7 +14,7 @@ export function ProfileScreen() {
         rows={[
           ['Roles', roles.map(roleLabel).join(', ')],
           ['Identificador de la cuenta', claims.sub],
-          ['Institución', claims.tid ?? 'Sin institución'],
+          ['Institución', institutionName],
           ['Forma de ingreso', claims.idp ?? 'No indicada'],
         ]}
       />

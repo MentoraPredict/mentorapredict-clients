@@ -1,11 +1,16 @@
+import type { PasswordSignIn } from '@mentorapredict/core/identity/signIn'
 import type { AccessClaims } from '@mentorapredict/core/claims'
 import { resolveAccess, type InstitutionRole } from '@mentorapredict/core/roles'
+import { readInstallation } from '@mentorapredict/core/tenant/api'
+import type { Installation } from '@mentorapredict/core/tenant/contract'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ResumeResult } from '@/auth/authClient'
 import type { Services } from '@/auth/createSession'
+import { INSTITUTION_NAME } from '@/config'
 
 /** Why nobody is signed in, when there is something to say about it. */
 export type SignInProblem =
+  | 'expired'
   | 'failed'
   | 'unavailable'
   /** A session is kept on the phone and could not be recovered now. */
@@ -21,11 +26,17 @@ interface SessionValue {
   busy: 'resuming' | 'signing-in' | null
   problem: SignInProblem | null
   signIn(roles?: readonly string[]): Promise<void>
+  passwordSignIn: PasswordSignIn
   /** Tries again to recover the session kept on the phone. */
   resume(): Promise<void>
   signOut(): Promise<void>
   chooseRole(role: InstitutionRole): void
+  /** Optional modules that are on (MPC-655). None while they cannot be known. */
+  activeModules: readonly string[]
+  institutionName: string
 }
+
+const NO_MODULES: readonly string[] = []
 
 const SessionContext = createContext<SessionValue | null>(null)
 
@@ -45,7 +56,23 @@ export function SessionProvider({ services, children }: { services: Services; ch
     void services.auth?.resume().then(keepResumed, () => keepResumed({ status: 'unavailable' }))
   }, [services, keepResumed])
 
+  useEffect(() => services.auth?.onExpired?.(() => { setClaims(null); setProblem('expired') }), [services])
+
+  // Each session asks again: the answer of the previous one is not used.
+  const [installation, setInstallation] = useState<{ claims: AccessClaims; data: Installation | null } | null>(null)
+  useEffect(() => {
+    if (!claims) return
+    let current = true
+    void readInstallation(services.api).then((data) => {
+      if (current) setInstallation({ claims, data })
+    })
+    return () => {
+      current = false
+    }
+  }, [services, claims])
+
   const value = useMemo<SessionValue>(() => {
+    const known = installation && installation.claims === claims ? installation.data : null
     const access = claims ? resolveAccess(claims) : null
     const roles = access?.kind === 'institution' ? access.roles : []
     const role = chosen && roles.includes(chosen) ? chosen : roles[0]
@@ -65,6 +92,12 @@ export function SessionProvider({ services, children }: { services: Services; ch
           setChosen(null)
         } else if (result.status !== 'cancelled') setProblem(result.status)
       },
+      async passwordSignIn(credentials) {
+        if (!services.auth?.passwordSignIn) return 'unavailable'
+        const result = await services.auth.passwordSignIn(credentials)
+        if (result.status === 'signed-in') { setClaims(result.session.claims); setChosen(null) }
+        return result.status
+      },
       async resume() {
         if (!services.auth) return
         setBusy('resuming')
@@ -74,11 +107,13 @@ export function SessionProvider({ services, children }: { services: Services; ch
         // The screens close at once: forgetting the session on the server can take longer.
         setClaims(null)
         setProblem(null)
-        await services.auth?.signOut()
+        try { await services.auth?.signOut() } catch { setProblem('unavailable') }
       },
       chooseRole: setChosen,
+      activeModules: known?.activeModules ?? NO_MODULES,
+      institutionName: known?.institutionName ?? INSTITUTION_NAME,
     }
-  }, [services, claims, chosen, busy, problem, keepResumed])
+  }, [services, claims, chosen, busy, problem, keepResumed, installation])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

@@ -7,6 +7,7 @@ import { NotFoundPage } from '@/pages/StatusPages'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { userPages } from './pages'
 
+const CreateLocalAccountPage = lazy(() => import('../accounts/CreateLocalAccountPage'))
 const CreateAccountPage = lazy(() => import('../accounts/CreateAccountPage'))
 const RolesPage = lazy(() => import('../roles/RolesPage'))
 const UserRolesPage = lazy(() => import('../user-roles/UserRolesPage'))
@@ -45,6 +46,7 @@ export default function UsersPage() {
     <Routes>
       <Route index element={<UsersHome />} />
       <Route path="crear-cuenta" element={<CreateAccountPage />} />
+      <Route path="crear-cuenta-local" element={<CreateLocalAccountPage />} />
       <Route path="roles" element={<RolesPage />} />
       <Route path="asignar-roles" element={<UserRolesPage />} />
       <Route path="sesiones" element={<RevokeSessionsPage />} />

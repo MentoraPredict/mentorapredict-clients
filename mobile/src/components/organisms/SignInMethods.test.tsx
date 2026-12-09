@@ -47,4 +47,32 @@ describe('sign-in methods', () => {
     expect(screen.getByLabelText('Contraseña').props.value).toBe('')
     expect(screen.getByLabelText('Contraseña').props.secureTextEntry).toBe(true)
   })
+  it('replaces a temporary password on first sign-in', async () => {
+    const password = jest.fn<ReturnType<PasswordSignIn>, Parameters<PasswordSignIn>>()
+      .mockResolvedValueOnce('temporary-password').mockResolvedValueOnce('signed-in')
+    await render(<SignInMethods methods={[local]} password={password} />)
+    await fireEvent.changeText(screen.getByLabelText('Usuario'), 'maria')
+    await fireEvent.changeText(screen.getByLabelText('Contraseña'), 'temporal')
+    await fireEvent.press(screen.getByRole('button', { name: 'Ingresar' }))
+    expect(await screen.findByText('Cambie su contraseña temporal')).toBeOnTheScreen()
+    await fireEvent.changeText(screen.getByLabelText('Nueva contraseña'), 'nuevasegura')
+    await fireEvent.changeText(screen.getByLabelText('Confirme la nueva contraseña'), 'nuevasegura')
+    await fireEvent.press(screen.getByRole('button', { name: 'Ingresar' }))
+    expect(password).toHaveBeenLastCalledWith({ methodId: '3', username: 'maria', password: 'temporal', newPassword: 'nuevasegura' })
+  })
+
+  it.each([
+    ['invalid-password', 'Contraseña no válida'],
+    ['rate-limited', 'Demasiados intentos'],
+    ['unavailable', 'El servicio no está disponible'],
+  ] as const)('shows %s without keeping the password', async (outcome, title) => {
+    const password = jest.fn<ReturnType<PasswordSignIn>, Parameters<PasswordSignIn>>(async () => outcome)
+    await render(<SignInMethods methods={[local]} password={password} />)
+    await fireEvent.changeText(screen.getByLabelText('Usuario'), 'maria')
+    await fireEvent.changeText(screen.getByLabelText('Contraseña'), 'temporal')
+    await fireEvent.press(screen.getByRole('button', { name: 'Ingresar' }))
+    expect(await screen.findByText(title)).toBeOnTheScreen()
+    expect(screen.getByLabelText('Contraseña')).toHaveProp('value', '')
+  })
+
 })

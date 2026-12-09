@@ -1,3 +1,4 @@
+import { validateNewPassword } from '@mentorapredict/core/identity/password'
 import { planSignIn, type LoginMethod, type PasswordSignIn, type PasswordSignInOutcome } from '@mentorapredict/core/identity/signIn'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -9,7 +10,7 @@ import { colors, font, radius, space, TOUCH } from '@/theme/tokens'
 interface SignInMethodsProps {
   /** The active methods of the institution, in the order of the server. */
   methods: LoginMethod[]
-  /** Null while identity-service has no route for a user name and a password (MPC-657). */
+  /** Null when the institution has no method that takes a user name and a password here. */
   password: PasswordSignIn | null
   /** Opens the sign-in of Keycloak. Without it, its button only says that it is not available. */
   keycloak?: { open: () => void; busy: boolean }
@@ -18,6 +19,9 @@ interface SignInMethodsProps {
 const FAILURES = {
   rejected: { title: 'No pudimos ingresar', body: 'Revise su usuario y contraseña. Si el problema continúa, consulte con el administrador de su institución.' },
   unavailable: { title: 'El servicio no está disponible', body: 'Intente de nuevo en unos minutos.' },
+  'temporary-password': { title: 'Cambie su contraseña temporal', body: 'Elija una contraseña nueva para continuar.' },
+  'invalid-password': { title: 'Contraseña no válida', body: 'Elija una contraseña diferente que cumpla las reglas.' },
+  'rate-limited': { title: 'Demasiados intentos', body: 'Espere unos minutos e intente de nuevo.' },
 } as const
 
 /**
@@ -65,6 +69,9 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
   const [methodId, setMethodId] = useState(methods[0]!.id)
   const [username, setUsername] = useState('')
   const [secret, setSecret] = useState('')
+  const [temporary, setTemporary] = useState<string | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const [visible, setVisible] = useState(false)
   const [asked, setAsked] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -74,22 +81,30 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
     if (!submit || busy) return
     setAsked(true)
     setFailure(null)
-    if (!username.trim() || !secret) return
+    if (!username.trim() || (!temporary && !secret)) return
+    if (temporary && !validateNewPassword(username.trim(), temporary, newPassword, confirmation)) {
+      setFailure('invalid-password')
+      return
+    }
     setBusy(true)
-    const outcome = await submit({ methodId, username: username.trim(), password: secret }).catch((): PasswordSignInOutcome => 'unavailable')
-    // The password does not stay in the screen after it was sent.
+    const submitted = temporary ?? secret
     setSecret('')
+    const outcome = await submit({ methodId, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch((): PasswordSignInOutcome => 'unavailable')
+    setNewPassword('')
+    setConfirmation('')
     setVisible(false)
     setAsked(false)
     setBusy(false)
+    if (outcome === 'temporary-password' && !temporary) setTemporary(submitted)
+    else if (outcome !== 'invalid-password') setTemporary(null)
     if (outcome !== 'signed-in') setFailure(outcome)
   }
 
   return (
     <View style={styles.group}>
       {!submit && <Alert tone="info" title="El ingreso con usuario y contraseña todavía no está disponible" body="Consulte con el administrador de su institución." />}
-      {failure && <Alert tone="danger" title={FAILURES[failure].title} body={FAILURES[failure].body} />}
-      {methods.length > 1 && (
+      {failure && <Alert tone={failure === 'temporary-password' ? 'info' : 'danger'} title={FAILURES[failure].title} body={FAILURES[failure].body} />}
+      {!temporary && methods.length > 1 && (
         <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Tipo de cuenta">
           <Text style={styles.label}>Tipo de cuenta</Text>
           {methods.map((method) => {
@@ -110,7 +125,7 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
           })}
         </View>
       )}
-      <TextField
+      {!temporary && <TextField
         label="Usuario"
         value={username}
         onChangeText={setUsername}
@@ -120,8 +135,8 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
         textContentType="username"
         editable={submit !== null}
         error={asked && !username.trim() ? 'Escriba su usuario.' : undefined}
-      />
-      <TextField
+      />}
+      {!temporary && <TextField
         label="Contraseña"
         value={secret}
         onChangeText={setSecret}
@@ -132,8 +147,13 @@ function PasswordForm({ methods, submit }: { methods: LoginMethod[]; submit: Pas
         textContentType="password"
         editable={submit !== null}
         error={asked && !secret ? 'Escriba su contraseña.' : undefined}
-      />
-      <Button label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} variant="secondary" disabled={!submit} onPress={() => setVisible((shown) => !shown)} />
+      />}
+      {temporary && <>
+        <TextField label="Nueva contraseña" hint="De 8 a 128 caracteres y sin su nombre de usuario." secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={newPassword} onChangeText={setNewPassword} />
+        <TextField label="Confirme la nueva contraseña" secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={confirmation} onChangeText={setConfirmation} />
+        <Button label="Cancelar" variant="secondary" onPress={() => { setTemporary(null); setNewPassword(''); setConfirmation(''); setFailure(null) }} />
+      </>}
+      {!temporary && <Button label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} variant="secondary" disabled={!submit} onPress={() => setVisible((shown) => !shown)} />}
       <Button label="Ingresar" busy={busy} disabled={!submit} onPress={() => void send()} />
     </View>
   )

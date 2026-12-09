@@ -7,17 +7,18 @@ import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { searchOptions } from '@/navigation/search'
 import { colors, font } from '@/theme/tokens'
-import { useSession } from '@/workspace/SessionContext'
+import { useSession, useSessionContext } from '@/workspace/SessionContext'
 import { Shell } from './Shell'
 
 export function SearchScreen() {
   const router = useRouter()
-  const { role } = useSession()
+  const { role, claims } = useSession()
+  const { activeModules } = useSessionContext()
   const [query, setQuery] = useState('')
-  const results = searchOptions(role, query)
+  const results = searchOptions(role, query, claims.idp, activeModules)
 
   return (
-    <Shell screenKey="search" tab="search">
+    <Shell screenKey="search" tab="search" trail={[{ label: 'Buscar' }]}>
       <PageHeader title="Buscar" lead="Encuentre una aplicación u opción de su rol." />
       <TextField label="Texto a buscar" value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" />
       {query.trim() !== '' && results.length === 0 && <Alert tone="info" title="Sin resultados" body="Ninguna opción coincide con ese texto." />}

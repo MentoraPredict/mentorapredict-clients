@@ -86,8 +86,6 @@ describe('navigation by role', () => {
       '/usuarios',
       '/metodos-de-acceso',
       '/configuracion',
-      '/integraciones',
-      '/auditoria',
       '/ayuda',
     ])
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
@@ -106,6 +104,7 @@ describe('navigation by role', () => {
       '/',
       '/usuarios',
       '/usuarios/crear-cuenta',
+      '/usuarios/crear-cuenta-local',
       '/usuarios/roles',
       '/usuarios/asignar-roles',
       '/usuarios/sesiones',
@@ -292,8 +291,8 @@ describe('session', () => {
 })
 
 describe('configuration', () => {
-  it('shows an optional section when its module is active', async () => {
-    const fake = createFakeAuthClient({ status: 'signed-in', session: session(['ADM']), returnTo: '/' })
+  it('opens an optional section when its module is active', async () => {
+    const fake = createFakeAuthClient({ status: 'signed-in', session: session(['ADM']), returnTo: '/cobros' })
     renderApp(fake, {
       path: '/callback',
       config: {
@@ -303,6 +302,6 @@ describe('configuration', () => {
         apiBaseUrl: '/api',
       },
     })
-    expect(await tiles()).toContain('/cobros')
+    expect(await screen.findByRole('heading', { name: 'Cobros' })).toBeInTheDocument()
   })
 })

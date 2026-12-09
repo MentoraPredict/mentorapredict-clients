@@ -1,4 +1,4 @@
-import type { LoginMethod } from '@mentorapredict/core/identity/signIn'
+import type { LoginMethod, PasswordSignIn } from '@mentorapredict/core/identity/signIn'
 import { INSTITUTION_ROLES, type BaseRole } from '@mentorapredict/core/roles'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -43,8 +43,11 @@ export function SignInScreen() {
 }
 
 function RealSignIn() {
-  const { services, busy, problem, signIn, resume, signOut } = useSessionContext()
+  const { services, busy, problem, signIn, passwordSignIn, resume, signOut } = useSessionContext()
   const { loading, failed, methods, retry } = useLoginMethods(services.loadMethods)
+  // Only local accounts take a user name and a password today (MPC-657).
+  const localIds = methods?.filter((method) => method.kind === 'LOCAL').map((method) => method.id) ?? []
+  const password: PasswordSignIn = async (credentials) => (localIds.includes(credentials.methodId) ? passwordSignIn(credentials) : 'unavailable')
 
   if (busy === 'resuming') {
     return (
@@ -62,6 +65,7 @@ function RealSignIn() {
           <Button variant="secondary" label="Reintentar" onPress={() => void resume()} />
         </Alert>
       )}
+      {problem === 'expired' && <Alert tone="warning" title="Su sesión ha vencido" body="Ingrese de nuevo para continuar." />}
       {problem === 'unavailable' && <Alert tone="danger" title="El servidor no responde" body="Revise su conexión e intente de nuevo en unos minutos." />}
       {problem === 'failed' && (
         <Alert tone="danger" title="No pudimos ingresar" body="Intente de nuevo. Si el problema continúa, consulte con el administrador de su institución." />
@@ -82,8 +86,11 @@ function RealSignIn() {
           <Text style={styles.note}>Consultando las formas de ingreso…</Text>
         </View>
       ) : (
-        // identity-service has no route for a user name and a password yet (MPC-657).
-        <SignInMethods methods={methods ?? KEYCLOAK_ONLY} password={null} keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }} />
+        <SignInMethods
+          methods={methods ?? KEYCLOAK_ONLY}
+          password={localIds.length > 0 ? password : null}
+          keycloak={{ open: () => void signIn(), busy: busy === 'signing-in' }}
+        />
       )}
     </>
   )
@@ -107,8 +114,15 @@ function TestSignIn({ demo }: { demo: NonNullable<ReturnType<typeof useSessionCo
         <Text style={styles.section} accessibilityRole="header">
           Vista previa de los métodos de ingreso
         </Text>
-        <Text style={styles.note}>Son ejemplos: no se envía nada y todo usuario y contraseña se rechaza.</Text>
-        <SignInMethods methods={demo.methods} password={demo.password} />
+        <Text style={styles.note}>Datos ficticios: use docente y Temporal123! para ver el cambio de contraseña. No se envía nada.</Text>
+        <SignInMethods
+          methods={demo.methods}
+          password={async (credentials) => {
+            const outcome = await demo.password(credentials)
+            if (outcome === 'signed-in') await signIn(['DOC'])
+            return outcome
+          }}
+        />
       </Card>
     </>
   )

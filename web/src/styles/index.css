@@ -44,6 +44,55 @@
 }
 
 /*
+ * Breadcrumbs as chained arrows. The link is not clipped, so its focus outline stays whole: the
+ * arrow is the box inside it.
+ */
+@layer components {
+  .crumbs {
+    --tip: 9px;
+    display: flex;
+    min-width: 0;
+    font-size: 0.75rem;
+  }
+  .crumbs li {
+    display: flex;
+  }
+  .crumbs li + li {
+    margin-left: calc(2px - var(--tip));
+  }
+  .crumbs li > * {
+    display: flex;
+    min-width: 0;
+  }
+  .crumbs li > * > * {
+    display: block;
+    height: 1.75rem;
+    line-height: 1.75rem;
+    padding: 0 calc(var(--tip) + 5px) 0 calc(var(--tip) + 7px);
+    white-space: nowrap;
+    background: var(--color-line);
+    color: var(--color-ink);
+    clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%, var(--tip) 50%);
+  }
+  .crumbs li:first-child > * > * {
+    display: flex;
+    align-items: center;
+    padding-left: 9px;
+    border-radius: var(--radius-control) 0 0 var(--radius-control);
+    clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%);
+  }
+  .crumbs a:hover > * {
+    background: var(--color-brand-soft);
+    color: var(--color-brand);
+  }
+  .crumbs [aria-current='page'] > * {
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-weight: 600;
+  }
+}
+
+/*
  * Colour of the active role. It only marks the stripes of the header and the role label with its
  * icon. Buttons, links and focus keep the brand colour, so an action never looks different from one
  * role to another.

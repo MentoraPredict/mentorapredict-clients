@@ -1,3 +1,5 @@
+import { createTenantDemo } from '@mentorapredict/core/tenant/demo'
+
 /** Development only: answers like identity-service, with invented data that lives in memory. */
 export const DEMO_USER = '99999999-8888-4777-8666-555555555555'
 
@@ -7,10 +9,13 @@ const answer = (status: number, body: unknown) =>
   ({ ok: status < 300, status, json: async () => body }) as Response
 
 export function createDemoFetch(delayMs = 500): typeof fetch {
+  const tenant = createTenantDemo()
   return async (input, init) => {
     await new Promise((done) => setTimeout(done, delayMs))
     const path = String(input).replace(/^.*?\/v1\//, '/v1/')
     const method = init?.method ?? 'GET'
+    const invented = tenant(method, path, init?.body ? JSON.parse(String(init.body)) : undefined)
+    if (invented) return answer(invented.status, invented.body)
     const user = path.match(/^\/v1\/users\/([^/]+)\/(roles|session-revocations)$/)
     if (user) {
       const [, userId = '', resource] = user
@@ -21,6 +26,7 @@ export function createDemoFetch(delayMs = 500): typeof fetch {
       if (resource === 'session-revocations' && method === 'POST')
         return answer(200, { userId, revokedAt: new Date().toISOString() })
     }
+    if (path === '/v1/password-changes' && method === 'POST') return answer(204, null)
     if (path === '/v1/roles' && method === 'GET')
       return answer(200, { roles: [{ id: CUSTOM_ID, name: 'Apoyo de secretaría', token: `CUSTOM:${CUSTOM_ID}`, permissions: [] }] })
     return answer(404, {})

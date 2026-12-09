@@ -1,11 +1,11 @@
 import { roleColors } from '@mentorapredict/core/role-colors'
 import { roleLabel, type InstitutionRole } from '@mentorapredict/core/roles'
-import { Bell, ChevronDown, IdCard, LogOut } from 'lucide-react-native'
+import { Bell, IdCard, LogOut } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { RoleCorner } from '@/components/atoms/RoleCorner'
-import { RoleIcon } from '@/components/atoms/RoleIcon'
+import { UserAvatar, type Person } from '@/components/atoms/UserAvatar'
 import { roleIcon } from '@/theme/roleIcons'
 import { colors, font, radius, space, TOUCH } from '@/theme/tokens'
 import { Sheet } from './Sheet'
@@ -13,6 +13,7 @@ import { SheetRow } from './SheetRow'
 
 interface AppHeaderProps {
   institution: string
+  person: Person
   role: InstitutionRole
   roles: readonly InstitutionRole[]
   onChooseRole: (role: InstitutionRole) => void
@@ -23,10 +24,10 @@ interface AppHeaderProps {
   onSignOut: () => void
 }
 
-export function AppHeader({ institution, role, roles, onChooseRole, notificationsOpen, onNotifications, onAccount, onSignOut }: AppHeaderProps) {
+export function AppHeader({ institution, person, role, roles, onChooseRole, notificationsOpen, onNotifications, onAccount, onSignOut }: AppHeaderProps) {
   const { top } = useSafeAreaInsets()
   const [open, setOpen] = useState(false)
-  const { main } = roleColors(role)
+  const { main, soft } = roleColors(role)
   const close = (then: () => void) => () => {
     setOpen(false)
     then()
@@ -59,13 +60,19 @@ export function AppHeader({ institution, role, roles, onChooseRole, notification
           onPress={() => setOpen(true)}
           style={styles.menu}
         >
-          <RoleIcon of={role} size={22} color={main} />
-          <ChevronDown size={16} color={colors.inkSoft} />
+          <UserAvatar role={role} person={person} />
         </Pressable>
         <RoleCorner role={role} />
       </View>
 
       <Sheet title="Su cuenta" visible={open} onClose={() => setOpen(false)}>
+        <View style={[styles.who, { backgroundColor: soft }]}>
+          <UserAvatar role={role} person={person} large />
+          <View style={styles.names}>
+            {person.name !== undefined && <Text style={styles.person}>{person.name}</Text>}
+            <Text style={[styles.role, { color: main }]}>{roleLabel(role)}</Text>
+          </View>
+        </View>
         {roles.length > 1 && <Text style={styles.group}>Rol activo</Text>}
         {roles.length > 1 &&
           roles.map((option) => (
@@ -92,7 +99,9 @@ const styles = StyleSheet.create({
   brand: { color: colors.logoNavy, fontSize: font.body, fontWeight: '800' },
   institution: { color: colors.ink, fontSize: font.small },
   role: { fontSize: font.small, fontWeight: '600' },
-  menu: { minWidth: TOUCH, minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderWidth: 1, borderColor: colors.line, borderRadius: radius.control, paddingHorizontal: space.sm },
+  menu: { minWidth: TOUCH, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  who: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.card, padding: space.md },
+  person: { color: colors.ink, fontSize: font.body, fontWeight: '700' },
   bell: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
   bellOpen: { backgroundColor: colors.brandSoft },
   group: { color: colors.inkSoft, fontSize: font.small, fontWeight: '700' },

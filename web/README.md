@@ -1,6 +1,6 @@
 # Web application
 
-React 19, Vite, TypeScript and Tailwind CSS. It signs in with Keycloak (OIDC, code flow with PKCE).
+React 19, Vite, TypeScript and Tailwind CSS. It signs in with Keycloak (OIDC, code flow with PKCE) or identity-service local accounts.
 See `.env.example` in the root for the settings and `docs/infrastructure.md` for the local setup.
 
 ## Run it locally
@@ -44,12 +44,12 @@ The web talks to two different things, and never to Active Directory or a databa
 
 | Service | For what | Status |
 | --- | --- | --- |
-| **Keycloak** | Sign-in (OIDC, code flow with PKCE) and the access token. It is the only one that issues tokens. | Done in MPC-275 |
-| **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access providers and sessions. It validates the token that Keycloak issued. | See [Screens of identity](#screens-of-identity) |
+| **Keycloak** | Sign-in (OIDC, code flow with PKCE) and the access token. It issues OIDC tokens. | Done in MPC-275 |
+| **`identity-service`** (REST, through the facade of module A) | Operations on accounts, roles, access providers and sessions; it also issues local-account tokens. | See [Screens of identity](#screens-of-identity) |
 | **`classroom-service`** (REST, module C) | Classrooms, their students and their closing. | See [Screens of module C](#screens-of-module-c) |
 
-Signing in does not go through `identity-service`: the browser is redirected to Keycloak and comes
-back with a code. The sign-in screen only asks `identity-service` which methods are active. After
+Keycloak sign-in redirects the browser and returns with a code. Local sign-in uses `POST /v1/sessions` on
+`identity-service`. The sign-in screen asks `identity-service` which methods are active. After
 signing in, a call to the API carries the access token as a bearer token, and the server decides
 what is allowed.
 
@@ -65,15 +65,15 @@ method; the server still falls back to Keycloak, and so do the clients until it 
 | Only Keycloak | The button «Iniciar sesión» | Yes |
 | Keycloak among others | A button that redirects | Yes |
 | Google, Microsoft, other OIDC or SAML | A button that redirects | No: identity-service cannot start it (MPC-612, MPC-613) |
-| Local accounts, Active Directory | A user name and password form; a choice when both are active | No: there is no route (MPC-657, MPC-283), so the form is disabled |
+| Local accounts | User name and password form; temporary passwords must be changed on first sign-in | Uses identity-service (MPC-657) |
+| Active Directory | User name and password form | Not available yet (MPC-283) |
 
 The installation serves one institution, so the request names none and the build has no setting for
 it. `identity-service` offers the route without a token (MPC-660). While the service cannot be
 reached, the screen says that the methods could not be read and offers Keycloak.
 
 The service only returns the kinds of its `IDN_ACCESS_PROVIDERS_AVAILABLE` setting (`KEYCLOAK` by
-default), even when an administrator has enabled others. Local accounts do not exist in its contract
-yet: the clients expect the kind `LOCAL` (MPC-657).
+default), even when an administrator has enabled others. Local accounts use the kind `LOCAL` (MPC-657).
 
 To see the screen with invented methods, only with the development server:
 <http://localhost:5173/?metodos=keycloak,google,microsoft,local,ad>. Remove names to see each
@@ -95,8 +95,7 @@ kept in the browser; the field is emptied after each attempt; a rejection never 
 | Support access | `/usuarios/soporte` | MPC-602 | **None yet**: preview, institution side only |
 | Change email | `/perfil/correo` | MPC-603 | **None yet**: preview with disabled controls |
 
-Sign-in is still with Keycloak: `identity-service` does not issue tokens yet (MPC-612). While that
-is so, the roles assigned to a user do not change the `roles` claim of the token.
+The roles in the access token control which screens are visible. Authorization is enforced by the service.
 
 The types in `packages/core/src/identity/contract.ts` are **temporary and written by hand** from the
 contract. `scripts/generate-api.mjs` is meant to replace them with generated types; it downloads
@@ -215,3 +214,32 @@ The versions follow DOC-ARQ-13: the latest stable major, or one major behind.
 | TypeScript | **6.0** (`~6.0.3`) | `typescript-eslint` does not support 7 yet. It is one major behind. |
 | React Router | 7 | The version named in DOC-ARQ-13. 8 exists. |
 | Vitest | 4 | One major behind 5. `@testing-library/jest-dom` 7, because 8 needs Vitest 5. |
+
+## Local accounts
+
+The service branch `feat/MPC-657-idn-local-accounts` exposes local account creation, sign-in,
+renewal, closure and password changes. An ADM creates a local account under Users and roles.
+The temporary password is shown once and must be changed on first sign-in. A signed-in local user
+can change it at `/perfil/contrasena`. Access tokens stay in memory; the server keeps the web
+refresh token in an HttpOnly cookie. Renewal happens on demand and uses Web Locks across tabs.
+The `/api` proxy targets port 8081; deployments on a different origin require `IDN_WEB_ORIGINS`
+on the service. Local end-to-end verification requires the service environment described there.
+
+> **State:** on 2026-12-07 the lint, the type check, the unit tests, the builds and the browser tests
+> (with a simulated API, in Edge) passed. The flow against a running `identity-service` has not been
+> tried yet, neither in the web nor on a phone.
+
+## Screens of the institution (tenant)
+
+An ADM turns the contracted modules on and off under `/configuracion` and edits the data of the
+institution, with its AMIE code, under `/configuracion/institucion`. `/configuracion/catalogo` lists the modules outside
+the plan, without installing them. The home page only shows the applications that have a screen. Every role gets its menu from
+the active modules (`GET /v1/modules`); while that answer is missing, no optional module shows.
+
+`tenant-service` does not exist yet. The routes follow `docs/proposals/tenant-service.openapi.yaml`,
+and the development server forwards them to `TENANT_PROXY_TARGET` (port 8083). To see the screens
+without any server, with invented data in memory:
+
+```powershell
+$env:VITE_DEMO='true'; pnpm --filter @mentorapredict/web dev
+```

@@ -1,7 +1,6 @@
 import type { components } from './contract'
 
-/** `LOCAL`, the accounts with a password of the platform, is proposed in MPC-657: the contract does not have it yet. */
-export type LoginMethodKind = components['schemas']['AccessProviderKind'] | 'LOCAL'
+export type LoginMethodKind = components['schemas']['AccessProviderKind']
 
 export interface LoginMethod {
   id: string
@@ -13,16 +12,20 @@ export interface PasswordCredentials {
   methodId: string
   username: string
   password: string
+  newPassword?: string
 }
 
 export type PasswordSignInOutcome =
   | 'signed-in'
   /** Wrong user or password, or a blocked account: the screen never says which. */
   | 'rejected'
+  | 'temporary-password'
+  | 'invalid-password'
+  | 'rate-limited'
   | 'unavailable'
 
 /**
- * Sends a user name and a password to identity-service. There is no route for it yet (MPC-657).
+ * Sends a user name and a password to identity-service.
  * An implementation uses HTTPS and the body of the request, never the address, and keeps neither.
  */
 export type PasswordSignIn = (credentials: PasswordCredentials) => Promise<PasswordSignInOutcome>

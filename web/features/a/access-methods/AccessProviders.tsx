@@ -43,6 +43,7 @@ export function AccessProviders({ initial, onReload }: { initial: AccessProvider
     setSending(true)
     setResult(null)
     const answer = await configureAccessProviders(api, {
+      keepLocalAccounts: draft.some((provider) => provider.kind === 'LOCAL' && provider.enabled),
       providers: draft.map(({ id, enabled }) => ({ id, enabled })),
     })
     setSending(false)

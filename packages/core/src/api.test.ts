@@ -93,6 +93,11 @@ describe('createApiClient', () => {
     expect(result).toEqual({ ok: false, failure, body: { detail: 'x' } })
   })
 
+  it('accepts a 204 response without a body', async () => {
+    const result = await clientWith(async () => new Response(null, { status: 204 })).send('POST', '/v1/password-changes', {})
+    expect(result).toEqual({ ok: true, status: 204, data: undefined })
+  })
+
   it('does not accept a success without JSON', async () => {
     const result = await clientWith(async () => new Response('<html></html>', { status: 200 })).send('GET', '/')
 

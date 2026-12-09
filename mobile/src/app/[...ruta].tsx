@@ -8,10 +8,10 @@ import { useSessionContext } from '@/workspace/SessionContext'
 /** Every address inside an application. The guard only decides what to show: the server authorizes. */
 export default function ApplicationRoute() {
   const { ruta } = useLocalSearchParams<{ ruta: string[] }>()
-  const { session } = useSessionContext()
+  const { session, activeModules } = useSessionContext()
   if (!session) return <Redirect href={'/' as Href} />
 
-  const destination = resolveDestination([ruta].flat(), session.role)
+  const destination = resolveDestination([ruta].flat(), session.role, activeModules)
   if (destination.kind === 'page') return <AppScreen app={destination.app} page={destination.page} />
   return (
     <Shell screenKey={destination.kind}>

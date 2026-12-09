@@ -10,11 +10,17 @@ describe('search of options', () => {
 
   it('only finds what the role has', () => {
     expect(addresses('DOC', 'sesiones')).not.toContain('/usuarios/sesiones')
-    expect(addresses('DOC', 'asistencia').length).toBeGreaterThan(0)
+    // An application without screens is not offered.
+    expect(addresses('DOC', 'asistencia')).toEqual([])
   })
 
   it('always finds the own account', () => {
     expect(addresses('DOC', 'correo')).toContain('/perfil/correo')
+  })
+
+  it('offers password changes only to local accounts', () => {
+    expect(searchOptions('DOC', 'contraseña', 'propio').map((item) => item.href)).toContain('/perfil/contrasena')
+    expect(searchOptions('DOC', 'contraseña', 'keycloak').map((item) => item.href)).not.toContain('/perfil/contrasena')
   })
 
   it('finds nothing without a text', () => {
