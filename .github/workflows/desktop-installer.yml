@@ -1,0 +1,83 @@
+name: Escritorio · Instalador
+
+# Builds the installer of the desktop application for Windows (MPC-680). Nothing is built unless the
+# checks of ci.yml pass on the same commit.
+# - Merge into qa or main: installer of pre-production or production. dev publishes nothing.
+# - Manual run: installer that points at pre-production.
+# The installer is not signed yet. It has no secrets: only the address of the API.
+
+on:
+  push:
+    branches: [qa, main]
+    paths:
+      - .github/workflows/ci.yml
+      - .github/workflows/desktop-installer.yml
+      - .github/actions/preparar-node/**
+      - .github/scripts/app-version.sh
+      - .github/scripts/release-tag.sh
+      - desktop/**
+      - web/**
+      - packages/core/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .nvmrc
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A publication is never cancelled halfway.
+concurrency:
+  group: instalador-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+jobs:
+  # The merge into qa or main does not run ci.yml by itself, so it is called from here.
+  pruebas:
+    name: 1 · Pruebas previas
+    uses: ./.github/workflows/ci.yml
+    with:
+      alcance: "@mentorapredict/desktop"
+
+  instalador:
+    name: 2 · Instalador para Windows
+    needs: pruebas
+    runs-on: windows-latest
+    timeout-minutes: 45
+    environment: ${{ github.ref_name == 'main' && 'ESCRITORIO-PROD' || 'ESCRITORIO-QA' }}
+    env:
+      MENTORA_API_URL: ${{ vars.MENTORA_API_URL }}
+      VITE_INSTITUTION_NAME: ${{ vars.VITE_INSTITUTION_NAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The version comes from the tags and the commits since the last one.
+          fetch-depth: 0
+      - uses: ./.github/actions/preparar-node
+      - name: Calcular la versión según las etiquetas
+        id: etiquetas
+        if: github.ref_name == 'qa' || github.ref_name == 'main'
+        shell: bash
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          version="$(bash .github/scripts/app-version.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Probar la aplicación en Electron
+        run: pnpm --filter @mentorapredict/desktop run e2e:app
+      - name: Generar el instalador
+        shell: bash
+        env:
+          VERSION: ${{ steps.etiquetas.outputs.version }}
+        run: pnpm --filter @mentorapredict/desktop run package ${VERSION:+-c.extraMetadata.version=$VERSION}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mentorapredict-escritorio-${{ github.ref_name == 'main' && 'produccion' || 'preproduccion' }}-${{ github.run_number }}
+          path: desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 30
