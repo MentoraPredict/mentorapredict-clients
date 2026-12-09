@@ -19,7 +19,6 @@ def package(folder, needs=(), scripts=("test",)):
 PACKAGES = {
     "@mentorapredict/core": package("packages/core"),
     "@mentorapredict/e2e": package("packages/e2e"),
-    "@mentorapredict/theme": package("packages/keycloak-theme"),
     "@mentorapredict/web": package("web", ["@mentorapredict/core", "@mentorapredict/e2e"], ["test", "e2e"]),
     "@mentorapredict/mobile": package("mobile", ["@mentorapredict/core"]),
     "@mentorapredict/site": package("site", ["@mentorapredict/core", "@mentorapredict/e2e"], ["test", "e2e"]),
