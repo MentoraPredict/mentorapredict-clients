@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  title: Servicio de instituciones (propuesta de los clientes)
+  version: 0.1.0
+  description: |
+    Propuesta: tenant-service todavía no existe. Los clientes ya usan estas rutas. Cuando el servicio
+    publique su contrato en libs/contracts/openapi de mentorapredict-services, ese documento manda y
+    este archivo se borra.
+
+    Cada instalación atiende a una sola institución: ninguna ruta recibe su identificador, que sale
+    de la declaración tid del token.
+security:
+  - bearerAuth: []
+paths:
+  /v1/modules:
+    get:
+      summary: Nombre de la institución y módulos activos (MPC-655)
+      description: Cualquier usuario autenticado, sin un rol en particular.
+      responses:
+        "200":
+          description: Datos de la instalación
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "401": { description: Token ausente o inválido }
+        "503": { description: No se pudo completar la operación }
+  /v1/module-settings:
+    get:
+      summary: Módulos con su contratación y estado
+      description: Requiere el rol ADM.
+      responses:
+        "200":
+          description: Todos los módulos que la pantalla muestra
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [modules]
+                properties:
+                  modules:
+                    type: array
+                    items: { $ref: "#/components/schemas/ModuleSetting" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: El token no autoriza la consulta }
+        "503": { description: No se pudo completar la operación }
+  /v1/modules/{code}:
+    put:
+      summary: Activa o desactiva un módulo contratado (MPC-153 y MPC-157)
+      description: |
+        Requiere el rol ADM. Desactivar no elimina datos. Registra quién cambió qué y publica el
+        evento de módulo activado o desactivado. Las pensiones (MOD-09) solo se activan en
+        instituciones particulares o fiscomisionales.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string, example: MOD-05 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: Estado guardado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleSetting" }
+        "400": { description: Solicitud mal formada }
+        "401": { description: Token ausente o inválido }
+        "403": { description: El token no autoriza el cambio o el módulo no está contratado }
+        "404": { description: No existe el módulo }
+        "409":
+          description: Una regla impide el cambio
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Rejection" }
+        "503": { description: No se pudo completar la operación }
+  /v1/institution:
+    get:
+      summary: Datos de la institución
+      description: Requiere el rol ADM (permiso tnt.institution.read).
+      responses:
+        "200":
+          description: Datos guardados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Institution" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: El token no autoriza la consulta }
+        "503": { description: No se pudo completar la operación }
+    patch:
+      summary: Corrige los datos de la institución
+      description: |
+        Requiere el rol ADM (permiso tnt.institution.manage). La web envía todos los campos. El AMIE
+        puede estar vacío al instalar; una vez escrito se puede corregir, no borrar. Cada cambio queda
+        auditado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Institution" }
+      responses:
+        "200":
+          description: Datos guardados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Institution" }
+        "400": { description: Solicitud inválida }
+        "401": { description: Token ausente o inválido }
+        "403": { description: El token no autoriza el cambio }
+        "409":
+          description: Una regla impide el cambio
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Rejection" }
+        "503": { description: No se pudo completar la operación }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Installation:
+      type: object
+      required: [institutionName, activeModules]
+      properties:
+        institutionName: { type: [string, "null"] }
+        activeModules:
+          type: array
+          items: { type: string, example: MOD-05 }
+    ModuleSetting:
+      type: object
+      required: [code, contracted, enabled, mandatory, requires]
+      properties:
+        code: { type: string, example: MOD-09 }
+        contracted: { type: boolean }
+        enabled: { type: boolean }
+        mandatory: { type: boolean, description: No se puede desactivar }
+        requires:
+          type: array
+          items: { type: string }
+    Institution:
+      type: object
+      required: [name, amie, funding, regime, district, area]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        amie: { type: [string, "null"], maxLength: 20, description: Código del Ministerio de Educación; único }
+        funding: { type: [string, "null"], enum: [FISCAL, FISCOMISIONAL, MUNICIPAL, PARTICULAR, null] }
+        regime: { type: [string, "null"], enum: [SIERRA_AMAZONIA, COSTA_GALAPAGOS, null] }
+        district: { type: [string, "null"], maxLength: 40 }
+        area: { type: [string, "null"], enum: [URBANA, RURAL, null] }
+    Rejection:
+      type: object
+      required: [code]
+      properties:
+        detail: { type: string }
+        code:
+          type: string
+          enum:
+            - MISSING_DEPENDENCY
+            - REQUIRED_BY_ACTIVE_MODULE
+            - NOT_ALLOWED_FOR_FUNDING
+            - MANDATORY_MODULE
+            - AMIE_IN_USE
+            - AMIE_REQUIRED
+            - FUNDING_CONFLICTS_WITH_MODULE
+        modules:
+          type: array
+          description: Códigos de los módulos relacionados con la dependencia
+          items: { type: string }

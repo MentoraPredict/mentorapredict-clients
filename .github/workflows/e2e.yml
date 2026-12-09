@@ -1,0 +1,50 @@
+name: E2E
+
+# End to end tests with Playwright and axe on the compiled applications (DOC-ARQ-13, DOC-CAL-03).
+# ci.yml calls it before a release (pull requests to qa and main) and when the tests change.
+# It also runs by hand. See docs/testing.md.
+
+on:
+  workflow_call:
+    inputs:
+      filtros:
+        description: Filtros de Turborepo. Vacío, todas las aplicaciones con pruebas E2E.
+        type: string
+        default: ""
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  ASTRO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  playwright:
+    name: Playwright y axe
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar-node
+      - name: Instalar el navegador de Playwright
+        run: pnpm --filter @mentorapredict/e2e exec playwright install --with-deps chromium
+      - name: Ejecutar las pruebas E2E
+        env:
+          FILTROS: ${{ inputs.filtros }}
+        # One application at a time: each one compiles and starts its own server.
+        run: pnpm exec turbo run e2e --concurrency=1 $FILTROS
+      - name: Guardar el reporte si algo falla
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reporte-e2e
+          path: |
+            */e2e-report
+            */e2e-results
+          if-no-files-found: warn
+          retention-days: 7

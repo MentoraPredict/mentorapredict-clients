@@ -5,6 +5,13 @@ build/
 .next/
 .expo/
 coverage/
+
+# End to end tests (Playwright)
+dist-e2e/
+# Installers of the desktop application
+desktop/release/
+e2e-report/
+e2e-results/
 *.tsbuildinfo
 
 # Logs
@@ -27,6 +34,11 @@ desktop.ini
 .env.*
 !.env.example
 *.pem
+*.jks
+*.keystore
 
 # Turborepo
 .turbo/
+
+# Python caches of the CI scripts
+__pycache__/

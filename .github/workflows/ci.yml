@@ -1,0 +1,207 @@
+name: CI
+
+# Checks of every change (DOC-A-INF-07, DOC-CAL-03). Only the applications that the change affects
+# are checked (.github/scripts/detect-changes.py). See docs/ci.md.
+#   1 Cambios · 2 Seguridad -> 3 ESLint · 4 Tipos, pruebas y compilación -> 5 E2E · 6 APK -> Resultado
+# It also runs on dev: a pull request can only reuse the caches saved by its base branch.
+# "Resultado de CI" is the check that the branch rules require: do not rename it.
+
+on:
+  pull_request:
+    branches: [dev, qa, main]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+  # Other workflows run these checks before publishing (mobile-apk.yml).
+  workflow_call:
+    inputs:
+      alcance:
+        description: Paquete que se revisa junto con sus dependencias. Vacío, según los cambios.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run of the previous one.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+jobs:
+  cambios:
+    name: 1 · Detectar cambios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      paquetes: ${{ steps.detectar.outputs.paquetes }}
+      filtros: ${{ steps.detectar.outputs.filtros }}
+      hay: ${{ steps.detectar.outputs.hay }}
+      e2e: ${{ steps.detectar.outputs.e2e }}
+      apk: ${{ steps.detectar.outputs.apk }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Probar los scripts de CI
+        run: python3 -m unittest discover -s .github/scripts/tests
+      - name: Seleccionar las aplicaciones afectadas
+        id: detectar
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          RAMA_BASE: ${{ github.base_ref }}
+          ALCANCE: ${{ inputs.alcance }}
+        run: python3 .github/scripts/detect-changes.py | tee -a "$GITHUB_OUTPUT"
+
+  secretos:
+    name: 2 · Secretos y dependencias
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comprobar que los controles bloquean
+        run: python3 .github/scripts/scan-security.py selftest
+      - name: Buscar secretos en el repositorio
+        run: python3 .github/scripts/scan-security.py repo --reports "$RUNNER_TEMP/reportes-seguridad"
+      # Informative while the team gets used to it: findings only warn. A scan that cannot finish
+      # fails. To block the merge too, leave only the command.
+      - name: Buscar dependencias con vulnerabilidades (informativo)
+        run: |
+          estado=0
+          python3 .github/scripts/scan-security.py dependencies --reports "$RUNNER_TEMP/reportes-seguridad" || estado=$?
+          if [ "$estado" = 1 ]; then
+            echo "::warning::Hay dependencias con vulnerabilidades altas o críticas. Revise este paso y su reporte."
+          else
+            exit "$estado"
+          fi
+      - name: Guardar los reportes de seguridad
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reportes-seguridad
+          path: ${{ runner.temp }}/reportes-seguridad
+          if-no-files-found: warn
+          retention-days: 7
+
+  lint:
+    name: 3 · ESLint
+    needs: cambios
+    if: needs.cambios.outputs.hay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar-node
+      - name: Recuperar los resultados de ejecuciones anteriores
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: eslint-${{ runner.os }}-${{ github.sha }}
+          restore-keys: eslint-${{ runner.os }}-
+      - name: Revisar con ESLint
+        env:
+          FILTROS: ${{ needs.cambios.outputs.filtros }}
+        # Unquoted on purpose: one argument per filter.
+        run: pnpm exec turbo run lint $FILTROS
+
+  verificar:
+    name: 4 · Tipos, pruebas y compilación
+    needs: cambios
+    if: needs.cambios.outputs.hay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar-node
+      # Turborepo skips the tasks whose inputs did not change; Jest reuses the files it compiled.
+      - name: Recuperar los resultados de ejecuciones anteriores
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .turbo/cache
+            mobile/node_modules/.cache/jest
+          key: tareas-${{ runner.os }}-${{ github.sha }}
+          restore-keys: tareas-${{ runner.os }}-
+      - name: Revisar tipos, ejecutar pruebas y compilar
+        env:
+          FILTROS: ${{ needs.cambios.outputs.filtros }}
+        run: pnpm exec turbo run typecheck test build $FILTROS
+
+  e2e:
+    name: 5 · E2E
+    needs: [cambios, lint, verificar]
+    if: needs.cambios.outputs.e2e == 'true'
+    uses: ./.github/workflows/e2e.yml
+    with:
+      filtros: ${{ needs.cambios.outputs.filtros }}
+
+  # Only in pull requests to qa or main (detect-changes.py).
+  apk:
+    name: 6 · APK de prueba (móvil)
+    needs: [cambios, secretos, lint, verificar]
+    if: needs.cambios.outputs.apk == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-apk
+        id: apk
+        with:
+          numero-de-compilacion: ${{ github.run_number }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mentorapredict-prueba-${{ github.run_number }}
+          path: ${{ steps.apk.outputs.carpeta }}
+          if-no-files-found: error
+          retention-days: 5
+
+  resultado:
+    name: Resultado de CI
+    if: always()
+    # The test APK is informative: it does not block the merge.
+    needs: [cambios, secretos, lint, verificar, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar el resultado
+        env:
+          CAMBIOS: ${{ needs.cambios.result }}
+          SECRETOS: ${{ needs.secretos.result }}
+          LINT: ${{ needs.lint.result }}
+          VERIFICAR: ${{ needs.verificar.result }}
+          E2E: ${{ needs.e2e.result }}
+          PAQUETES: ${{ needs.cambios.outputs.paquetes }}
+          HAY: ${{ needs.cambios.outputs.hay }}
+          HAY_E2E: ${{ needs.cambios.outputs.e2e }}
+        run: |
+          {
+            echo '## Resumen de CI'
+            printf -- '- Paquetes afectados: `%s`\n' "${PAQUETES:-no disponibles}"
+            printf -- '- Detección de cambios: `%s`\n' "$CAMBIOS"
+            printf -- '- Secretos y dependencias: `%s`\n' "$SECRETOS"
+            printf -- '- ESLint: `%s`\n' "$LINT"
+            printf -- '- Tipos, pruebas y compilación: `%s`\n' "$VERIFICAR"
+            printf -- '- E2E: `%s`\n' "$E2E"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # A job may only be skipped when the change does not need it.
+          esperado() { if [ "$1" = true ]; then echo success; else echo skipped; fi; }
+          test "$CAMBIOS" = success
+          test "$SECRETOS" = success
+          test "$LINT" = "$(esperado "$HAY")"
+          test "$VERIFICAR" = "$(esperado "$HAY")"
+          test "$E2E" = "$(esperado "$HAY_E2E")"

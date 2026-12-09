@@ -1,7 +1,8 @@
-name: commitlint
+name: Commits y título del PR
 
 # Validates every commit of a pull request and its title (DOC-GES-09, section 7).
 # Merge commits and GitHub revert commits are ignored by commitlint by default.
+# "commitlint" is the check that the branch rules require: do not rename the job.
 
 on:
   pull_request:
@@ -11,18 +12,25 @@ on:
 permissions:
   contents: read
 
+# A new push or edit of the pull request cancels the previous check.
+concurrency:
+  group: commitlint-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 env:
   COMMITLINT_VERSION: "21.2.4"
 
 jobs:
   commitlint:
+    name: commitlint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Lint the commits of the pull request
+      - name: Revisar los commits
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -32,7 +40,7 @@ jobs:
             -p "@commitlint/config-conventional@${COMMITLINT_VERSION}" \
             commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
 
-      - name: Lint the title of the pull request
+      - name: Revisar el título
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
