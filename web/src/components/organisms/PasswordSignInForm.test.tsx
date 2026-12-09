@@ -5,7 +5,7 @@ import { PasswordSignInForm } from './PasswordSignInForm'
 describe('temporary password', () => {
   it('asks for a new password and sends the temporary password only in the next request', async () => {
     const submit = vi.fn().mockResolvedValueOnce('temporary-password').mockResolvedValueOnce('signed-in')
-    render(<PasswordSignInForm methods={[{ id: 'local', kind: 'LOCAL', name: 'Cuenta local' }]} submit={submit} />)
+    render(<PasswordSignInForm method={{ id: 'local', kind: 'LOCAL', name: 'Cuenta local' }} focus={false} submit={submit} />)
     fireEvent.change(screen.getByLabelText('Usuario'), { target: { value: 'maria' } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'temporal' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
@@ -23,7 +23,7 @@ describe('temporary password', () => {
     ['unavailable', 'El servicio no está disponible'],
   ])('shows %s without keeping the password', async (outcome, title) => {
     const submit = vi.fn().mockResolvedValue(outcome)
-    render(<PasswordSignInForm methods={[{ id: 'local', kind: 'LOCAL', name: 'Cuenta local' }]} submit={submit} />)
+    render(<PasswordSignInForm method={{ id: 'local', kind: 'LOCAL', name: 'Cuenta local' }} focus={false} submit={submit} />)
     fireEvent.change(screen.getByLabelText('Usuario'), { target: { value: 'maria' } })
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'temporal' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
