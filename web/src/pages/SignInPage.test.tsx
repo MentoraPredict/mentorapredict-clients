@@ -95,6 +95,18 @@ describe('sign-in methods', () => {
     expect(password).not.toHaveBeenCalled()
   })
 
+  it('stays usable while the provider is open in another program', async () => {
+    const signInOptions: SignInOptions = { loadMethods: () => Promise.resolve([keycloak]), password: null, opensOutside: true }
+    const fake = createFakeAuthClient()
+    renderApp(fake, { signInOptions })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }))
+
+    expect(await screen.findByText('Continúe en el navegador')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+    expect(fake.client.signIn).toHaveBeenCalledTimes(2)
+  })
+
   it('says that a provider cannot be opened yet', async () => {
     const fake = open([google])
 

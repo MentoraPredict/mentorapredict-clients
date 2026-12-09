@@ -16,6 +16,8 @@ export const messages = {
     otherMethod: 'Elegir otro método',
     redirectPending: (name: string) => `El ingreso con ${name} todavía no está disponible`,
     redirectPendingBody: 'Use otro método o consulte con el administrador de su institución.',
+    continueOutside: 'Continúe en el navegador',
+    continueOutsideBody: 'Termine de iniciar sesión en la página que se abrió. Después volverá a esta ventana.',
     username: 'Usuario',
     password: 'Contraseña',
     reveal: 'Mostrar contraseña',

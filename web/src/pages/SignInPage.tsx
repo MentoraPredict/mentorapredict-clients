@@ -29,6 +29,8 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
   const [busy, setBusy] = useState(false)
   /** Name of a provider that cannot be opened yet. */
   const [pending, setPending] = useState<string | null>(null)
+  /** The page of the provider is open in another program. */
+  const [waiting, setWaiting] = useState(false)
   /** The method with a password the person chose among several. */
   const [chosen, setChosen] = useState<string | null>(null)
   usePageTitle(messages.signIn.action)
@@ -40,11 +42,17 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
 
   const open = (method: LoginMethod) => {
     setPending(null)
+    setWaiting(false)
     if (usesPassword(method)) return setChosen(method.id)
     // identity-service cannot start the redirect of the other providers yet (MPC-612).
     if (method.kind !== 'KEYCLOAK') return setPending(method.name)
     setBusy(true)
-    void signIn(returnTo, method.id)
+    void signIn(returnTo, method.id).then(() => {
+      if (!options.opensOutside) return
+      // This screen stays: the person may close that page and has to be able to open it again.
+      setBusy(false)
+      setWaiting(true)
+    })
   }
 
   const label = (method: LoginMethod) => {
@@ -110,6 +118,11 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
                 {pending && (
                   <Alert tone="info" title={messages.signIn.redirectPending(pending)} focus>
                     <p>{messages.signIn.redirectPendingBody}</p>
+                  </Alert>
+                )}
+                {waiting && (
+                  <Alert tone="info" title={messages.signIn.continueOutside} focus>
+                    <p>{messages.signIn.continueOutsideBody}</p>
                   </Alert>
                 )}
               </div>

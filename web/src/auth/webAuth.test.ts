@@ -54,6 +54,20 @@ describe('web authentication', () => {
     expect(go.mock.calls[0]![0]).not.toContain(pending.codeVerifier)
   })
 
+  it('opens the provider in the browser of the computer inside the desktop application', async () => {
+    const go = vi.fn<(url: string) => void>()
+    const openSignIn = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve())
+    const auth = createWebAuth('/api', go, { returnUri: 'mentorapredict://callback', openSignIn })
+
+    await auth.client.signIn('/perfil', 'method')
+
+    const url = new URL(openSignIn.mock.calls[0]![0], 'http://localhost')
+    expect(url.pathname).toBe('/api/v1/redirect-sign-ins')
+    expect(url.searchParams.get('returnUri')).toBe('mentorapredict://callback')
+    expect(url.searchParams.get('client')).toBe('WEB')
+    expect(go).not.toHaveBeenCalled()
+  })
+
   it('exchanges the code for a session and returns to the page that was asked for', async () => {
     const { auth, fetcher } = setUp()
     await backFromProvider(auth, '?code=one-time')
