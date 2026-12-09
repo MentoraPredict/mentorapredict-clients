@@ -88,7 +88,7 @@ mentorapredict-clients/
 │   └── features/   feature folders: a/, b/ and c/ (one per module)
 ├── desktop/        desktop application (Electron, packages the web app)
 ├── site/           public site (Astro)
-├── packages/       core/ (shared by web and mobile), e2e/ (end to end tests) and keycloak-theme/
+├── packages/       core/ (shared by web and mobile) and e2e/ (end to end tests)
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
