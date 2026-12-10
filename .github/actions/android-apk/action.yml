@@ -1,0 +1,160 @@
+name: APK de Android
+description: Genera el proyecto nativo con Expo y compila el APK con Gradle (ADR-0040).
+
+inputs:
+  numero-de-compilacion:
+    description: versionCode del APK. Debe crecer en cada compilación.
+    required: true
+  version:
+    description: versionName del APK. Vacía, se mantiene la de mobile/app.json.
+    default: ""
+  firmar:
+    description: "Con 'true' firma con la clave recibida; con 'false' queda la clave de depuración."
+    default: "false"
+  almacen-base64:
+    description: Almacén de claves codificado en base64.
+    default: ""
+  contrasena-almacen:
+    description: Contraseña del almacén de claves.
+    default: ""
+  alias:
+    description: Alias de la clave de firma.
+    default: ""
+  contrasena-clave:
+    description: Contraseña de la clave de firma.
+    default: ""
+
+outputs:
+  carpeta:
+    description: Carpeta con el APK y su suma SHA-256.
+    value: ${{ steps.entrega.outputs.carpeta }}
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/preparar-node
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "17"
+    - name: Recuperar la caché de Gradle
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'mobile/app.json') }}
+        restore-keys: gradle-${{ runner.os }}-
+
+    # Only changes the checkout of the runner: the version is not written in the repository (DOC-GES-09).
+    - name: Asignar la versión y el número de compilación
+      id: version
+      shell: bash
+      env:
+        NUMERO: ${{ inputs.numero-de-compilacion }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        node -e '
+          const fs = require("fs")
+          const config = JSON.parse(fs.readFileSync("mobile/app.json", "utf8"))
+          if (process.env.VERSION) config.expo.version = process.env.VERSION
+          config.expo.android.versionCode = Number(process.env.NUMERO)
+          fs.writeFileSync("mobile/app.json", JSON.stringify(config, null, 2))
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `nombre=${config.expo.version}\n`)
+        '
+    - name: Generar el proyecto nativo
+      shell: bash
+      run: pnpm --filter @mentorapredict/mobile exec expo prebuild --platform android --no-install
+
+    # The keystore lives outside the checkout, so it can never end up in an artifact.
+    - name: Configurar la firma
+      if: inputs.firmar == 'true'
+      shell: bash
+      env:
+        ALMACEN_BASE64: ${{ inputs.almacen-base64 }}
+        ANDROID_KEYSTORE_PASSWORD: ${{ inputs.contrasena-almacen }}
+        ANDROID_KEY_ALIAS: ${{ inputs.alias }}
+        ANDROID_KEY_PASSWORD: ${{ inputs.contrasena-clave }}
+      run: |
+        for nombre in ALMACEN_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+          if [ -z "${!nombre}" ]; then
+            echo "::error::Falta un secreto de firma en el entorno de GitHub ($nombre)."
+            exit 1
+          fi
+        done
+        printf '%s' "$ALMACEN_BASE64" | base64 --decode > "$RUNNER_TEMP/firma.jks"
+        if ! keytool -list -keystore "$RUNNER_TEMP/firma.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" > /dev/null; then
+          echo "::error::El almacén no se abre con esa contraseña o no contiene ese alias. Revise los secretos."
+          exit 1
+        fi
+        cat >> mobile/android/app/build.gradle <<'GRADLE'
+
+        android {
+            signingConfigs {
+                release {
+                    storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                    storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                    keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                    keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                }
+            }
+            buildTypes {
+                release {
+                    signingConfig signingConfigs.release
+                }
+            }
+        }
+        GRADLE
+
+    - name: Compilar el APK
+      shell: bash
+      working-directory: mobile/android
+      env:
+        NODE_ENV: production
+        ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/firma.jks
+        ANDROID_KEYSTORE_PASSWORD: ${{ inputs.contrasena-almacen }}
+        ANDROID_KEY_ALIAS: ${{ inputs.alias }}
+        ANDROID_KEY_PASSWORD: ${{ inputs.contrasena-clave }}
+      # Only 64-bit ARM: the native code is compiled once and the APK is smaller. The build cache
+      # reuses tasks of earlier builds when the cache of Gradle is restored.
+      run: |
+        # An empty variable would leave the application without the name of the institution.
+        if [ -z "${EXPO_PUBLIC_INSTITUTION_NAME:-}" ]; then unset EXPO_PUBLIC_INSTITUTION_NAME; fi
+        ./gradlew assembleRelease --no-daemon --build-cache \
+          -PreactNativeArchitectures=arm64-v8a \
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+    - name: Borrar la clave del ejecutor
+      if: always()
+      shell: bash
+      run: rm -f "$RUNNER_TEMP/firma.jks"
+
+    - name: Comprobar la firma y preparar la entrega
+      id: entrega
+      shell: bash
+      env:
+        FIRMAR: ${{ inputs.firmar }}
+        VERSION: ${{ steps.version.outputs.nombre }}
+        NUMERO: ${{ inputs.numero-de-compilacion }}
+      run: |
+        origen=mobile/android/app/build/outputs/apk/release/app-release.apk
+        apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+        certificado="$("$apksigner" verify --print-certs "$origen")"
+        if [ "$FIRMAR" = "true" ] && grep -q "CN=Android Debug" <<< "$certificado"; then
+          echo "::error::El APK quedó firmado con la clave de depuración."
+          exit 1
+        fi
+
+        carpeta="$RUNNER_TEMP/apk"
+        archivo="mentorapredict-$VERSION-$NUMERO.apk"
+        mkdir -p "$carpeta"
+        cp "$origen" "$carpeta/$archivo"
+        (cd "$carpeta" && sha256sum "$archivo" > "$archivo.sha256")
+        echo "carpeta=$carpeta" >> "$GITHUB_OUTPUT"
+        {
+          echo "## APK de Android"
+          echo "- Archivo: \`$archivo\` ($(du -h "$carpeta/$archivo" | cut -f1))"
+          echo "- Versión $VERSION, compilación $NUMERO"
+          echo "- Firma: $([ "$FIRMAR" = "true" ] && echo 'clave del equipo' || echo 'clave de depuración (solo para pruebas)')"
+          echo "- SHA-256: \`$(cut -d' ' -f1 "$carpeta/$archivo.sha256")\`"
+        } >> "$GITHUB_STEP_SUMMARY"
