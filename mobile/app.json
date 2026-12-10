@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "MentoraPredict",
+    "slug": "mentorapredict",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "mentorapredict",
+    "platforms": ["android", "ios", "web"],
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "ec.mentorapredict.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "ios": { "bundleIdentifier": "ec.mentorapredict.mobile" },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "plugins": ["expo-router", "expo-secure-store", "expo-web-browser"]
+  }
+}
