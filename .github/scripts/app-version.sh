@@ -18,10 +18,10 @@ case "$BRANCH" in
     ;;
 esac
 
-# release-tags.yml runs on the same push. It may have tagged this commit already...
+# A run that is repeated may find this commit tagged already...
 tag=$(git tag --points-at HEAD --list 'v[0-9]*' --sort=-v:refname | grep -E "$of_branch" | head -n 1 || true)
 
-# ...or not yet: the same calculation tells which tag it is going to create.
+# ...but cd.yml tags after the publications: the same calculation tells which tag it is going to create.
 if [[ -z "$tag" ]]; then
   plan=$(DRY_RUN=true FORCE_VERSION='' bash "$(dirname "$0")/release-tag.sh")
   tag=$(sed -n 's/.*New tag: \(v.*\)\.$/\1/p' <<<"$plan")

@@ -127,3 +127,35 @@ class UploadTest(unittest.TestCase):
         run = FakeAws(failing=("s3://web-bucket/assets",))
         with self.assertRaises(publish.Misconfigured):
             quietly(publish.upload, self.dist, "web-bucket", run)
+
+
+class VerifyTest(unittest.TestCase):
+    PAGE = "https://abc123.execute-api.us-east-1.amazonaws.com/qa/web/"
+    SCRIPT = "/qa/web/assets/index-1a2b.js"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dist = Path(folder.name)
+        self.html = f'<html><script type="module" crossorigin src="{self.SCRIPT}"></script></html>'
+        (self.dist / "index.html").write_text(self.html, encoding="utf-8")
+
+    def verify(self, answers):
+        self.asked = []
+
+        def get(url):
+            self.asked.append(url)
+            return answers.get(url, (404, ""))
+
+        return publish.verify(self.dist, ADDRESS, "/qa/web/", get, lambda seconds: None)
+
+    def test_the_page_just_built_and_its_script_have_to_answer(self):
+        asset = "https://abc123.execute-api.us-east-1.amazonaws.com" + self.SCRIPT
+
+        self.assertEqual(self.PAGE, self.verify({self.PAGE: (200, self.html), asset: (200, "")}))
+        self.assertEqual([self.PAGE, asset], self.asked)
+
+    def test_a_missing_an_old_or_a_broken_page_fails(self):
+        for answers in ({}, {self.PAGE: (200, "<html>previous</html>")}, {self.PAGE: (200, self.html)}):
+            with self.subTest(answers=answers), self.assertRaises(publish.Misconfigured):
+                self.verify(answers)

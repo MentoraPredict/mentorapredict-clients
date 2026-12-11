@@ -1,31 +1,14 @@
 name: Escritorio · Instalador
 
-# Builds the installer of the desktop application for Windows (MPC-680). Nothing is built unless the
-# checks of ci.yml pass on the same commit.
-# - Merge into qa: one installer of pre-production for each laboratory in use, with the address of its
-#   API. Merge into main: the installer of production, with the one of PRODUCTION_LAB (or A). dev
-#   publishes nothing.
-# - Manual run on qa: the same installers.
+# Builds the installer of the desktop application for Windows (MPC-680). cd.yml calls it after a merge
+# into qa or main; it can also be run by hand.
+# - qa: one installer of pre-production for each laboratory in use, with the address of its API.
+# - main: the installer of production, with the one of PRODUCTION_LAB (or A).
 # The installer is not signed yet. It holds no secrets: only the address of the API.
 # Settings: .github/ENVIRONMENT-SETUP.md.
 
 on:
-  push:
-    branches: [qa, main]
-    paths:
-      - .github/workflows/ci.yml
-      - .github/workflows/desktop-installer.yml
-      - .github/actions/preparar-node/**
-      - .github/scripts/app-version.sh
-      - .github/scripts/release-tag.sh
-      - .github/scripts/lab_address.py
-      - desktop/**
-      - web/**
-      - packages/core/**
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - .nvmrc
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -40,16 +23,8 @@ env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
 jobs:
-  # The merge into qa or main does not run ci.yml by itself, so it is called from here.
-  pruebas:
-    name: 1 · Pruebas previas
-    uses: ./.github/workflows/ci.yml
-    with:
-      alcance: "@mentorapredict/desktop"
-
   instalador:
-    name: 2 · Instalador para Windows (${{ matrix.lab }})
-    needs: pruebas
+    name: Instalador para Windows (${{ matrix.lab }})
     strategy:
       fail-fast: false
       matrix:

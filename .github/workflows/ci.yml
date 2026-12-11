@@ -12,7 +12,7 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
-  # Other workflows run these checks before publishing (mobile-apk.yml).
+  # Reusable: another workflow can run these checks for one package.
   workflow_call:
     inputs:
       alcance:
@@ -137,7 +137,15 @@ jobs:
       - name: Revisar tipos, ejecutar pruebas y compilar
         env:
           FILTROS: ${{ needs.cambios.outputs.filtros }}
-        run: pnpm exec turbo run typecheck test build $FILTROS
+        # The log is kept to count the tests; pipefail keeps the result of the tasks.
+        run: |
+          set -o pipefail
+          pnpm exec turbo run typecheck test build $FILTROS --log-prefix=task --log-order=grouped 2>&1             | tee "$RUNNER_TEMP/tareas.log"
+      - name: Resumir las pruebas
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 .github/scripts/summarize-tests.py "$RUNNER_TEMP/tareas.log"             "Pruebas unitarias y de componentes" >> "$GITHUB_STEP_SUMMARY"
 
   e2e:
     name: 5 · E2E

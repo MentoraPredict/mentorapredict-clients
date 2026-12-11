@@ -9,10 +9,10 @@ The full design is DOC-A-INF-07; this is the map of the workflows of this reposi
 | CI | [`ci.yml`](../.github/workflows/ci.yml) | Pull request to `dev`, `qa` and `main`; merge into `dev`; by hand | Checks what the change affects |
 | E2E | [`e2e.yml`](../.github/workflows/e2e.yml) | Called by CI; by hand | Playwright and axe |
 | Commits y título del PR | [`commitlint.yml`](../.github/workflows/commitlint.yml) | Pull request | Conventional Commits |
-| CD · Web en S3 | [`cd.yml`](../.github/workflows/cd.yml) | Merge into `qa`; by hand | Web in the S3 bucket of each laboratory, see [infrastructure](infrastructure.md#publication-in-s3) |
-| Móvil · APK | [`mobile-apk.yml`](../.github/workflows/mobile-apk.yml) | Merge into `qa` and `main`; by hand | Android APK, see the [mobile README](../mobile/README.md#distribution) |
-| Escritorio · Instalador | [`desktop-installer.yml`](../.github/workflows/desktop-installer.yml) | Merge into `qa` and `main`; by hand | Installer for Windows, see the [desktop README](../desktop/README.md) |
-| Versiones · Etiqueta y release | [`release-tags.yml`](../.github/workflows/release-tags.yml) | Merge into `qa` and `main`; by hand | Tag and GitHub Release (DOC-GES-09) |
+| CD | [`cd.yml`](../.github/workflows/cd.yml) | Merge into `qa` and `main` that changes an application; by hand | Publishes the web, the installer and the APK, and then tags the version |
+| Móvil · APK | [`mobile-apk.yml`](../.github/workflows/mobile-apk.yml) | Called by CD; by hand (test APK) | Android APK, see the [mobile README](../mobile/README.md#distribution) |
+| Escritorio · Instalador | [`desktop-installer.yml`](../.github/workflows/desktop-installer.yml) | Called by CD; by hand | Installer for Windows, see the [desktop README](../desktop/README.md) |
+| Versiones · Etiqueta y release | [`release-tags.yml`](../.github/workflows/release-tags.yml) | Called by CD; by hand | Tag and GitHub Release (DOC-GES-09) |
 
 Shared steps live in `.github/actions/`: `preparar-node` (Node, pnpm and dependencies) and
 `android-apk` (native project and Gradle build).
@@ -30,6 +30,21 @@ Shared steps live in `.github/actions/`: `preparar-node` (Node, pnpm and depende
 | Resultado de CI | Always | **Required by the branch rules**, with `commitlint` |
 
 Do not rename `Resultado de CI` or `commitlint` without changing the branch rules in GitHub.
+
+## Delivery
+
+| Job of CD | Does |
+| --- | --- |
+| Producción pide aprobación | Only from `main`: fails if `MOD-<lab>-PROD` has no required reviewers |
+| 1 · Web | Builds the web, copies it to S3 and checks that it opens |
+| 2 · Escritorio | Builds the installer for Windows |
+| 3 · Móvil | Builds the signed APK |
+| 4 · Versión | Tag and GitHub Release, only when 1, 2 and 3 ended well |
+
+## Summary of a run
+
+The page of a CI run shows the result of every job and a table with the tests of each package, written
+by [`summarize-tests.py`](../.github/scripts/summarize-tests.py).
 
 ## Vulnerable dependencies
 
@@ -60,8 +75,8 @@ A new application takes part as soon as its folder has a `package.json`.
 ## No repeated runs
 
 - A new push to a pull request cancels the previous run (`concurrency` of GitHub; no extra action).
-- Publications (APK, installer and tags) are never cancelled halfway.
+- Publications and tags are never cancelled halfway.
 - The test APK of a pull request is a job of CI, so the checks run only once.
-- Merges into `qa` and `main` do not run CI by themselves; `Móvil · APK`, `CD · Web en S3` and
-  `Escritorio · Instalador` call it for their application and what it depends on.
+- A merge into `qa` or `main` does not run the tests again. The rules of those branches require the
+  branch of a pull request to be up to date, so what the CI checked is what gets merged.
 - Turborepo reuses the result of a task whose inputs did not change.
