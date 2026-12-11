@@ -191,22 +191,46 @@ describe('classroom creation', () => {
 })
 
 describe('student classrooms', () => {
-  it('explains that the list is not available yet instead of inventing one', async () => {
-    const fake = createFakeApi()
+  it('lists only the classrooms that the service returns for the student', async () => {
+    const fake = createFakeApi({ [LIST]: { status: 200, body: [AULA_A, AULA_B] } })
     await openAulas(fake, ['EST'])
 
-    expect(await screen.findByText('La lista de sus aulas todavía no está disponible')).toBeInTheDocument()
-    expect(fake.fetcher).not.toHaveBeenCalled()
+    const section = (await screen.findByRole('heading', { name: 'Aulas en las que está matriculado' })).closest(
+      'section',
+    )!
+    const links = await within(section).findAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      `/aulas/${AULA_B.id}`,
+      `/aulas/${AULA_A.id}`,
+    ])
+    expect(within(section).getByText('Activa')).toBeInTheDocument()
+    expect(within(section).getByText('Cerrada')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Abrir aula' })).not.toBeInTheDocument()
   })
 
-  it('opens a classroom from its identifier and hides the management actions', async () => {
+  it('shows an empty state that does not pretend there are classrooms', async () => {
+    const fake = createFakeApi({ [LIST]: { status: 200, body: [] } })
+    await openAulas(fake, ['EST'])
+
+    expect(
+      await screen.findByText(
+        'Aún no está matriculado en ninguna aula. Si su docente le compartió un enlace, ábralo directamente.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('explains a denied list and still opens a classroom from its identifier', async () => {
     const fake = createFakeApi({
+      [LIST]: { status: 403 },
       [`GET /v1/aulas/${AULA_A.id}`]: { status: 200, body: AULA_A },
       [`GET /v1/aulas/${AULA_A.id}/miembros`]: { status: 200, body: [] },
+      [`GET /v1/aulas/${AULA_A.id}/anuncios`]: { status: 200, body: [] },
     })
     await openAulas(fake, ['EST'])
 
-    await userEvent.type(await screen.findByLabelText('Identificador del aula'), AULA_A.id)
+    expect(await screen.findByText('El servicio no entregó la lista de sus aulas')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Identificador del aula'), AULA_A.id)
     await userEvent.click(screen.getByRole('button', { name: 'Abrir aula' }))
 
     expect(await screen.findByRole('heading', { name: AULA_A.nombre })).toBeInTheDocument()
@@ -215,7 +239,7 @@ describe('student classrooms', () => {
   })
 
   it('rejects an identifier that is not a UUID before navigating', async () => {
-    const fake = createFakeApi()
+    const fake = createFakeApi({ [LIST]: { status: 403 } })
     await openAulas(fake, ['EST'])
 
     await userEvent.type(await screen.findByLabelText('Identificador del aula'), '123')
@@ -223,6 +247,17 @@ describe('student classrooms', () => {
 
     expect(screen.getByText('Escriba el identificador del aula con formato UUID.')).toBeInTheDocument()
     expect(screen.getByLabelText('Identificador del aula')).toHaveFocus()
-    expect(fake.fetcher).not.toHaveBeenCalled()
+    expect(fake.fetcher.mock.calls.filter(([, init]) => init?.method === 'GET')).toHaveLength(1)
+  })
+
+  it('offers a retry when the list cannot be loaded', async () => {
+    const fake = createFakeApi({
+      [LIST]: [{ status: 503 }, { status: 200, body: [AULA_A] }],
+    })
+    await openAulas(fake, ['EST'])
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByRole('heading', { name: AULA_A.nombre })).toBeInTheDocument()
   })
 })

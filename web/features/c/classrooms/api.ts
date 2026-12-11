@@ -5,6 +5,8 @@ export type Aula = components['schemas']['AulaResponse']
 export type CrearAulaRequest = components['schemas']['CrearAulaRequest']
 export type MiembroAula = components['schemas']['MiembroAulaResponse']
 export type MatricularEstudianteRequest = components['schemas']['MatricularEstudianteRequest']
+export type Anuncio = components['schemas']['AnuncioResponse']
+export type PublicarAnuncioRequest = components['schemas']['PublicarAnuncioRequest']
 
 /** Classrooms visible to the active role; teachers only see their own. */
 export function listarAulas(api: ApiClient, anioLectivo?: number) {
@@ -43,4 +45,21 @@ export function retirarEstudiante(api: ApiClient, aulaId: string, estudianteId: 
     'DELETE',
     `/v1/aulas/${encodeURIComponent(aulaId)}/miembros/${encodeURIComponent(estudianteId)}`,
   )
+}
+
+/** Pinned announcements first, then by publication time, as the service returns them. */
+export function listarAnuncios(api: ApiClient, aulaId: string) {
+  return api.send<Anuncio[]>('GET', `/v1/aulas/${encodeURIComponent(aulaId)}/anuncios`)
+}
+
+/** Teachers and administrators publish; the key turns a retry into the same announcement. */
+export function publicarAnuncio(
+  api: ApiClient,
+  aulaId: string,
+  request: PublicarAnuncioRequest,
+  idempotencyKey: string,
+) {
+  return api.send<Anuncio>('POST', `/v1/aulas/${encodeURIComponent(aulaId)}/anuncios`, request, {
+    idempotencyKey,
+  })
 }
