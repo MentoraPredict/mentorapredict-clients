@@ -115,7 +115,7 @@ Después repite los pasos 3 y 4 en `MOVIL-PROD`, con la misma llave. **No crees 
 ## Paso 6. Comprobar la firma
 
 Los secretos se usan cuando un cambio de la aplicación móvil se integra en `qa` (flujo
-**Móvil · APK**, trabajo «APK firmado»). Una ejecución manual crea un APK de prueba con la llave de
+**CD**, trabajo «3 · Móvil / APK firmado»). Una ejecución manual crea un APK de prueba con la llave de
 depuración y **no** comprueba los secretos.
 
 ## Si algo sale mal

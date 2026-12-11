@@ -1,19 +1,28 @@
-name: CD · Web en S3
+name: CD
 
-# Publishes the web in S3 (docs/infrastructure.md): from qa, in each laboratory of QA that is on; from
-# main, in the one of production. Nothing is published unless the checks of ci.yml pass on the commit.
-# The bucket is not created here: all the Terraform lives in mentorapredict-services.
+# Delivery of the applications (docs/ci.md): pre-production from qa, production from main.
+#   Aprobación (main) -> 1 Web · 2 Escritorio · 3 Móvil -> 4 Versión
+# The tests are not repeated here: the CI of the pull request runs them, and the rules of qa and main
+# require the branch to be up to date, so what was tested is what gets merged (CONTRIBUTING.md).
+# The tag and the GitHub Release are created only when the three publications ended well.
+# The bucket of the web is not created here: all the Terraform lives in mentorapredict-services.
 
 on:
   push:
     branches: [qa, main]
     paths:
-      - .github/workflows/ci.yml
       - .github/workflows/cd.yml
-      - .github/actions/preparar-node/**
-      - .github/scripts/publish-web.py
+      - .github/workflows/desktop-installer.yml
+      - .github/workflows/mobile-apk.yml
+      - .github/workflows/release-tags.yml
+      - .github/actions/**
+      - .github/scripts/app-version.sh
       - .github/scripts/lab_address.py
+      - .github/scripts/publish-web.py
+      - .github/scripts/release-tag.sh
       - web/**
+      - desktop/**
+      - mobile/**
       - packages/core/**
       - package.json
       - pnpm-lock.yaml
@@ -26,24 +35,41 @@ permissions:
 
 # A publication is never cancelled halfway.
 concurrency:
-  group: web-${{ github.ref }}
+  group: cd-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
 jobs:
-  # The merge into qa or main does not run ci.yml by itself, so it is called from here.
-  pruebas:
-    name: 1 · Pruebas previas
-    uses: ./.github/workflows/ci.yml
-    with:
-      alcance: "@mentorapredict/web"
+  # The publications wait for the reviewers of MOD-<lab>-PROD only if that environment has them.
+  aprobacion:
+    name: Producción pide aprobación
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Exigir revisores en el ambiente de producción
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ENVIRONMENT_NAME: MOD-${{ vars.PRODUCTION_LAB || 'A' }}-PROD
+        run: |
+          reviewers="$(gh api "repos/$REPO/environments/$ENVIRONMENT_NAME" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')"
+          if [ "$reviewers" = 0 ]; then
+            echo "::error::Agregue revisores obligatorios al ambiente $ENVIRONMENT_NAME: producción no se publica sin aprobación."
+            exit 1
+          fi
 
-  publicar:
-    name: 2 · Publicar en el laboratorio ${{ matrix.lab }}
-    needs: pruebas
-    if: github.ref_name == 'qa' || github.ref_name == 'main'
+  web:
+    name: 1 · Web en el laboratorio ${{ matrix.lab }}
+    needs: aprobacion
+    # aprobacion is skipped on qa.
+    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -87,4 +113,37 @@ jobs:
         if: steps.laboratorio.outputs.ready == 'true'
         run: |
           python3 .github/scripts/publish-web.py upload
-          echo "Web publicada en el laboratorio ${{ matrix.lab }}, commit \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+      - name: Comprobar que la web abre
+        if: steps.laboratorio.outputs.ready == 'true'
+        env:
+          PUBLISHED_API_URL: ${{ steps.laboratorio.outputs.api_url }}
+          WEB_BASE_PATH: ${{ steps.laboratorio.outputs.base_path }}
+        run: python3 .github/scripts/publish-web.py verify
+
+  escritorio:
+    name: 2 · Escritorio
+    needs: aprobacion
+    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
+    uses: ./.github/workflows/desktop-installer.yml
+    # Without this the secrets of the environments reach the called workflow empty.
+    secrets: inherit
+
+  movil:
+    name: 3 · Móvil
+    needs: aprobacion
+    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
+    uses: ./.github/workflows/mobile-apk.yml
+    with:
+      firmado: true
+    secrets: inherit
+
+  # The candidate of qa, or the version of main (release-tags.yml).
+  version:
+    name: 4 · Versión
+    needs: [web, escritorio, movil]
+    if: >-
+      !cancelled() && needs.web.result == 'success' && needs.escritorio.result == 'success' &&
+      needs.movil.result == 'success'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-tags.yml

@@ -151,9 +151,9 @@ install on 32-bit phones**.
 | The same, merged into `main` | Production | Team key | 30 days |
 | Pull request to `dev`, or merge into it | None | | |
 
-Nothing is built unless the checks of [`ci.yml`](../.github/workflows/ci.yml) pass on the same
-commit. The run of a merge fails, without an APK, when the address of the API cannot be found, for
-example because the session of the laboratory ended.
+A merge is published by [`cd.yml`](../.github/workflows/cd.yml), which does not repeat the tests: the
+CI of the pull request ran them. The run fails, without an APK, when the address of the API cannot be
+found, for example because the session of the laboratory ended.
 
 ### Version
 
@@ -213,7 +213,7 @@ Custody:
 ### Publish
 
 1. Merge `dev` into `qa` through a pull request.
-2. In **Actions, Móvil · APK**, open the run and download its artifact (it needs a GitHub account). It
+2. In **Actions, CD**, open the run and download the artifact of the APK (it needs a GitHub account). It
    holds the APK and its checksum.
 3. Compare the checksum (`Get-FileHash <file>.apk -Algorithm SHA256`), copy the APK to the phone,
    allow the installation from that source and try it.

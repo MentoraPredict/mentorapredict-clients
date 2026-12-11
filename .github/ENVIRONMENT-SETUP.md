@@ -68,8 +68,17 @@ Nothing of this is needed today.
 
 A domain also needs changes in `mentorapredict-services` (MPC-553).
 
+## 5. Protections
+
+| Where | What |
+| --- | --- |
+| **Settings > Environments >** `MOD-A-PROD` | **Required reviewers**, with the people who approve production. Without them a merge into `main` fails |
+| **Settings > Environments >** each environment | **Deployment branches and tags > Selected branches**: `qa` for the ones ending in `QA`, `main` for the ones ending in `PROD` |
+| **Settings > Rules >** the rules of `qa` and `main` | **Require branches to be up to date before merging**. The CD does not repeat the tests because of this |
+
 ## After a change
 
 - Values are read when the workflow builds: open the run in **Actions** and use **Re-run all jobs**.
 - With a new laboratory session, update the three credentials here and in `mentorapredict-services`.
 - The button **Run workflow** appears only once the workflow is also in `main`.
+- The version is tagged only when the web, the installer and the APK were published.

@@ -1,28 +1,17 @@
 name: Móvil · APK
 
-# Delivers the Android APK built with Gradle (ADR-0040, MPC-617). Nothing is built unless the checks
-# of ci.yml pass on the same commit.
-# - Merge into qa or main: signed APK of pre-production or production. dev publishes nothing.
+# Delivers the Android APK built with Gradle (ADR-0040, MPC-617).
+# - cd.yml calls it after a merge into qa or main: signed APK of pre-production or production.
 # - Manual run: test APK with the debug key, no secrets.
 # The test APK of a pull request to qa or main is the job "6 · APK de prueba" of ci.yml.
 
 on:
-  push:
-    branches: [qa, main]
-    paths:
-      - .github/workflows/ci.yml
-      - .github/workflows/mobile-apk.yml
-      - .github/actions/android-apk/**
-      - .github/actions/preparar-node/**
-      - .github/scripts/app-version.sh
-      - .github/scripts/release-tag.sh
-      - .github/scripts/lab_address.py
-      - mobile/**
-      - packages/core/**
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - .nvmrc
+  workflow_call:
+    inputs:
+      firmado:
+        description: APK firmado con la clave del equipo. Sin esto, uno de prueba.
+        type: boolean
+        default: true
   workflow_dispatch:
 
 permissions:
@@ -38,17 +27,9 @@ env:
   EXPO_NO_TELEMETRY: "1"
 
 jobs:
-  # The merge into qa or main does not run ci.yml by itself, so it is called from here.
-  pruebas:
-    name: 1 · Pruebas previas
-    uses: ./.github/workflows/ci.yml
-    with:
-      alcance: "@mentorapredict/mobile"
-
   prueba:
-    name: 2 · APK de prueba
-    needs: pruebas
-    if: github.event_name == 'workflow_dispatch'
+    name: APK de prueba
+    if: ${{ !inputs.firmado }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -69,9 +50,8 @@ jobs:
   # The APK talks to one laboratory: APPS_LAB on qa, PRODUCTION_LAB on main (or A). Its environment
   # holds the credentials, and the one of the signing keys is another: that is why this is a job apart.
   direccion:
-    name: 2 · Dirección del API
-    needs: pruebas
-    if: github.event_name == 'push'
+    name: Dirección del API
+    if: ${{ inputs.firmado }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: >-
@@ -98,9 +78,10 @@ jobs:
         run: python3 .github/scripts/lab_address.py
 
   publicar:
-    name: 3 · APK firmado
-    needs: [pruebas, direccion]
-    # Skipped when direccion fails: an APK without the address could not sign in.
+    name: APK firmado
+    needs: direccion
+    # Not built when direccion fails: an APK without the address could not sign in.
+    if: ${{ !cancelled() && needs.direccion.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # The signing secrets live in these environments, limited to their branch.
