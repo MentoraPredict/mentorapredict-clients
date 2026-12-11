@@ -157,8 +157,8 @@ python -m unittest discover -s .github/scripts/tests
 ## Infrastructure
 
 The frontend and the backend share one AWS infrastructure. Its Terraform lives in
-`mentorapredict-services`; see [shared infrastructure](docs/infrastructure.md). The web is not
-deployed yet.
+`mentorapredict-services`; see [shared infrastructure](docs/infrastructure.md). To publish the web,
+the installer and the APK, fill in the [settings of GitHub](.github/ENVIRONMENT-SETUP.md).
 
 Work branches start from `dev`. Before opening your first pull request, read the [contributing guide](CONTRIBUTING.md).
 

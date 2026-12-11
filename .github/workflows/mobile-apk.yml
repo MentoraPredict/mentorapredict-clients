@@ -16,6 +16,7 @@ on:
       - .github/actions/preparar-node/**
       - .github/scripts/app-version.sh
       - .github/scripts/release-tag.sh
+      - .github/scripts/lab_address.py
       - mobile/**
       - packages/core/**
       - package.json
@@ -65,17 +66,48 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
-  publicar:
-    name: 2 · APK firmado
+  # The APK talks to one laboratory: APPS_LAB on qa, PRODUCTION_LAB on main (or A). Its environment
+  # holds the credentials, and the one of the signing keys is another: that is why this is a job apart.
+  direccion:
+    name: 2 · Dirección del API
     needs: pruebas
     if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: >-
+      ${{ github.ref_name == 'main' && format('MOD-{0}-PROD', vars.PRODUCTION_LAB || 'A')
+      || format('MOD-{0}-QA', vars.APPS_LAB || 'A') }}
+    outputs:
+      api_url: ${{ steps.laboratorio.outputs.api_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Buscar la dirección del API
+        id: laboratorio
+        env:
+          ENTORNO: ${{ github.ref_name == 'main' && 'prod' || 'qa' }}
+          LAB_REQUIRED: "true"
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PERMITIR_DESPLIEGUE_AWS: ${{ vars.PERMITIR_DESPLIEGUE_AWS }}
+          API_URL: ${{ vars.API_URL }}
+        run: python3 .github/scripts/lab_address.py
+
+  publicar:
+    name: 3 · APK firmado
+    needs: [pruebas, direccion]
+    # Skipped when direccion fails: an APK without the address could not sign in.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # The signing secrets live in these environments, limited to their branch.
     environment: ${{ github.ref_name == 'main' && 'MOVIL-PROD' || 'MOVIL-QA' }}
     env:
-      EXPO_PUBLIC_INSTITUTION_NAME: ${{ vars.EXPO_PUBLIC_INSTITUTION_NAME }}
-      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+      EXPO_PUBLIC_INSTITUTION_NAME: ${{ github.ref_name == 'main' && vars.INSTITUTION_NAME_PROD || github.ref_name != 'main' && vars.INSTITUTION_NAME_QA || '' }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ needs.direccion.outputs.api_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

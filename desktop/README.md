@@ -50,10 +50,11 @@ address as the mobile application. The local `compose.yml` of mentorapredict-ser
 
 ## Publishing
 
-`.github/workflows/desktop-installer.yml` builds the installer after a merge into `qa` or `main`, or
-by hand, and leaves it as a downloadable file of the run. Each environment of GitHub
-(`ESCRITORIO-QA`, `ESCRITORIO-PROD`) needs the variable `MENTORA_API_URL`;
-`VITE_INSTITUTION_NAME` is optional. There are no secrets.
+`.github/workflows/desktop-installer.yml` builds the installers after a merge into `qa` or `main`, or
+by hand, and leaves them as downloadable files of the run: in `qa` one for each laboratory in use, with
+the address of its API; in `main`, the one of production. Without the address the run fails. What
+GitHub needs is in
+[settings of GitHub](../.github/ENVIRONMENT-SETUP.md).
 
 ## Not yet
 
