@@ -43,8 +43,19 @@ Do not rename `Resultado de CI` or `commitlint` without changing the branch rule
 
 ## Summary of a run
 
-The page of a CI run shows the result of every job and a table with the tests of each package, written
-by [`summarize-tests.py`](../.github/scripts/summarize-tests.py).
+The page of a CI run shows one report, written by the last job (`Resultado de CI`) with
+[`summarize-tests.py`](../.github/scripts/summarize-tests.py):
+
+| Section | Shows |
+| --- | --- |
+| Pruebas | Total, passed, failed, skipped and time of the unit tests and of the browser tests |
+| Por aplicación | The same by package, with flaky tests and results reused from the cache |
+| Cobertura | Coverage of `packages/core` against its minimum |
+| Pruebas fallidas | The name of each failed test |
+| Trabajos | The result of every job, and why one was skipped |
+
+Jobs 4 and 5 count their own tests from the log of Turborepo and leave the numbers in an artifact
+`resultados-*`. The report only informs: the last step of the job is the one that passes or fails.
 
 ## Vulnerable dependencies
 

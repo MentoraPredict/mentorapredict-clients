@@ -137,15 +137,27 @@ jobs:
       - name: Revisar tipos, ejecutar pruebas y compilar
         env:
           FILTROS: ${{ needs.cambios.outputs.filtros }}
-        # The log is kept to count the tests; pipefail keeps the result of the tasks.
+        # The log is kept to count the tests; pipefail keeps the result of the tasks. After a failure
+        # the tasks that do not depend on it still run, so the summary shows every failure at once.
         run: |
           set -o pipefail
-          pnpm exec turbo run typecheck test build $FILTROS --log-prefix=task --log-order=grouped 2>&1             | tee "$RUNNER_TEMP/tareas.log"
-      - name: Resumir las pruebas
+          pnpm exec turbo run typecheck test build $FILTROS --continue=dependencies-successful \
+            --log-prefix=task --log-order=grouped 2>&1 | tee "$RUNNER_TEMP/tareas.log"
+      - name: Contar las pruebas
         if: always()
         continue-on-error: true
         run: |
-          python3 .github/scripts/summarize-tests.py "$RUNNER_TEMP/tareas.log"             "Pruebas unitarias y de componentes" >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/summarize-tests.py collect unitarias \
+            "$RUNNER_TEMP/tareas.log" "$RUNNER_TEMP/resumen-pruebas.json"
+      - name: Guardar el conteo para el resumen
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-unitarias
+          path: ${{ runner.temp }}/resumen-pruebas.json
+          retention-days: 7
+          overwrite: true
 
   e2e:
     name: 5 · E2E
@@ -185,28 +197,37 @@ jobs:
     # The test APK is informative: it does not block the merge.
     needs: [cambios, secretos, lint, verificar, e2e]
     runs-on: ubuntu-latest
+    env:
+      CAMBIOS: ${{ needs.cambios.result }}
+      SECRETOS: ${{ needs.secretos.result }}
+      LINT: ${{ needs.lint.result }}
+      VERIFICAR: ${{ needs.verificar.result }}
+      E2E: ${{ needs.e2e.result }}
+      PAQUETES: ${{ needs.cambios.outputs.paquetes }}
+      HAY: ${{ needs.cambios.outputs.hay }}
+      HAY_E2E: ${{ needs.cambios.outputs.e2e }}
+      APK: ${{ needs.cambios.outputs.apk }}
     steps:
-      - name: Verificar el resultado
-        env:
-          CAMBIOS: ${{ needs.cambios.result }}
-          SECRETOS: ${{ needs.secretos.result }}
-          LINT: ${{ needs.lint.result }}
-          VERIFICAR: ${{ needs.verificar.result }}
-          E2E: ${{ needs.e2e.result }}
-          PAQUETES: ${{ needs.cambios.outputs.paquetes }}
-          HAY: ${{ needs.cambios.outputs.hay }}
-          HAY_E2E: ${{ needs.cambios.outputs.e2e }}
+      # The summary only informs: if it cannot be written, the check below still decides.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Recuperar los conteos de las pruebas
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: resultados-*
+          path: ${{ runner.temp }}/resultados
+      - name: Escribir el resumen
+        continue-on-error: true
         run: |
-          {
-            echo '## Resumen de CI'
-            printf -- '- Paquetes afectados: `%s`\n' "${PAQUETES:-no disponibles}"
-            printf -- '- Detección de cambios: `%s`\n' "$CAMBIOS"
-            printf -- '- Secretos y dependencias: `%s`\n' "$SECRETOS"
-            printf -- '- ESLint: `%s`\n' "$LINT"
-            printf -- '- Tipos, pruebas y compilación: `%s`\n' "$VERIFICAR"
-            printf -- '- E2E: `%s`\n' "$E2E"
-          } >> "$GITHUB_STEP_SUMMARY"
-          # A job may only be skipped when the change does not need it.
+          python3 .github/scripts/summarize-tests.py report "$RUNNER_TEMP/resultados" \
+            >> "$GITHUB_STEP_SUMMARY"
+      # A job may only be skipped when the change does not need it.
+      - name: Verificar el resultado
+        run: |
           esperado() { if [ "$1" = true ]; then echo success; else echo skipped; fi; }
           test "$CAMBIOS" = success
           test "$SECRETOS" = success
