@@ -1,0 +1,89 @@
+# Continuous integration and delivery
+
+The full design is DOC-A-INF-07; this is the map of the workflows of this repository.
+
+## Workflows
+
+| Name in GitHub | File | Runs on | Does |
+| --- | --- | --- | --- |
+| CI | [`ci.yml`](../.github/workflows/ci.yml) | Pull request to `dev`, `qa` and `main`; merge into `dev`; by hand | Checks what the change affects |
+| E2E | [`e2e.yml`](../.github/workflows/e2e.yml) | Called by CI; by hand | Playwright and axe |
+| Commits y título del PR | [`commitlint.yml`](../.github/workflows/commitlint.yml) | Pull request | Conventional Commits |
+| CD · Web en S3 | [`cd.yml`](../.github/workflows/cd.yml) | Merge into `qa`; by hand | Web in the S3 bucket of each laboratory, see [infrastructure](infrastructure.md#publication-in-s3) |
+| Móvil · APK | [`mobile-apk.yml`](../.github/workflows/mobile-apk.yml) | Merge into `qa` and `main`; by hand | Android APK, see the [mobile README](../mobile/README.md#distribution) |
+| Escritorio · Instalador | [`desktop-installer.yml`](../.github/workflows/desktop-installer.yml) | Merge into `qa` and `main`; by hand | Installer for Windows, see the [desktop README](../desktop/README.md) |
+| Versiones · Etiqueta y release | [`release-tags.yml`](../.github/workflows/release-tags.yml) | Merge into `qa` and `main`; by hand | Tag and GitHub Release (DOC-GES-09) |
+
+Shared steps live in `.github/actions/`: `preparar-node` (Node, pnpm and dependencies) and
+`android-apk` (native project and Gradle build).
+
+## Jobs of CI
+
+| Job | Runs when | Blocks the merge |
+| --- | --- | --- |
+| 1 · Detectar cambios | Always. It also runs the tests of the CI scripts | Yes |
+| 2 · Secretos y dependencias | Always | Secrets, yes. Vulnerable dependencies only warn |
+| 3 · ESLint | A package is affected | Yes |
+| 4 · Tipos y compilación | A package is affected | Yes |
+| 5 · Pruebas unitarias | A package is affected | Yes |
+| 6 · Pruebas funcionales | A package is affected | Yes |
+| 7 · Pruebas E2E | Pull request to `qa` or `main`, a change in the tests, or by hand | Yes |
+| 8 · APK de prueba (móvil) | Pull request to `qa` or `main` that changes the native side of the application | No |
+| Resultado de CI | Always | **Required by the branch rules**, with `commitlint` |
+
+Do not rename `Resultado de CI` or `commitlint` without changing the branch rules in GitHub.
+
+## Summary of a run
+
+The page of a CI run shows one report, written by the last job (`Resultado de CI`) with
+[`summarize-tests.py`](../.github/scripts/summarize-tests.py):
+
+| Section | Shows |
+| --- | --- |
+| Pruebas | Total, passed, failed and skipped tests of each level: unit, functional (screens) and end to end. The levels this CI does not run say why |
+| Por aplicación | Tests of each level by package, time, flaky tests and results reused from the cache |
+| Cobertura | Coverage of `packages/core` against its minimum |
+| Pruebas fallidas | The name of each failed test |
+| Trabajos | The result of every job, and why one was skipped |
+
+Jobs 5 and 6 run the scripts `test:unit` and `test:component` of each package. The functional tests of job 6
+are the component tests of the screens, in `*.test.tsx` files; every other test of Vitest or Jest is a unit test. A new package with tests
+needs those scripts, and the tests of the CI scripts check it.
+
+Jobs 5, 6 and 7 count their own tests from the log of Turborepo and leave the numbers in an artifact
+`resultados-*`. The report only informs: the last step of the job is the one that passes or fails.
+
+## Vulnerable dependencies
+
+Job 2 runs Trivy on `pnpm-lock.yaml`, development dependencies included, and looks for high and
+critical vulnerabilities that already have a fix. For now a finding only adds a warning; a scan that
+cannot finish fails the job. To accept a finding for a limited time, add it with a reason and an
+expiry date to [`exceptions.json`](../.github/trivy/exceptions.json).
+
+```bash
+python .github/scripts/scan-security.py dependencies   # needs Docker
+```
+
+## Only what changed
+
+[`detect-changes.py`](../.github/scripts/detect-changes.py) reads the workspace of pnpm and passes
+Turborepo one `--filter` for each affected package.
+
+| Change | Checked |
+| --- | --- |
+| `web/`, `mobile/` or `desktop/` | That application |
+| A package of `packages/` | The package and everything that depends on it |
+| `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `ci.yml`, `e2e.yml`, `preparar-node` or the script itself | Everything |
+| Only documentation (any `README.md`, `docs/`) | Nothing but the security scans |
+| A run by hand, or no commit to compare with | Everything |
+
+A new application takes part as soon as its folder has a `package.json`.
+
+## No repeated runs
+
+- A new push to a pull request cancels the previous run (`concurrency` of GitHub; no extra action).
+- Publications (APK, installer and tags) are never cancelled halfway.
+- The test APK of a pull request is a job of CI, so the checks run only once.
+- Merges into `qa` and `main` do not run CI by themselves; `Móvil · APK`, `CD · Web en S3` and
+  `Escritorio · Instalador` call it for their application and what it depends on.
+- Turborepo reuses the result of a task whose inputs did not change.
