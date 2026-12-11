@@ -1,6 +1,8 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo/android',
+  // One line for each test: the CI counts the tests of the screens from them (docs/ci.md).
+  verbose: true,
   // Each worker loads its own copy of React Native: one is enough and avoids running out of memory.
   maxWorkers: 1,
   // Inside the project, so the compiled files survive a cleanup of the temporary folder.

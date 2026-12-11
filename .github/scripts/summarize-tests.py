@@ -20,7 +20,14 @@ import sys
 
 FILE_NAME = "resumen-pruebas.json"
 TASKS = {"unitarias": "test", "navegador": "e2e"}
-LABELS = {"unitarias": "Unitarias y de componentes", "navegador": "Navegador (E2E y accesibilidad)"}
+# The levels of docs/testing.md and the job that runs each one.
+LEVELS = [("unitarias", "Unitarias", "VERIFICAR"), ("componentes", "De componentes (pantallas)", "VERIFICAR"),
+          ("funcionales", "Funcionales y de extremo a extremo", "E2E")]
+# Levels of docs/testing.md that this CI does not run.
+NOT_HERE = [("De extremo a extremo en escritorio", "⚪ No corre aquí: antes de construir el instalador"),
+            ("Integración con los servicios reales", "⚪ Todavía no existe"),
+            ("Contrato con los servicios (Pact)", "⚪ Todavía no existe"),
+            ("En un teléfono (Maestro)", "⚪ Todavía no existe")]
 # The thresholds of packages/core/vitest.config.ts. Vitest is the one that fails below them.
 MINIMUM_COVERAGE = 80.0
 SHOWN_FAILURES = 20
@@ -39,6 +46,11 @@ RESULT = re.compile(r"^\s*(?P<number>\d+) (?P<kind>passed|failed|flaky|skipped|d
 DURATION = re.compile(r"^\s*(?:Duration|Time:)\s+(?P<time>[\d.]+)\s?(?P<unit>ms|s|m)\b")
 SECONDS = {"ms": 0.001, "s": 1, "m": 60, "h": 3600}
 COVERAGE = re.compile(r"^All files\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)")
+# A test of a screen lives in a .test.tsx file; every other test is a unit test. Vitest gives the
+# count of each file; Jest, in verbose mode, one line for each test below the name of the file.
+VITEST_FILE = re.compile(r"^\s*[✓❯↓×]\s+\S+\.test\.tsx \((?P<counts>\d+ tests?[^)]*)\)")
+JEST_FILE = re.compile(r"^\s*(?:PASS|FAIL)\s+(?:\S+\s+)?(?P<file>\S+\.test\.tsx?)(?:\s+\([\d.]+ m?s\))?\s*$")
+JEST_CASE = re.compile(r"^\s+(?P<mark>[✓√✕×○✎]) ")
 # The name of a failed test in each runner.
 VITEST_FAILURE = re.compile(r"^\s*FAIL\s{2}(?P<test>\S.*? (?:>|\[) .+)$")
 JEST_FAILURE = re.compile(r"^\s*● (?P<test>(?!Console$).+)$")
@@ -48,7 +60,7 @@ PLAYWRIGHT_FAILURE = re.compile(r"^\s{3,}(?P<test>\S.*? › .+?)[\s─]*$")
 
 def counts(name: str = "") -> dict:
     return {"name": name, "tests": 0, "failed": 0, "skipped": 0, "flaky": 0, "seconds": 0.0,
-            "cached": False}
+            "cached": False, "component": {"tests": 0, "failed": 0, "skipped": 0}}
 
 
 def add(total: dict, part: dict) -> dict:
@@ -73,7 +85,14 @@ def collect(kind: str, log: str) -> dict:
     modules: dict = {}
     coverage: dict = {}
     failures: list = []
+    # Packages whose failed tests (Playwright) or screen tests (Jest) are being listed.
     cached, listing = set(), set()
+
+    def screen(name: str, tests: int, failed: int, skipped: int) -> None:
+        part = module(name)["component"]
+        part["tests"] += tests
+        part["failed"] += failed
+        part["skipped"] += skipped
 
     def module(name: str) -> dict:
         return modules.setdefault(name, counts(name))
@@ -118,8 +137,19 @@ def collect(kind: str, log: str) -> dict:
             statements, branches, functions, lines = (float(value) for value in row.groups())
             coverage[name] = {"module": name, "lines": lines, "branches": branches,
                               "functions": functions, "statements": statements}
+        elif file := VITEST_FILE.match(text):
+            found_counts = {outcome: int(number) for number, outcome in COUNT.findall(file["counts"])}
+            screen(name, int(file["counts"].split()[0]), found_counts.get("failed", 0),
+                   found_counts.get("skipped", 0) + found_counts.get("todo", 0))
+        elif file := JEST_FILE.match(text):
+            listing.add(name) if file["file"].endswith(".tsx") else listing.discard(name)
+        elif name in listing and (case := JEST_CASE.match(text)):
+            screen(name, 1, int(case["mark"] in "✕×"), int(case["mark"] in "○✎"))
         elif test := VITEST_FAILURE.match(text) or JEST_FAILURE.match(text):
+            listing.discard(name)
             failed(name, test["test"])
+        elif text.startswith("Test Suites:"):
+            listing.discard(name)
     for name in cached & modules.keys():
         modules[name]["cached"] = True
     return {"kind": kind, "modules": list(modules.values()), "failures": failures,
@@ -162,47 +192,77 @@ def state(job: str, env: dict) -> str:
     return "⚪ Omitido: falló un trabajo anterior"
 
 
-def test_row(label: str, job_state: str, parts: list) -> str:
+def by_level(modules: dict) -> dict:
+    """{level: {package: counts}}: the screen tests apart from the other tests of each package."""
+    levels = {level: {} for level, _, _ in LEVELS}
+    for name, part in modules.get("unitarias", {}).items():
+        component = part.get("component") or {}
+        unit = {key: part[key] - component.get(key, 0) for key in ("tests", "failed", "skipped")}
+        for level, found in (("unitarias", unit), ("componentes", component)):
+            if found.get("tests"):
+                levels[level][name] = {**counts(name), **found}
+    levels["funcionales"] = modules.get("navegador", {})
+    return levels
+
+
+def test_row(label: str, job_state: str, parts: list, job_has_failures: bool) -> str:
     total = counts()
     for part in parts:
         add(total, part)
     if total["failed"]:
         job_state = STATES["failure"]
     elif job_state == STATES["failure"]:
-        job_state = "❌ Falló el trabajo"
+        # The job failed: because of tests of another level, or because of something else.
+        job_state = STATES["success"] if job_has_failures else "❌ Falló el trabajo"
     if not total["tests"]:
         if job_state == STATES["success"]:
             job_state = "✅ Correcto (sin pruebas)"
-        return f"| {label} | {job_state} | – | – | – | – | – |"
+        return f"| {label} | {job_state} | – | – | – | – |"
     return (f"| {label} | {job_state} | {total['tests']} | {passed(total)} | {total['failed']} | "
-            f"{total['skipped']} | {total['seconds']:.1f} s |")
+            f"{total['skipped']} |")
 
 
 def short(name: str) -> str:
     return name.rsplit("/", 1)[-1]
 
 
+def application_row(name: str, levels: dict, modules: dict) -> str:
+    cells = [str(levels[level][name]["tests"]) if name in levels[level] else "–" for level, _, _ in LEVELS]
+    total, notes = counts(), []
+    for part in (modules.get(kind, {}).get(name) for kind in TASKS):
+        if part:
+            add(total, part)
+            notes += ["sin cambios: resultado guardado"] if part["cached"] else []
+    if total["flaky"]:
+        notes.append(f"Inestables (pasaron al reintentar): {total['flaky']}")
+    return (f"| {short(name)} | {' | '.join(cells)} | {total['tests']} | {total['failed']} | "
+            f"{total['skipped']} | {total['seconds']:.1f} s | {'; '.join(notes) or '–'} |")
+
+
 def report(results: Path, env: dict) -> str:
     modules, coverage, failures = read_results(results)
+    levels = by_level(modules)
     broken = [label for job, label in JOBS if env.get(job) in ("failure", "cancelled")]
     lines = ["## Resumen de CI", "",
              f"**❌ Con fallos:** {', '.join(broken)}." if broken else "**✅ Ningún trabajo falló.**", "",
              "### Pruebas", "",
-             "| Tipo | Estado | Total | Correctas | Fallidas | Omitidas | Tiempo |",
-             "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
-    for kind, job in (("unitarias", "VERIFICAR"), ("navegador", "E2E")):
-        lines.append(test_row(LABELS[kind], state(job, env), list(modules.get(kind, {}).values())))
+             "| Tipo | Estado | Total | Correctas | Fallidas | Omitidas |",
+             "| --- | --- | ---: | ---: | ---: | ---: |"]
+    for level, label, job in LEVELS:
+        job_has_failures = any(part["failed"] for other, _, runs in LEVELS if runs == job
+                               for part in levels[other].values())
+        lines.append(test_row(label, state(job, env), list(levels[level].values()), job_has_failures))
+    lines += [f"| {label} | {why} | – | – | – | – |" for label, why in NOT_HERE]
+    lines += ["", "Unitarias: reglas y lógica. De componentes: pantallas con un API simulado. "
+                  "Funcionales: la aplicación en un navegador (Playwright), con las reglas de accesibilidad."]
 
-    detail = [(kind, part) for kind in LABELS for _, part in sorted(modules.get(kind, {}).items())]
-    if detail:
+    names = sorted({name for found in modules.values() for name in found})
+    if names:
         lines += ["", "### Por aplicación", "",
-                  "| Tipo | Aplicación | Total | Correctas | Fallidas | Omitidas | Notas |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | --- |"]
-        for kind, part in detail:
-            notes = [f"Inestables (pasaron al reintentar): {part['flaky']}"] if part["flaky"] else []
-            notes += ["sin cambios: resultado guardado"] if part["cached"] else []
-            lines.append(f"| {LABELS[kind]} | {short(part['name'])} | {part['tests']} | {passed(part)} | "
-                         f"{part['failed']} | {part['skipped']} | {'; '.join(notes) or '–'} |")
+                  "| Aplicación | Unitarias | De componentes | Funcionales | Total | Fallidas | Omitidas "
+                  "| Tiempo | Notas |",
+                  "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+        lines += [application_row(name, levels, modules) for name in names]
     if coverage:
         lines += ["", "### Cobertura", "",
                   "| Paquete | Líneas | Ramas | Funciones | Sentencias | Mínimo |",

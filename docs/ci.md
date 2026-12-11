@@ -48,11 +48,14 @@ The page of a CI run shows one report, written by the last job (`Resultado de CI
 
 | Section | Shows |
 | --- | --- |
-| Pruebas | Total, passed, failed, skipped and time of the unit tests and of the browser tests |
-| Por aplicación | The same by package, with flaky tests and results reused from the cache |
+| Pruebas | Total, passed, failed and skipped tests of each level: unit, component and functional. The levels this CI does not run say why |
+| Por aplicación | Tests of each level by package, time, flaky tests and results reused from the cache |
 | Cobertura | Coverage of `packages/core` against its minimum |
 | Pruebas fallidas | The name of each failed test |
 | Trabajos | The result of every job, and why one was skipped |
+
+A test of a screen lives in a `*.test.tsx` file and counts as a component test; a `*.test.ts` file
+counts as unit tests, and the Playwright tests as functional ones.
 
 Jobs 4 and 5 count their own tests from the log of Turborepo and leave the numbers in an artifact
 `resultados-*`. The report only informs: the last step of the job is the one that passes or fails.

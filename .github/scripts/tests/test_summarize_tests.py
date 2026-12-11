@@ -16,10 +16,20 @@ spec.loader.exec_module(summary)
 UNIT_LOG = """::group::@mentorapredict/mobile:test
 @mentorapredict/mobile:test: cache hit, replaying logs 0bc2e69d4e9a9829
 @mentorapredict/mobile:test: PASS Android src/config.test.ts
+@mentorapredict/mobile:test:   settings
+@mentorapredict/mobile:test:     ✓ reads the address (6 ms)
+@mentorapredict/mobile:test: PASS Android src/screens/SignInScreen.test.tsx (12.5 s)
+@mentorapredict/mobile:test:   sign-in screen
+@mentorapredict/mobile:test:     ✓ offers the methods (30 ms)
+@mentorapredict/mobile:test:     ○ skipped keeps the session
 @mentorapredict/mobile:test: Test Suites: 12 passed, 12 total
-@mentorapredict/mobile:test: Tests:       73 passed, 73 total
+@mentorapredict/mobile:test: Tests:       1 skipped, 72 passed, 73 total
 @mentorapredict/mobile:test: Time:        124.495 s, estimated 514 s
 ::endgroup::
+@mentorapredict/web:test:  ✓ src/api/client.test.ts (13 tests) 50ms
+@mentorapredict/web:test:  ❯ features/a/Settings.test.tsx (26 tests | 1 failed | 2 skipped) 13383ms
+@mentorapredict/web:test:      × starts empty 14ms
+@mentorapredict/web:test:       Tests  1 failed | 36 passed | 2 skipped (39)
 @mentorapredict/core:test:  FAIL  src/access.test.ts > access > falla a propósito
 @mentorapredict/core:test: \x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m | 10 passed (11)
 @mentorapredict/core:test: \x1b[2m      Tests \x1b[22m \x1b[31m1 failed\x1b[39m | 94 passed | 1 skipped (96)
@@ -59,7 +69,10 @@ class SummaryTest(unittest.TestCase):
         core, mobile = modules["@mentorapredict/core"], modules["@mentorapredict/mobile"]
         self.assertEqual((96, 1, 1, False), (core["tests"], core["failed"], core["skipped"], core["cached"]))
         self.assertEqual((73, 0, True), (mobile["tests"], mobile["failed"], mobile["cached"]))
-        self.assertNotIn("@mentorapredict/web", modules)
+        self.assertEqual({"tests": 26, "failed": 1, "skipped": 2},
+                         modules["@mentorapredict/web"]["component"])
+        self.assertEqual({"tests": 2, "failed": 0, "skipped": 1}, mobile["component"])
+        self.assertEqual({"tests": 0, "failed": 0, "skipped": 0}, core["component"])
         self.assertEqual([{"module": "@mentorapredict/core",
                            "test": "src/access.test.ts > access > falla a propósito"}], data["failures"])
         self.assertEqual(94.44, data["coverage"][0]["lines"])
@@ -84,17 +97,19 @@ class SummaryTest(unittest.TestCase):
         env = {**SUCCESS, "VERIFICAR": "failure", "E2E": "failure", "HAY_E2E": "true"}
         text = report(env, summary.collect("unitarias", UNIT_LOG), summary.collect("navegador", BROWSER_LOG))
         self.assertIn("**❌ Con fallos:** 4 · Tipos, pruebas y compilación, 5 · E2E.", text)
-        self.assertIn("| Unitarias y de componentes | ❌ Falló | 169 | 167 | 1 | 1 | 130.7 s |", text)
-        self.assertIn("| Navegador (E2E y accesibilidad) | ❌ Falló | 16 | 13 | 1 | 2 | 72.0 s |", text)
-        self.assertIn("| mobile | 73 | 73 | 0 | 0 | sin cambios: resultado guardado |", text)
-        self.assertIn("Inestables (pasaron al reintentar): 1", text)
+        self.assertIn("| Unitarias | ❌ Falló | 180 | 178 | 1 | 1 |", text)
+        self.assertIn("| De componentes (pantallas) | ❌ Falló | 28 | 24 | 1 | 3 |", text)
+        self.assertIn("| Funcionales y de extremo a extremo | ❌ Falló | 16 | 13 | 1 | 2 |", text)
+        self.assertIn("| Contrato con los servicios (Pact) | ⚪ Todavía no existe |", text)
+        self.assertIn("| mobile | 71 | 2 | – | 73 | 0 | 1 | 124.5 s | sin cambios: resultado guardado |", text)
+        self.assertIn("| web | 13 | 26 | 16 | 55 | 2 | 4 | 72.0 s | Inestables (pasaron al reintentar): 1 |", text)
         self.assertIn("| core | ✅ 94.44 % | ❌ 79.00 % |", text)
         self.assertIn("- web: `[escritorio] › e2e/entry.e2e.ts:3:1 › opens`", text)
 
     def test_the_report_says_why_a_job_was_skipped(self):
         text = report(SUCCESS)
         self.assertIn("**✅ Ningún trabajo falló.**", text)
-        self.assertIn("| Unitarias y de componentes | ✅ Correcto (sin pruebas) |", text)
+        self.assertIn("| Unitarias | ✅ Correcto (sin pruebas) |", text)
         self.assertIn("| 5 · E2E | ⚪ Omitido: solo en PR a qa o main, o si cambian las pruebas |", text)
         self.assertNotIn("### Por aplicación", text)
         broken = report({**SUCCESS, "CAMBIOS": "failure", "LINT": "skipped", "VERIFICAR": "skipped"})
