@@ -44,26 +44,30 @@ Still to decide or verify:
 
 ### Publication in S3
 
-[`cd.yml`](../.github/workflows/cd.yml) runs after a merge into `qa` that changes the
-web, once the checks of CI pass, and by hand on `qa`. Production has no publication yet.
+[`cd.yml`](../.github/workflows/cd.yml) runs after a merge into `qa` or `main` that changes the
+applications, and by hand on those branches. Its last step opens the published page and its script.
 
-It tries the QA of the laboratories A, B and C. Each one is a GitHub environment of this repository,
-`MOD-A-QA`, `MOD-B-QA` and `MOD-C-QA`, limited to the `qa` branch, with the names that
+Every secret and variable, with where to write it, is in
+[settings of GitHub](../.github/ENVIRONMENT-SETUP.md).
+
+From `qa` it tries the QA of the laboratories A, B and C; from `main`, the production of the laboratory
+of `PRODUCTION_LAB` (`A` by default). Each one is a GitHub environment of this repository,
+`MOD-<lab>-QA`, limited to the `qa` branch, or `MOD-<lab>-PROD`, limited to `main`, with the names that
 `mentorapredict-services` already uses:
 
 | Name | Kind | Value |
 | --- | --- | --- |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Secret | Credentials of the lab session; update them before a merge into `qa` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Secret | Credentials of the lab session; update them before a merge into `qa` or `main` |
 | `AWS_ACCOUNT_ID` | Secret | The 12 digits of the account |
-| `AWS_REGION` | Variable | `us-east-1` or `us-west-2` |
 | `PERMITIR_DESPLIEGUE_AWS` | Variable | `true` to let the workflow change the account |
-| `WEB_BUCKET` | Variable | Name of the bucket of the web |
-| `VITE_API_BASE_URL` | Variable | `https://` address of the API; in QA, see below |
-| `WEB_BASE_PATH` | Variable | Path the web is published under; empty at the root of a site |
-| `VITE_INSTITUTION_NAME` | Variable | Optional |
+| `AWS_REGION` | Repository variable | `us-east-1` or `us-west-2` |
 
-A laboratory that is off, or whose session ended, is skipped with a warning: the run stays green even
-if no laboratory received the web. One that is on but badly configured fails.
+The address of the API, the path of the web and the name of the bucket are found by
+[`lab_address.py`](../.github/scripts/lab_address.py) and
+[`publish-web.py`](../.github/scripts/publish-web.py).
+
+A laboratory that is on and cannot receive the web fails, also when its session ended. One that is off
+is skipped with a warning, except the main one (`APPS_LAB` or `PRODUCTION_LAB`), which fails.
 
 The files with a hash in their name are copied first, kept by browsers for a year; `index.html` goes
 last and is always asked again. So Cloudflare needs no purge as long as it follows the
@@ -84,20 +88,20 @@ the API at `https://<api>/qa/v1/...`. One HTTPS address for both is what the ses
 (`SameSite=Strict`) and the sign-in with Keycloak need. The address of the S3 website itself does not
 work: it only speaks HTTP. Cloudflare has no part until there is a domain.
 
-| Variable of `MOD-*-QA` | Value |
-| --- | --- |
-| `VITE_API_BASE_URL` | The output `public_url` of `70-edge`, which ends in `/qa` |
-| `WEB_BASE_PATH` | `/qa/web/`, with both slashes; empty once there is a domain |
-| `WEB_BUCKET` | The name of the bucket |
+The publication asks the account of the laboratory for its API Gateway and builds the web with
+`https://<api>/qa` as the address and `/qa/web/` as the path. Once there is a domain, the variable
+`API_URL` of `MOD-*-QA` replaces the address, and the path follows it. Production is the same with
+`prod` in place of `qa`.
 
 identity-service must also accept `https://<api>/qa/web/callback` as a return address
 (`IDN_SIGN_IN_RETURN_URLS`).
 
 ### The bucket
 
-`mentorapredict-services` creates it with `infra/terraform/scripts/qa-web-bucket.ps1`: a static
-website with `index.html` as the index and as the error document, and public read of its objects. A
-script and not Terraform, because the laboratory denies a read that `aws_s3_bucket` needs. An address
+`mentorapredict-services` creates it when it deploys each environment, with the name
+`mentora-<qa or prod>-web-<account>-<region>`: a static website with `index.html` as the index and as the error
+document, and public read of its objects. It is not a Terraform resource, because the laboratory
+denies a read that `aws_s3_bucket` needs. An address
 of the application loaded directly answers the page with status 404, and the browser shows it.
 
 API Gateway has no binary media types for these files, and the build only has text files (HTML,
@@ -125,7 +129,7 @@ their sections.
 | Item | Where it belongs |
 | --- | --- |
 | Creating the bucket and applying `70-edge` in each laboratory; until then the publication has nowhere to go | `mentorapredict-services` |
-| The GitHub environments `MOD-*-QA` of this repository and their values | This repository, in GitHub |
+| The GitHub environments `MOD-*-QA` and `MOD-*-PROD` of this repository and their values | This repository, in GitHub |
 | Domain, DNS and rules of Cloudflare | To be decided |
 | WAF and protection of the API origin (MPC-550, postponed) | `mentorapredict-services` |
 | Public address of the API and its CORS rules; the REST contract of module A | `mentorapredict-services` |
