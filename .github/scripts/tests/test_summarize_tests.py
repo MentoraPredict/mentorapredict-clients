@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -13,30 +14,24 @@ summary = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(summary)
 
 # Lines copied from real runs of Vitest, Jest and Playwright through Turborepo.
-UNIT_LOG = """::group::@mentorapredict/mobile:test
-@mentorapredict/mobile:test: cache hit, replaying logs 0bc2e69d4e9a9829
-@mentorapredict/mobile:test: PASS Android src/config.test.ts
-@mentorapredict/mobile:test:   settings
-@mentorapredict/mobile:test:     ✓ reads the address (6 ms)
-@mentorapredict/mobile:test: PASS Android src/screens/SignInScreen.test.tsx (12.5 s)
-@mentorapredict/mobile:test:   sign-in screen
-@mentorapredict/mobile:test:     ✓ offers the methods (30 ms)
-@mentorapredict/mobile:test:     ○ skipped keeps the session
-@mentorapredict/mobile:test: Test Suites: 12 passed, 12 total
-@mentorapredict/mobile:test: Tests:       1 skipped, 72 passed, 73 total
-@mentorapredict/mobile:test: Time:        124.495 s, estimated 514 s
+UNIT_LOG = """::group::@mentorapredict/mobile:test:unit
+@mentorapredict/mobile:test:unit: cache hit, replaying logs 0bc2e69d4e9a9829
+@mentorapredict/mobile:test:unit: Test Suites: 7 passed, 7 total
+@mentorapredict/mobile:test:unit: Tests:       34 passed, 34 total
+@mentorapredict/mobile:test:unit: Time:        24.5 s, estimated 51 s
 ::endgroup::
-@mentorapredict/web:test:  ✓ src/api/client.test.ts (13 tests) 50ms
-@mentorapredict/web:test:  ❯ features/a/Settings.test.tsx (26 tests | 1 failed | 2 skipped) 13383ms
-@mentorapredict/web:test:      × starts empty 14ms
-@mentorapredict/web:test:       Tests  1 failed | 36 passed | 2 skipped (39)
-@mentorapredict/core:test:  FAIL  src/access.test.ts > access > falla a propósito
-@mentorapredict/core:test: \x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m | 10 passed (11)
-@mentorapredict/core:test: \x1b[2m      Tests \x1b[22m \x1b[31m1 failed\x1b[39m | 94 passed | 1 skipped (96)
-@mentorapredict/core:test: \x1b[2m   Duration \x1b[22m 6.19s\x1b[2m (transform 1.37s)\x1b[22m
-@mentorapredict/core:test: All files          |   91.94 |       79 |   85.71 |   94.44 |
+@mentorapredict/core:test:unit:  FAIL  src/access.test.ts > access > falla a propósito
+@mentorapredict/core:test:unit: \x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m | 10 passed (11)
+@mentorapredict/core:test:unit: \x1b[2m      Tests \x1b[22m \x1b[31m1 failed\x1b[39m | 94 passed | 1 skipped (96)
+@mentorapredict/core:test:unit: \x1b[2m   Duration \x1b[22m 6.19s\x1b[2m (transform 1.37s)\x1b[22m
+@mentorapredict/core:test:unit: All files          |   91.94 |       79 |   85.71 |   94.44 |
 @mentorapredict/web:build: Tests 3 passed
 a line of no task: 5 passed
+"""
+
+COMPONENT_LOG = """@mentorapredict/web:test:component:       Tests  156 passed (156)
+@mentorapredict/web:test:component:    Duration  223.46s (transform 10.44s)
+@mentorapredict/web:test:unit:       Tests  71 passed (71)
 """
 
 BROWSER_LOG = """@mentorapredict/web:e2e:   1) [escritorio] › e2e/entry.e2e.ts:3:1 › opens ────────
@@ -48,9 +43,9 @@ BROWSER_LOG = """@mentorapredict/web:e2e:   1) [escritorio] › e2e/entry.e2e.ts
 @mentorapredict/web:e2e:   12 passed (1.2m)
 """
 
-SUCCESS = {"CAMBIOS": "success", "SECRETOS": "success", "LINT": "success", "VERIFICAR": "success",
-           "E2E": "skipped", "HAY": "true", "HAY_E2E": "false", "APK": "false",
-           "PAQUETES": "@mentorapredict/core"}
+SUCCESS = {"CAMBIOS": "success", "SECRETOS": "success", "LINT": "success", "TIPOS": "success",
+           "UNITARIAS": "success", "COMPONENTES": "success", "E2E": "skipped", "HAY": "true",
+           "HAY_E2E": "false", "APK": "false", "PAQUETES": "@mentorapredict/core"}
 
 
 def report(env: dict, *results: dict) -> str:
@@ -68,17 +63,18 @@ class SummaryTest(unittest.TestCase):
         modules = {part["name"]: part for part in data["modules"]}
         core, mobile = modules["@mentorapredict/core"], modules["@mentorapredict/mobile"]
         self.assertEqual((96, 1, 1, False), (core["tests"], core["failed"], core["skipped"], core["cached"]))
-        self.assertEqual((73, 0, True), (mobile["tests"], mobile["failed"], mobile["cached"]))
-        self.assertEqual({"tests": 26, "failed": 1, "skipped": 2},
-                         modules["@mentorapredict/web"]["component"])
-        self.assertEqual({"tests": 2, "failed": 0, "skipped": 1}, mobile["component"])
-        self.assertEqual({"tests": 0, "failed": 0, "skipped": 0}, core["component"])
+        self.assertEqual((34, 0, True), (mobile["tests"], mobile["failed"], mobile["cached"]))
+        self.assertNotIn("@mentorapredict/web", modules)
         self.assertEqual([{"module": "@mentorapredict/core",
                            "test": "src/access.test.ts > access > falla a propósito"}], data["failures"])
         self.assertEqual(94.44, data["coverage"][0]["lines"])
 
+    def test_each_level_counts_only_its_own_task(self):
+        data = summary.collect("componentes", COMPONENT_LOG)
+        self.assertEqual([156], [part["tests"] for part in data["modules"]])
+
     def test_playwright_results_are_added_up_and_only_the_failed_tests_are_listed(self):
-        data = summary.collect("navegador", BROWSER_LOG)
+        data = summary.collect("e2e", BROWSER_LOG)
         web = data["modules"][0]
         self.assertEqual((16, 1, 2, 1, 72.0),
                          (web["tests"], web["failed"], web["skipped"], web["flaky"], web["seconds"]))
@@ -91,18 +87,20 @@ class SummaryTest(unittest.TestCase):
 @mentorapredict/web:e2e:   1 passed (5.3s)
 """
         self.assertEqual(["e2e/a.e2e.ts:3:1 › opens"],
-                         [failure["test"] for failure in summary.collect("navegador", log)["failures"]])
+                         [failure["test"] for failure in summary.collect("e2e", log)["failures"]])
 
     def test_the_report_has_the_tables_of_a_run_with_failures(self):
-        env = {**SUCCESS, "VERIFICAR": "failure", "E2E": "failure", "HAY_E2E": "true"}
-        text = report(env, summary.collect("unitarias", UNIT_LOG), summary.collect("navegador", BROWSER_LOG))
-        self.assertIn("**❌ Con fallos:** 4 · Tipos, pruebas y compilación, 5 · E2E.", text)
-        self.assertIn("| Unitarias | ❌ Falló | 180 | 178 | 1 | 1 |", text)
-        self.assertIn("| De componentes (pantallas) | ❌ Falló | 28 | 24 | 1 | 3 |", text)
-        self.assertIn("| Funcionales y de extremo a extremo | ❌ Falló | 16 | 13 | 1 | 2 |", text)
+        env = {**SUCCESS, "UNITARIAS": "failure", "E2E": "failure", "HAY_E2E": "true"}
+        text = report(env, summary.collect("unitarias", UNIT_LOG),
+                      summary.collect("componentes", COMPONENT_LOG),
+                      summary.collect("e2e", BROWSER_LOG))
+        self.assertIn("**❌ Con fallos:** 5 · Pruebas unitarias, 7 · Pruebas E2E.", text)
+        self.assertIn("| Unitarias | ❌ Falló | 130 | 128 | 1 | 1 |", text)
+        self.assertIn("| Funcionales (pantallas) | ✅ Correcto | 156 | 156 | 0 | 0 |", text)
+        self.assertIn("| De extremo a extremo (E2E) | ❌ Falló | 16 | 13 | 1 | 2 |", text)
         self.assertIn("| Contrato con los servicios (Pact) | ⚪ Todavía no existe |", text)
-        self.assertIn("| mobile | 71 | 2 | – | 73 | 0 | 1 | 124.5 s | sin cambios: resultado guardado |", text)
-        self.assertIn("| web | 13 | 26 | 16 | 55 | 2 | 4 | 72.0 s | Inestables (pasaron al reintentar): 1 |", text)
+        self.assertIn("| web | – | 156 | 16 | 172 | 1 | 2 | 295.5 s | Inestables (pasaron al reintentar): 1 |", text)
+        self.assertIn("| mobile | 34 | – | – | 34 | 0 | 0 | 24.5 s | sin cambios: resultado guardado |", text)
         self.assertIn("| core | ✅ 94.44 % | ❌ 79.00 % |", text)
         self.assertIn("- web: `[escritorio] › e2e/entry.e2e.ts:3:1 › opens`", text)
 
@@ -110,7 +108,27 @@ class SummaryTest(unittest.TestCase):
         text = report(SUCCESS)
         self.assertIn("**✅ Ningún trabajo falló.**", text)
         self.assertIn("| Unitarias | ✅ Correcto (sin pruebas) |", text)
-        self.assertIn("| 5 · E2E | ⚪ Omitido: solo en PR a qa o main, o si cambian las pruebas |", text)
+        self.assertIn("| 7 · Pruebas E2E | ⚪ Omitido: solo en PR a qa o main, o si cambian las pruebas |", text)
         self.assertNotIn("### Por aplicación", text)
-        broken = report({**SUCCESS, "CAMBIOS": "failure", "LINT": "skipped", "VERIFICAR": "skipped"})
+        broken = report({**SUCCESS, "CAMBIOS": "failure", "LINT": "skipped", "UNITARIAS": "skipped"})
         self.assertIn("| 3 · ESLint | ⚪ Omitido: falló un trabajo anterior |", broken)
+
+
+class PackagesTest(unittest.TestCase):
+    """The CI runs the tests by level: a package without the script of a level would not run it."""
+
+    def test_every_package_with_tests_has_the_scripts_of_its_levels(self):
+        manifests = [*ROOT.glob("*/package.json"), *ROOT.glob("packages/*/package.json")]
+        self.assertTrue(manifests)
+        for manifest in manifests:
+            scripts = json.loads(manifest.read_text(encoding="utf-8")).get("scripts", {})
+            if "test" not in scripts:
+                continue
+            screens = False
+            for _, folders, files in os.walk(manifest.parent):
+                folders[:] = [folder for folder in folders if folder != "node_modules"]
+                screens = screens or any(name.endswith(".test.tsx") for name in files)
+            with self.subTest(package=manifest.parent.name):
+                self.assertIn("test:unit", scripts)
+                if screens:
+                    self.assertIn("test:component", scripts)

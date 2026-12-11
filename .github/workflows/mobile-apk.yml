@@ -3,7 +3,7 @@ name: Móvil · APK
 # Delivers the Android APK built with Gradle (ADR-0040, MPC-617).
 # - cd.yml calls it after a merge into qa or main: signed APK of pre-production or production.
 # - Manual run: test APK with the debug key, no secrets.
-# The test APK of a pull request to qa or main is the job "6 · APK de prueba" of ci.yml.
+# The test APK of a pull request to qa or main is the job "8 · APK de prueba" of ci.yml.
 
 on:
   workflow_call:
