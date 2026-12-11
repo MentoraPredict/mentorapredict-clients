@@ -1,9 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { useApi } from '@/api/apiContext'
 import { useQuery } from '@/api/useQuery'
 import { useWorkspace } from '@/app/workspaceContext'
-import { Badge } from '@/components/atoms/Badge'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
@@ -11,35 +9,12 @@ import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { listarAulas, type Aula } from './api'
+import { AulaCard } from './AulaCard'
 import { CrearAulaForm } from './CrearAulaForm'
 import { EstudianteAulas } from './EstudianteAulas'
 import { FailureNotice } from './FailureNotice'
 import { LoadingBlock } from './LoadingBlock'
 import { isSchoolYear } from './validation'
-
-function AulaCard({ aula }: { aula: Aula }) {
-  return (
-    <li>
-      <Link
-        to={aula.id}
-        className="block rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-      >
-        <Card className="flex flex-col gap-2 p-5 transition-colors hover:border-brand">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-bold">{aula.nombre}</h3>
-            <Badge tone={aula.estado === 'ACTIVA' ? 'brand' : 'neutral'}>
-              {aula.estado === 'ACTIVA' ? 'Activa' : 'Cerrada'}
-            </Badge>
-          </div>
-          <p className="text-sm text-ink-soft">
-            {aula.codigo} · Año lectivo {aula.anioLectivo}
-          </p>
-          <span className="text-sm font-semibold text-brand">Abrir aula</span>
-        </Card>
-      </Link>
-    </li>
-  )
-}
 
 function YearFilter({ onFilter }: { onFilter: (year: number | undefined) => void }) {
   const [value, setValue] = useState('')
@@ -150,7 +125,7 @@ function DocenteAulas() {
   )
 }
 
-/** The section is shared with students, whose classroom list is not part of the API yet. */
+/** The section is shared with students, who see the classrooms where they are members. */
 export function AulasHome() {
   const { activeRole } = useWorkspace()
   return activeRole === 'EST' ? <EstudianteAulas /> : <DocenteAulas />

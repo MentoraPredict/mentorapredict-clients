@@ -1,6 +1,6 @@
 // Written by hand from libs/contracts/openapi/classroom-service.yaml of
-// mentorapredict-services, branch feat/MPC-421-aul-classrooms-members-outbox. It has the
-// same shape as the output of openapi-typescript, so it can be replaced with the generated types.
+// mentorapredict-services (module C AUL facade, MPC-421/MPC-425). It has the same shape as the
+// output of openapi-typescript, so it can be replaced with the generated types.
 
 export type EstadoAula = 'ACTIVA' | 'ARCHIVADA'
 export type RolMiembro = 'DOCENTE' | 'ESTUDIANTE'
@@ -40,6 +40,21 @@ export interface components {
       nombreVisible?: string | null
       unidoEn: string
       retiradoEn?: string | null
+    }
+    PublicarAnuncioRequest: {
+      titulo: string
+      contenido: string
+      fijado?: boolean
+    }
+    AnuncioResponse: {
+      id: string
+      aulaId: string
+      autorId: string
+      titulo: string
+      contenido: string
+      fijado: boolean
+      publicadoEn: string
+      actualizadoEn: string
     }
     Problem: {
       type?: string

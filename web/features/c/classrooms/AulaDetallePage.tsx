@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/molecules/PageHeader'
 import { NotFoundPage } from '@/pages/StatusPages'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { cerrarAula, listarMiembros, obtenerAula, type Aula, type MiembroAula } from './api'
+import { AnunciosAula } from './AnunciosAula'
 import { FailureNotice } from './FailureNotice'
 import { formatDate } from './format'
 import { LoadingBlock } from './LoadingBlock'
@@ -197,7 +198,7 @@ export function AulaDetallePage() {
             </div>
           </PageHeader>
           <AulaDetails aula={aula} />
-          {canManage && <CloseClassroom aula={aula} onClosed={setClosed} />}
+          <AnunciosAula aula={aula} canManage={canManage} />
           <MiembrosAula
             aula={aula}
             miembros={list}
@@ -215,6 +216,7 @@ export function AulaDetallePage() {
               setMembers((current) => (current ?? list).filter((item) => item.usuarioId !== estudianteId))
             }
           />
+          {canManage && <CloseClassroom aula={aula} onClosed={setClosed} />}
         </>
       )}
     </>

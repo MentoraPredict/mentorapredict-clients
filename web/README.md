@@ -113,14 +113,18 @@ The service serves one installation, and its tokens grant the roles it keeps for
 
 | Screen | Path | Task | Server contract |
 | --- | --- | --- | --- |
-| Classrooms | `/aulas` | MPC-421 | `GET`, `POST /v1/aulas` |
-| Classroom | `/aulas/{aulaId}` | MPC-421 | `GET /v1/aulas/{aulaId}`, `POST /v1/aulas/{aulaId}/cierre` |
-| Members | `/aulas/{aulaId}` | MPC-421 | `GET`, `POST /v1/aulas/{aulaId}/miembros`, `DELETE /v1/aulas/{aulaId}/miembros/{estudianteId}` |
+| Classrooms | `/aulas` | MPC-421, MPC-425 | `GET`, `POST /v1/aulas` |
+| Classroom | `/aulas/{aulaId}` | MPC-421, MPC-425 | `GET /v1/aulas/{aulaId}`, `POST /v1/aulas/{aulaId}/cierre` |
+| Members | `/aulas/{aulaId}` | MPC-421, MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/miembros`, `DELETE /v1/aulas/{aulaId}/miembros/{estudianteId}` |
+| Announcements | `/aulas/{aulaId}` | MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/anuncios` |
 
-A teacher manages their classrooms and students. A student can open a classroom by its identifier
-and read its members, but the service does not list the classrooms of a student yet, so the screen
-does not pretend to have that list. Creating a classroom sends its `Idempotency-Key`, which is
-kept across a retry so the service returns the first classroom instead of a duplicate.
+A teacher manages their classrooms, students and announcements. A student sees the classrooms
+that `GET /v1/aulas` returns for their session and reads the members and announcements of each
+one. The current `classroom-service` still answers `403` when a student lists classrooms; the
+screen explains that gap and lets the student open a classroom by the identifier of its link
+instead of inventing a list. Creating a classroom and publishing an announcement send their
+`Idempotency-Key`, kept across a retry so the service returns the first record instead of a
+duplicate. Pinned announcements appear first and the screen keeps that order.
 
 Start `classroom-service` on port 8090 and run the web development server. Vite forwards
 `/api/v1/aulas` to it; the rest of `/api` still goes to `identity-service`. The optional
