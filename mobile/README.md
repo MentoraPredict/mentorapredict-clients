@@ -152,7 +152,8 @@ install on 32-bit phones**.
 | Pull request to `dev`, or merge into it | None | | |
 
 Nothing is built unless the checks of [`ci.yml`](../.github/workflows/ci.yml) pass on the same
-commit.
+commit. The run of a merge fails, without an APK, when the address of the API cannot be found, for
+example because the session of the laboratory ended.
 
 ### Version
 
@@ -180,8 +181,9 @@ They are in **Settings, Environments** of the repository. Limit each one to its 
 | `ANDROID_KEYSTORE_PASSWORD` | Secret | Password of the keystore |
 | `ANDROID_KEY_ALIAS` | Secret | Alias of the key (`mentorapredict`) |
 | `ANDROID_KEY_PASSWORD` | Secret | Password of the key. A PKCS12 keystore uses the same as the keystore |
-| `EXPO_PUBLIC_INSTITUTION_NAME` | Variable, optional | Public, see [`.env.example`](.env.example) |
-| `EXPO_PUBLIC_API_BASE_URL` | Variable | Public: HTTPS address of the API. Without it the build cannot sign in |
+
+The address of the API and the name of the institution are not set here: see
+[settings of GitHub](../.github/ENVIRONMENT-SETUP.md).
 
 Both environments hold the same key: the two builds share the application ID, so a phone can be
 updated from one to the other.

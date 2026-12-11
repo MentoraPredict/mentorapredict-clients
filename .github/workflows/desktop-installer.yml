@@ -2,9 +2,12 @@ name: Escritorio · Instalador
 
 # Builds the installer of the desktop application for Windows (MPC-680). Nothing is built unless the
 # checks of ci.yml pass on the same commit.
-# - Merge into qa or main: installer of pre-production or production. dev publishes nothing.
-# - Manual run: installer that points at pre-production.
-# The installer is not signed yet. It has no secrets: only the address of the API.
+# - Merge into qa: one installer of pre-production for each laboratory in use, with the address of its
+#   API. Merge into main: the installer of production, with the one of PRODUCTION_LAB (or A). dev
+#   publishes nothing.
+# - Manual run on qa: the same installers.
+# The installer is not signed yet. It holds no secrets: only the address of the API.
+# Settings: .github/ENVIRONMENT-SETUP.md.
 
 on:
   push:
@@ -15,6 +18,7 @@ on:
       - .github/actions/preparar-node/**
       - .github/scripts/app-version.sh
       - .github/scripts/release-tag.sh
+      - .github/scripts/lab_address.py
       - desktop/**
       - web/**
       - packages/core/**
@@ -44,24 +48,42 @@ jobs:
       alcance: "@mentorapredict/desktop"
 
   instalador:
-    name: 2 · Instalador para Windows
+    name: 2 · Instalador para Windows (${{ matrix.lab }})
     needs: pruebas
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: ${{ fromJSON(github.ref_name == 'main' && format('["{0}"]', vars.PRODUCTION_LAB || 'A') || '["A","B","C"]') }}
     runs-on: windows-latest
     timeout-minutes: 45
-    environment: ${{ github.ref_name == 'main' && 'ESCRITORIO-PROD' || 'ESCRITORIO-QA' }}
+    environment: MOD-${{ matrix.lab }}-${{ github.ref_name == 'main' && 'PROD' || 'QA' }}
     env:
-      MENTORA_API_URL: ${{ vars.MENTORA_API_URL }}
-      VITE_INSTITUTION_NAME: ${{ vars.VITE_INSTITUTION_NAME }}
+      ENTORNO: ${{ github.ref_name == 'main' && 'prod' || 'qa' }}
+      LAB_REQUIRED: ${{ matrix.lab == (github.ref_name == 'main' && (vars.PRODUCTION_LAB || 'A') || (vars.APPS_LAB || 'A')) }}
+      API_URL: ${{ vars.API_URL }}
+      VITE_INSTITUTION_NAME: ${{ github.ref_name == 'main' && vars.INSTITUTION_NAME_PROD || github.ref_name != 'main' && vars.INSTITUTION_NAME_QA || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # The version comes from the tags and the commits since the last one.
           fetch-depth: 0
+      - name: Buscar la dirección del API
+        id: laboratorio
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PERMITIR_DESPLIEGUE_AWS: ${{ vars.PERMITIR_DESPLIEGUE_AWS }}
+        run: python .github/scripts/lab_address.py
       - uses: ./.github/actions/preparar-node
+        if: steps.laboratorio.outputs.ready == 'true'
       - name: Calcular la versión según las etiquetas
         id: etiquetas
-        if: github.ref_name == 'qa' || github.ref_name == 'main'
+        if: steps.laboratorio.outputs.ready == 'true' && (github.ref_name == 'qa' || github.ref_name == 'main')
         shell: bash
         env:
           BRANCH: ${{ github.ref_name }}
@@ -69,15 +91,19 @@ jobs:
           version="$(bash .github/scripts/app-version.sh)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Probar la aplicación en Electron
+        if: steps.laboratorio.outputs.ready == 'true'
         run: pnpm --filter @mentorapredict/desktop run e2e:app
       - name: Generar el instalador
+        if: steps.laboratorio.outputs.ready == 'true'
         shell: bash
         env:
+          MENTORA_API_URL: ${{ steps.laboratorio.outputs.api_url }}
           VERSION: ${{ steps.etiquetas.outputs.version }}
         run: pnpm --filter @mentorapredict/desktop run package ${VERSION:+-c.extraMetadata.version=$VERSION}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.laboratorio.outputs.ready == 'true'
         with:
-          name: mentorapredict-escritorio-${{ github.ref_name == 'main' && 'produccion' || 'preproduccion' }}-${{ github.run_number }}
+          name: mentorapredict-escritorio-${{ github.ref_name == 'main' && 'produccion' || format('preproduccion-{0}', matrix.lab) }}-${{ github.run_number }}
           path: desktop/release/*.exe
           if-no-files-found: error
           retention-days: 30

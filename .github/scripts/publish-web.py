@@ -1,16 +1,20 @@
 """Publishes the build of the web in the S3 bucket of one laboratory (docs/infrastructure.md).
 
-  check   before building: says in GITHUB_OUTPUT whether the laboratory receives the web
+  check   before building: says in GITHUB_OUTPUT whether the laboratory receives the web, and the
+          address of the API and the path the web has to be built with
   upload  after building: copies web/dist to the bucket
 
-A laboratory that is off, or whose session ended, is skipped with a warning, as in the publication of
-images of mentorapredict-services. One that is on but badly configured fails.
+When a laboratory is left out and when it fails: lab_address.py.
 """
 
 import os
 from pathlib import Path
-import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import lab_address
+from lab_address import Misconfigured, aws
 
 
 DIST = Path("web/dist")
@@ -20,40 +24,23 @@ FOREVER = "public,max-age=31536000,immutable"
 ALWAYS_ASK = "no-cache"
 
 
-class Misconfigured(Exception):
-    pass
-
-
-def aws(*arguments):
-    return subprocess.run(["aws", *arguments], capture_output=True, text=True)
+def bucket_name(env):
+    """WEB_BUCKET, or the name mentorapredict-services gives the bucket of that environment (ENTORNO)."""
+    return env.get("WEB_BUCKET") or (f"mentora-{env.get('ENTORNO') or 'qa'}-web-"
+                                     f"{env.get('AWS_ACCOUNT_ID', '')}-{env.get('AWS_REGION', '')}")
 
 
 def check(env, run=aws):
-    """True to publish, False to skip the laboratory."""
-    if env.get("PERMITIR_DESPLIEGUE_AWS") != "true":
-        return skip("the laboratory is off (PERMITIR_DESPLIEGUE_AWS)")
-    if not env.get("AWS_ACCESS_KEY_ID"):
-        return skip("the environment has no credentials of the laboratory")
-    identity = run("sts", "get-caller-identity", "--query", "Account", "--output", "text")
-    if identity.returncode != 0:
-        return skip("the credentials do not work: the session of the laboratory probably ended")
-    account = env.get("AWS_ACCOUNT_ID", "")
-    if identity.stdout.strip() != account:
-        raise Misconfigured("The credentials belong to another account than AWS_ACCOUNT_ID.")
-    if not env.get("WEB_BUCKET"):
-        raise Misconfigured("The variable WEB_BUCKET is missing.")
-    # Without it the published web only shows a configuration error.
-    if not env.get("VITE_API_BASE_URL", "").startswith("https://"):
-        raise Misconfigured("The variable VITE_API_BASE_URL needs the https address of the API.")
-    bucket = run("s3api", "head-bucket", "--bucket", env["WEB_BUCKET"], "--expected-bucket-owner", account)
+    """The address of the API to publish the web, or None to leave the laboratory out."""
+    address = lab_address.find(env, run)
+    if address is None:
+        return None
+    bucket = run("s3api", "head-bucket", "--bucket", bucket_name(env),
+                 "--expected-bucket-owner", env.get("AWS_ACCOUNT_ID", ""))
     if bucket.returncode != 0:
-        raise Misconfigured("The bucket of WEB_BUCKET does not exist or the laboratory cannot use it.")
-    return True
-
-
-def skip(reason):
-    print(f"::warning::The web was not published: {reason}.")
-    return False
+        raise Misconfigured("The bucket of the web does not exist or the laboratory cannot use it: deploy "
+                            "the environment from mentorapredict-services first, or set WEB_BUCKET.")
+    return address
 
 
 def uploads(dist, bucket):
@@ -84,11 +71,9 @@ def upload(dist, bucket, run=aws):
 def main(command, env):
     try:
         if command == "check":
-            publish = "true" if check(env) else "false"
-            with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                output.write(f"publicar={publish}\n")
+            lab_address.write(env, lab_address.outputs(env, check(env)))
         elif command == "upload":
-            upload(DIST, env["WEB_BUCKET"])
+            upload(DIST, bucket_name(env))
         else:
             raise Misconfigured("Use: publish-web.py check|upload")
     except Misconfigured as problem:

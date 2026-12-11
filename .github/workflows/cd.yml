@@ -1,17 +1,18 @@
 name: CD · Web en S3
 
-# Publishes the web in the S3 bucket of each laboratory of QA (docs/infrastructure.md). Nothing is
-# published unless the checks of ci.yml pass on the same commit. Production has no publication yet.
+# Publishes the web in S3 (docs/infrastructure.md): from qa, in each laboratory of QA that is on; from
+# main, in the one of production. Nothing is published unless the checks of ci.yml pass on the commit.
 # The bucket is not created here: all the Terraform lives in mentorapredict-services.
 
 on:
   push:
-    branches: [qa]
+    branches: [qa, main]
     paths:
       - .github/workflows/ci.yml
       - .github/workflows/cd.yml
       - .github/actions/preparar-node/**
       - .github/scripts/publish-web.py
+      - .github/scripts/lab_address.py
       - web/**
       - packages/core/**
       - package.json
@@ -32,7 +33,7 @@ env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
 jobs:
-  # The merge into qa does not run ci.yml by itself, so it is called from here.
+  # The merge into qa or main does not run ci.yml by itself, so it is called from here.
   pruebas:
     name: 1 · Pruebas previas
     uses: ./.github/workflows/ci.yml
@@ -42,15 +43,15 @@ jobs:
   publicar:
     name: 2 · Publicar en el laboratorio ${{ matrix.lab }}
     needs: pruebas
-    if: github.ref == 'refs/heads/qa'
+    if: github.ref_name == 'qa' || github.ref_name == 'main'
     strategy:
       fail-fast: false
       matrix:
-        lab: [A, B, C]
+        lab: ${{ fromJSON(github.ref_name == 'main' && format('["{0}"]', vars.PRODUCTION_LAB || 'A') || '["A","B","C"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The environments of mentorapredict-services, with the same names, created in this repository.
-    environment: MOD-${{ matrix.lab }}-QA
+    environment: MOD-${{ matrix.lab }}-${{ github.ref_name == 'main' && 'PROD' || 'QA' }}
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -58,11 +59,11 @@ jobs:
       AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       PERMITIR_DESPLIEGUE_AWS: ${{ vars.PERMITIR_DESPLIEGUE_AWS }}
+      ENTORNO: ${{ github.ref_name == 'main' && 'prod' || 'qa' }}
+      LAB_REQUIRED: ${{ matrix.lab == (github.ref_name == 'main' && (vars.PRODUCTION_LAB || 'A') || (vars.APPS_LAB || 'A')) }}
+      # Only with a domain: the address of the API, the path of the web and the bucket are found.
+      API_URL: ${{ vars.API_URL }}
       WEB_BUCKET: ${{ vars.WEB_BUCKET }}
-      # Everything of a build is public: never a secret in a VITE_ variable.
-      VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
-      VITE_INSTITUTION_NAME: ${{ vars.VITE_INSTITUTION_NAME }}
-      # Path the web is published under; empty at the root of a site.
       WEB_BASE_PATH: ${{ vars.WEB_BASE_PATH }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,13 +73,18 @@ jobs:
         id: laboratorio
         run: python3 .github/scripts/publish-web.py check
       - uses: ./.github/actions/preparar-node
-        if: steps.laboratorio.outputs.publicar == 'true'
+        if: steps.laboratorio.outputs.ready == 'true'
       # Built for each laboratory: Vite writes its API address into the files.
       - name: Compilar la web
-        if: steps.laboratorio.outputs.publicar == 'true'
+        if: steps.laboratorio.outputs.ready == 'true'
+        # Everything of a build is public: never a secret in a VITE_ variable.
+        env:
+          VITE_API_BASE_URL: ${{ steps.laboratorio.outputs.api_url }}
+          VITE_INSTITUTION_NAME: ${{ github.ref_name == 'main' && vars.INSTITUTION_NAME_PROD || github.ref_name != 'main' && vars.INSTITUTION_NAME_QA || '' }}
+          WEB_BASE_PATH: ${{ steps.laboratorio.outputs.base_path }}
         run: pnpm --filter @mentorapredict/web build
       - name: Copiar la web al bucket
-        if: steps.laboratorio.outputs.publicar == 'true'
+        if: steps.laboratorio.outputs.ready == 'true'
         run: |
           python3 .github/scripts/publish-web.py upload
           echo "Web publicada en el laboratorio ${{ matrix.lab }}, commit \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
