@@ -24,12 +24,34 @@ Shared steps live in `.github/actions/`: `preparar-node` (Node, pnpm and depende
 | 1 · Detectar cambios | Always. It also runs the tests of the CI scripts | Yes |
 | 2 · Secretos y dependencias | Always | Secrets, yes. Vulnerable dependencies only warn |
 | 3 · ESLint | A package is affected | Yes |
-| 4 · Tipos, pruebas y compilación | A package is affected | Yes |
-| 5 · E2E | Pull request to `qa` or `main`, a change in the tests, or by hand | Yes |
-| 6 · APK de prueba (móvil) | Pull request to `qa` or `main` that changes the native side of the application | No |
+| 4 · Tipos y compilación | A package is affected | Yes |
+| 5 · Pruebas unitarias | A package is affected | Yes |
+| 6 · Pruebas funcionales | A package is affected | Yes |
+| 7 · Pruebas E2E | Pull request to `qa` or `main`, a change in the tests, or by hand | Yes |
+| 8 · APK de prueba (móvil) | Pull request to `qa` or `main` that changes the native side of the application | No |
 | Resultado de CI | Always | **Required by the branch rules**, with `commitlint` |
 
 Do not rename `Resultado de CI` or `commitlint` without changing the branch rules in GitHub.
+
+## Summary of a run
+
+The page of a CI run shows one report, written by the last job (`Resultado de CI`) with
+[`summarize-tests.py`](../.github/scripts/summarize-tests.py):
+
+| Section | Shows |
+| --- | --- |
+| Pruebas | Total, passed, failed and skipped tests of each level: unit, functional (screens) and end to end. The levels this CI does not run say why |
+| Por aplicación | Tests of each level by package, time, flaky tests and results reused from the cache |
+| Cobertura | Coverage of `packages/core` against its minimum |
+| Pruebas fallidas | The name of each failed test |
+| Trabajos | The result of every job, and why one was skipped |
+
+Jobs 5 and 6 run the scripts `test:unit` and `test:component` of each package. The functional tests of job 6
+are the component tests of the screens, in `*.test.tsx` files; every other test of Vitest or Jest is a unit test. A new package with tests
+needs those scripts, and the tests of the CI scripts check it.
+
+Jobs 5, 6 and 7 count their own tests from the log of Turborepo and leave the numbers in an artifact
+`resultados-*`. The report only informs: the last step of the job is the one that passes or fails.
 
 ## Vulnerable dependencies
 
