@@ -12,40 +12,41 @@ import { listarAulas } from './api'
 import { AulaCard } from './AulaCard'
 import { FailureNotice } from './FailureNotice'
 import { LoadingBlock } from './LoadingBlock'
-import { isUuid } from './validation'
+import { classroomIdFrom } from './validation'
 
 /** Opens a classroom whose link the teacher shared, for when the list is not available. */
-function OpenByCode() {
+function OpenByLink() {
   const navigate = useNavigate()
-  const [aulaId, setAulaId] = useState('')
+  const [value, setValue] = useState('')
   const [error, setError] = useState<string>()
   const input = useRef<HTMLInputElement>(null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const value = aulaId.trim()
-    if (!isUuid(value)) {
-      setError('Escriba el identificador del aula con formato UUID.')
+    const aulaId = classroomIdFrom(value)
+    if (!aulaId) {
+      setError('Pegue el enlace del aula o escriba su identificador UUID.')
       return input.current?.focus()
     }
     setError(undefined)
-    void navigate(value)
+    void navigate(aulaId)
   }
 
   return (
     <Card className="max-w-2xl p-6">
       <h2 className="mb-2 text-lg font-bold">Abrir un aula con su enlace</h2>
       <p className="mb-4 text-sm text-ink-soft">
-        Use el código UUID que aparece en el enlace del aula que le compartió su docente.
+        Pegue el enlace completo que le compartió su docente; también puede escribir solo el
+        identificador del aula.
       </p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-5">
         <TextField
           ref={input}
-          label="Identificador del aula"
-          hint="El código UUID que aparece en el enlace del aula."
+          label="Enlace o identificador del aula"
+          hint="Por ejemplo, https://…/aulas/11111111-1111-4111-8111-111111111111"
           error={error}
-          value={aulaId}
-          onChange={(event) => setAulaId(event.target.value)}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
           autoComplete="off"
           required
         />
@@ -76,11 +77,13 @@ export function EstudianteAulas() {
         <FailureNotice failure={result.failure} onRetry={reload} />
       )}
       {forbidden && (
-        <Alert tone="info" title="El servicio no entregó la lista de sus aulas">
+        <Alert tone="info" title="La lista de sus aulas aún no está disponible">
           <p>
-            La consulta de aulas para estudiantes todavía no está habilitada. Mientras tanto, puede
-            abrir un aula con el identificador que le compartió su docente.
+            El servicio de aulas todavía no permite que un estudiante consulte todas sus aulas. No
+            es un problema de sus datos: cuando esté habilitado, aquí aparecerán las aulas en las
+            que esté matriculado.
           </p>
+          <p>Mientras tanto, abra el aula con el enlace que le compartió su docente.</p>
         </Alert>
       )}
       {result?.ok && (
@@ -104,7 +107,7 @@ export function EstudianteAulas() {
           )}
         </section>
       )}
-      {forbidden && <OpenByCode />}
+      {forbidden && <OpenByLink />}
     </>
   )
 }

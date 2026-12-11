@@ -228,9 +228,14 @@ describe('student classrooms', () => {
     })
     await openAulas(fake, ['EST'])
 
-    expect(await screen.findByText('El servicio no entregó la lista de sus aulas')).toBeInTheDocument()
+    expect(
+      await screen.findByText('La lista de sus aulas aún no está disponible'),
+    ).toBeInTheDocument()
 
-    await userEvent.type(screen.getByLabelText('Identificador del aula'), AULA_A.id)
+    await userEvent.type(
+      screen.getByLabelText('Enlace o identificador del aula'),
+      `https://mentora.example/aulas/${AULA_A.id}`,
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Abrir aula' }))
 
     expect(await screen.findByRole('heading', { name: AULA_A.nombre })).toBeInTheDocument()
@@ -242,11 +247,13 @@ describe('student classrooms', () => {
     const fake = createFakeApi({ [LIST]: { status: 403 } })
     await openAulas(fake, ['EST'])
 
-    await userEvent.type(await screen.findByLabelText('Identificador del aula'), '123')
+    await userEvent.type(await screen.findByLabelText('Enlace o identificador del aula'), '123')
     await userEvent.click(screen.getByRole('button', { name: 'Abrir aula' }))
 
-    expect(screen.getByText('Escriba el identificador del aula con formato UUID.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Identificador del aula')).toHaveFocus()
+    expect(
+      screen.getByText('Pegue el enlace del aula o escriba su identificador UUID.'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Enlace o identificador del aula')).toHaveFocus()
     expect(fake.fetcher.mock.calls.filter(([, init]) => init?.method === 'GET')).toHaveLength(1)
   })
 

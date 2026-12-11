@@ -106,6 +106,40 @@ test('a teacher publishes an announcement', async ({ page }) => {
   await expectAccessible(page)
 })
 
+test('a student sees why the list is not available and opens the shared link', async ({
+  page,
+  pageErrors,
+}) => {
+  await page.route(`**/api/v1/aulas/${AULA.id}/anuncios`, (route) =>
+    route.fulfill({ json: [ANUNCIO] }),
+  )
+  await page.route(`**/api/v1/aulas/${AULA.id}/miembros`, (route) =>
+    route.fulfill({ json: [MEMBER] }),
+  )
+  await page.route(`**/api/v1/aulas/${AULA.id}`, (route) => route.fulfill({ json: AULA }))
+  await page.route('**/api/v1/aulas', (route) => route.fulfill({ status: 403 }))
+  await signIn(page, ['EST'])
+  await page.goto('/aulas')
+
+  await expect(page.getByText('La lista de sus aulas aún no está disponible')).toBeVisible()
+  await expect(page.getByText('No es un problema de sus datos', { exact: false })).toBeVisible()
+  await expectNoSideScroll(page)
+  await expectAccessible(page)
+
+  await page.getByLabel('Enlace o identificador del aula').fill(`/aulas/${AULA.id}`)
+  await page.getByRole('button', { name: 'Abrir aula' }).click()
+
+  await expect(page.getByRole('heading', { name: AULA.nombre, level: 1 })).toBeVisible()
+  await expectAccessible(page)
+
+  // The 403 is the expected answer of this scenario; the screen turns it into a readable notice.
+  pageErrors.splice(
+    0,
+    pageErrors.length,
+    ...pageErrors.filter((error) => !error.includes('status of 403')),
+  )
+})
+
 test('a student reads the announcements without the publish form', async ({ page }) => {
   await page.route(`**/api/v1/aulas/${AULA.id}/anuncios`, (route) =>
     route.fulfill({ json: [ANUNCIO] }),
