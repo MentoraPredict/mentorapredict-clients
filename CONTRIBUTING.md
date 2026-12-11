@@ -104,7 +104,8 @@ A breaking change adds `!` after the scope (`feat(grd)!: ...`) and `BREAKING CHA
 - **Title:** in English and with the same format as a commit: `type(scope): description`. The titles feed the automatic release notes.
 - **Target:** `dev`. Promotions go from `dev` to `qa` and from `qa` to `main`.
 - **Scope:** one PR to `dev` per Jira task, with all its subtasks. The key of the task goes in the branch name and in "Closes:", and "Changes" lists what each subtask changed. If only some subtasks are going to be merged, say which ones and do not close the task.
-- **Changes:** every PR explains the changes that were applied, in "Changes". Use bullet lists, subheadings, paragraphs or a mix; the title or the list of commits is not enough.
+- **Summary:** what the PR does, why, and what it leaves out, usually in one or two short paragraphs.
+- **Changes:** every PR explains the changes that were applied, in "Changes", with enough detail to understand them without opening the diff. Use bullet lists, subheadings, tables, paragraphs or a mix; the title or the list of commits is not enough.
 - **Template:** fill in every section that applies. Delete, with their heading, the sections that do not apply or have nothing to say: never leave a section with only "N/A" or "None". In the sections with options (Module, Type of change, Impact) keep only the selected option and delete the rest.
 - **Task:** write the key in "Closes: MPC-NN".
 - **Commits table:** in a work PR, fill in "Commits Included" with one row per commit: short ID, title, author and Jira subtask or task. The key is the one in the `Refs:` footer of the commit or, without it, the key of the branch. This command, run in your branch, prints the rows; the last column stays empty for commits without `Refs:`, so write the key of the task there:
@@ -113,6 +114,7 @@ A breaking change adds `!` after the scope (`feat(grd)!: ...`) and `BREAKING CHA
   git fetch origin
   git log --reverse --no-merges --format="| %h | %s | %an | %(trailers:key=Refs,valueonly,separator=%x2C ) |" origin/dev..HEAD
   ```
+- **Test evidence:** every PR fills in "Test evidence": what you ran by hand and the link to the summary of the CI run of the last commit (`.../actions/runs/<number>`), which has the result of every job and test. Add it when the checks have finished and update it if you push more commits.
 - **Public repository:** do not push secrets, AWS account IDs or real student data.
 
 ## 5. Review and merge
@@ -141,11 +143,28 @@ These are recommendations, not a form: each author applies the ones that fit the
 
 ## 6. Promotion between environments
 
-1. PR from `dev` to `qa`, titled `chore(release): promote dev to qa`.
+1. PR to `qa` titled `chore(release): promote dev to qa`, from a branch that starts at `qa` and merges `dev`:
+
+   ```bash
+   git fetch origin
+   git switch -c chore/MPC-123-infra-promote-to-qa origin/qa
+   git merge origin/dev
+   git push -u origin HEAD
+   ```
 2. PR from `qa` to `main`, titled `chore(release): promote qa to main`; the instructor approves it.
 3. In both PRs, fill in the table "PRs Included From Development or QA" with the PRs merged since the last promotion.
 
 The title of a promotion is **always the same**, without a version number: `chore(release)` does not publish by itself, and the version is calculated from the commits being promoted (see section 8). What changes in each promotion is the **body**: the Jira tasks that enter, the table of PRs merged since the last promotion, the summary of changes and, if there are any, the breaking changes. A breaking change is written in the body and in the commits with `!`, never in the title.
+
+**Why a promotion branch and not a PR straight from `dev`:** `qa` requires the branch of a PR to be up to date with it, and `dev` is protected, so it cannot be updated from the PR. That rule is what lets the CD publish without repeating the tests: what the CI checked is what gets merged. If another PR enters `qa` first, press **Update branch** in yours and wait for the CI again.
+
+### Promoting in slices
+
+When a promotion is too big to review at once (for example the first one, with hundreds of files), it can be split into slices, one PR each:
+
+- Each slice is a branch from the target branch (`qa` or `main`) with part of the files copied from the source branch. It must pass the pipeline by itself.
+- Slices use the type `chore`, so they do not create a tag, and a title that names the part, for example `chore(web): promote the web base to qa`. Only the last PR carries the official title: it is a branch from the target with `git merge origin/<source>`, so it shows only the files that were not promoted yet, and the history of both branches stays related.
+- In each slice, fill in "Provenance": the commit of the source branch the files were copied from and the differences from it, if any.
 
 ## 7. If something goes wrong
 
@@ -159,8 +178,8 @@ The title of a promotion is **always the same**, without a version number: `chor
 
 ## 8. Tags and releases
 
-Tags and releases are created automatically when a PR is merged into `qa` or `main`; you do not create them by hand.
+Tags and releases are created automatically by the CD, after what was merged into `qa` or `main` is published; you do not create them by hand. A run that fails creates none.
 
-- A merge into `qa` creates a release candidate tag `vX.Y.Z-rc.N` (pre-release).
-- A merge into `main` creates the stable tag `vX.Y.Z` and its GitHub Release with generated notes.
+- A publication of `qa` creates a release candidate tag `vX.Y.Z-rc.N` (pre-release).
+- A publication of `main` creates the stable tag `vX.Y.Z` and its GitHub Release with generated notes.
 - The version comes from your commits: `feat` raises the minor number; `fix`, `hotfix` and `perf` raise the patch number; a `!` after the type or a `BREAKING CHANGE:` footer is a breaking change. Commits of type `docs`, `style`, `refactor`, `test`, `build`, `ci` and `chore` do not create a release.

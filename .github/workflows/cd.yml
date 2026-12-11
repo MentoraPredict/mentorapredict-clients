@@ -1,0 +1,149 @@
+name: CD
+
+# Delivery of the applications (docs/ci.md): pre-production from qa, production from main.
+#   Aprobación (main) -> 1 Web · 2 Escritorio · 3 Móvil -> 4 Versión
+# The tests are not repeated here: the CI of the pull request runs them, and the rules of qa and main
+# require the branch to be up to date, so what was tested is what gets merged (CONTRIBUTING.md).
+# The tag and the GitHub Release are created only when the three publications ended well.
+# The bucket of the web is not created here: all the Terraform lives in mentorapredict-services.
+
+on:
+  push:
+    branches: [qa, main]
+    paths:
+      - .github/workflows/cd.yml
+      - .github/workflows/desktop-installer.yml
+      - .github/workflows/mobile-apk.yml
+      - .github/workflows/release-tags.yml
+      - .github/actions/**
+      - .github/scripts/app-version.sh
+      - .github/scripts/lab_address.py
+      - .github/scripts/publish-web.py
+      - .github/scripts/release-tag.sh
+      - web/**
+      - desktop/**
+      - mobile/**
+      - packages/core/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .nvmrc
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A publication is never cancelled halfway.
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+jobs:
+  # The publications wait for the reviewers of MOD-<lab>-PROD only if that environment has them.
+  aprobacion:
+    name: Producción pide aprobación
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Exigir revisores en el ambiente de producción
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ENVIRONMENT_NAME: MOD-${{ vars.PRODUCTION_LAB || 'A' }}-PROD
+        run: |
+          reviewers="$(gh api "repos/$REPO/environments/$ENVIRONMENT_NAME" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')"
+          if [ "$reviewers" = 0 ]; then
+            echo "::error::Agregue revisores obligatorios al ambiente $ENVIRONMENT_NAME: producción no se publica sin aprobación."
+            exit 1
+          fi
+
+  web:
+    name: 1 · Web en el laboratorio ${{ matrix.lab }}
+    needs: aprobacion
+    # aprobacion is skipped on qa.
+    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: ${{ fromJSON(github.ref_name == 'main' && format('["{0}"]', vars.PRODUCTION_LAB || 'A') || '["A","B","C"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The environments of mentorapredict-services, with the same names, created in this repository.
+    environment: MOD-${{ matrix.lab }}-${{ github.ref_name == 'main' && 'PROD' || 'QA' }}
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      PERMITIR_DESPLIEGUE_AWS: ${{ vars.PERMITIR_DESPLIEGUE_AWS }}
+      ENTORNO: ${{ github.ref_name == 'main' && 'prod' || 'qa' }}
+      LAB_REQUIRED: ${{ matrix.lab == (github.ref_name == 'main' && (vars.PRODUCTION_LAB || 'A') || (vars.APPS_LAB || 'A')) }}
+      # Only with a domain: the address of the API, the path of the web and the bucket are found.
+      API_URL: ${{ vars.API_URL }}
+      WEB_BUCKET: ${{ vars.WEB_BUCKET }}
+      WEB_BASE_PATH: ${{ vars.WEB_BASE_PATH }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comprobar si el laboratorio recibe la web
+        id: laboratorio
+        run: python3 .github/scripts/publish-web.py check
+      - uses: ./.github/actions/preparar-node
+        if: steps.laboratorio.outputs.ready == 'true'
+      # Built for each laboratory: Vite writes its API address into the files.
+      - name: Compilar la web
+        if: steps.laboratorio.outputs.ready == 'true'
+        # Everything of a build is public: never a secret in a VITE_ variable.
+        env:
+          VITE_API_BASE_URL: ${{ steps.laboratorio.outputs.api_url }}
+          VITE_INSTITUTION_NAME: ${{ github.ref_name == 'main' && vars.INSTITUTION_NAME_PROD || github.ref_name != 'main' && vars.INSTITUTION_NAME_QA || '' }}
+          WEB_BASE_PATH: ${{ steps.laboratorio.outputs.base_path }}
+        run: pnpm --filter @mentorapredict/web build
+      - name: Copiar la web al bucket
+        if: steps.laboratorio.outputs.ready == 'true'
+        run: |
+          python3 .github/scripts/publish-web.py upload
+      - name: Comprobar que la web abre
+        if: steps.laboratorio.outputs.ready == 'true'
+        env:
+          PUBLISHED_API_URL: ${{ steps.laboratorio.outputs.api_url }}
+          WEB_BASE_PATH: ${{ steps.laboratorio.outputs.base_path }}
+        run: python3 .github/scripts/publish-web.py verify
+
+  escritorio:
+    name: 2 · Escritorio
+    needs: aprobacion
+    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
+    uses: ./.github/workflows/desktop-installer.yml
+    # Without this the secrets of the environments reach the called workflow empty.
+    secrets: inherit
+
+  movil:
+    name: 3 · Móvil
+    needs: aprobacion
+    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
+    uses: ./.github/workflows/mobile-apk.yml
+    with:
+      firmado: true
+    secrets: inherit
+
+  # The candidate of qa, or the version of main (release-tags.yml).
+  version:
+    name: 4 · Versión
+    needs: [web, escritorio, movil]
+    if: >-
+      !cancelled() && needs.web.result == 'success' && needs.escritorio.result == 'success' &&
+      needs.movil.result == 'success'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-tags.yml
