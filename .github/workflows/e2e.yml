@@ -39,12 +39,23 @@ jobs:
         # One application at a time: each one compiles and starts its own server.
         run: |
           set -o pipefail
-          pnpm exec turbo run e2e --concurrency=1 $FILTROS --log-prefix=task --log-order=grouped 2>&1             | tee "$RUNNER_TEMP/e2e.log"
-      - name: Resumir las pruebas
+          pnpm exec turbo run e2e --concurrency=1 $FILTROS --log-prefix=task --log-order=grouped 2>&1 \
+            | tee "$RUNNER_TEMP/e2e.log"
+      - name: Contar las pruebas
         if: always()
         continue-on-error: true
         run: |
-          python3 .github/scripts/summarize-tests.py "$RUNNER_TEMP/e2e.log"             "Pruebas de navegador (E2E y accesibilidad)" >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/summarize-tests.py collect e2e \
+            "$RUNNER_TEMP/e2e.log" "$RUNNER_TEMP/resumen-pruebas.json"
+      - name: Guardar el conteo para el resumen
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-e2e
+          path: ${{ runner.temp }}/resumen-pruebas.json
+          retention-days: 7
+          overwrite: true
       - name: Guardar el reporte si algo falla
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
