@@ -29,6 +29,15 @@
       "inputs": ["$TURBO_DEFAULT$", "!**/README.md"],
       "outputs": ["coverage/**"]
     },
+    "test:unit": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/README.md"],
+      "outputs": ["coverage/**"]
+    },
+    "test:component": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/README.md"]
+    },
     "dev": {
       "cache": false,
       "persistent": true

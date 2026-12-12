@@ -2,7 +2,8 @@ name: CI
 
 # Checks of every change (DOC-A-INF-07, DOC-CAL-03). Only the applications that the change affects
 # are checked (.github/scripts/detect-changes.py). See docs/ci.md.
-#   1 Cambios · 2 Seguridad -> 3 ESLint · 4 Tipos, pruebas y compilación -> 5 E2E · 6 APK -> Resultado
+#   1 Cambios · 2 Seguridad -> 3 ESLint · 4 Tipos · 5 Unitarias · 6 Funcionales
+#   -> 7 E2E · 8 APK -> Resultado
 # It also runs on dev: a pull request can only reuse the caches saved by its base branch.
 # "Resultado de CI" is the check that the branch rules require: do not rename it.
 
@@ -12,7 +13,7 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
-  # Other workflows run these checks before publishing (mobile-apk.yml).
+  # Reusable: another workflow can run these checks for one package.
   workflow_call:
     inputs:
       alcance:
@@ -114,8 +115,8 @@ jobs:
         # Unquoted on purpose: one argument per filter.
         run: pnpm exec turbo run lint $FILTROS
 
-  verificar:
-    name: 4 · Tipos, pruebas y compilación
+  tipos:
+    name: 4 · Tipos y compilación
     needs: cambios
     if: needs.cambios.outputs.hay == 'true'
     runs-on: ubuntu-latest
@@ -125,23 +126,108 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/preparar-node
-      # Turborepo skips the tasks whose inputs did not change; Jest reuses the files it compiled.
+      - name: Recuperar los resultados de ejecuciones anteriores
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: tipos-${{ runner.os }}-${{ github.sha }}
+          restore-keys: tipos-${{ runner.os }}-
+      - name: Revisar tipos y compilar
+        env:
+          FILTROS: ${{ needs.cambios.outputs.filtros }}
+        run: pnpm exec turbo run typecheck build $FILTROS --continue=dependencies-successful
+
+  unitarias:
+    name: 5 · Pruebas unitarias
+    needs: cambios
+    if: needs.cambios.outputs.hay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar-node
       - name: Recuperar los resultados de ejecuciones anteriores
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .turbo/cache
             mobile/node_modules/.cache/jest
-          key: tareas-${{ runner.os }}-${{ github.sha }}
-          restore-keys: tareas-${{ runner.os }}-
-      - name: Revisar tipos, ejecutar pruebas y compilar
+          key: unitarias-${{ runner.os }}-${{ github.sha }}
+          restore-keys: unitarias-${{ runner.os }}-
+      - name: Ejecutar las pruebas unitarias
         env:
           FILTROS: ${{ needs.cambios.outputs.filtros }}
-        run: pnpm exec turbo run typecheck test build $FILTROS
+        # The log is kept to count the tests; pipefail keeps the result of the tasks. After a failure
+        # the other packages still run, so the summary shows every failure at once.
+        run: |
+          set -o pipefail
+          pnpm exec turbo run test:unit $FILTROS --continue=dependencies-successful \
+            --log-prefix=task --log-order=grouped 2>&1 | tee "$RUNNER_TEMP/pruebas.log"
+      - name: Contar las pruebas
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 .github/scripts/summarize-tests.py collect unitarias \
+            "$RUNNER_TEMP/pruebas.log" "$RUNNER_TEMP/resumen-pruebas.json"
+      - name: Guardar el conteo para el resumen
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-unitarias
+          path: ${{ runner.temp }}/resumen-pruebas.json
+          retention-days: 7
+          overwrite: true
+
+  componentes:
+    name: 6 · Pruebas funcionales
+    needs: cambios
+    if: needs.cambios.outputs.hay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/preparar-node
+      - name: Recuperar los resultados de ejecuciones anteriores
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .turbo/cache
+            mobile/node_modules/.cache/jest
+          key: componentes-${{ runner.os }}-${{ github.sha }}
+          restore-keys: componentes-${{ runner.os }}-
+      - name: Ejecutar las pruebas funcionales de las pantallas
+        env:
+          FILTROS: ${{ needs.cambios.outputs.filtros }}
+        # The log is kept to count the tests; pipefail keeps the result of the tasks. After a failure
+        # the other packages still run, so the summary shows every failure at once.
+        run: |
+          set -o pipefail
+          pnpm exec turbo run test:component $FILTROS --continue=dependencies-successful \
+            --log-prefix=task --log-order=grouped 2>&1 | tee "$RUNNER_TEMP/pruebas.log"
+      - name: Contar las pruebas
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 .github/scripts/summarize-tests.py collect componentes \
+            "$RUNNER_TEMP/pruebas.log" "$RUNNER_TEMP/resumen-pruebas.json"
+      - name: Guardar el conteo para el resumen
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-componentes
+          path: ${{ runner.temp }}/resumen-pruebas.json
+          retention-days: 7
+          overwrite: true
 
   e2e:
-    name: 5 · E2E
-    needs: [cambios, lint, verificar]
+    name: 7 · Pruebas E2E
+    needs: [cambios, lint, tipos, unitarias, componentes]
     if: needs.cambios.outputs.e2e == 'true'
     uses: ./.github/workflows/e2e.yml
     with:
@@ -149,8 +235,8 @@ jobs:
 
   # Only in pull requests to qa or main (detect-changes.py).
   apk:
-    name: 6 · APK de prueba (móvil)
-    needs: [cambios, secretos, lint, verificar]
+    name: 8 · APK de prueba (móvil)
+    needs: [cambios, secretos, lint, tipos, unitarias, componentes]
     if: needs.cambios.outputs.apk == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -175,33 +261,46 @@ jobs:
     name: Resultado de CI
     if: always()
     # The test APK is informative: it does not block the merge.
-    needs: [cambios, secretos, lint, verificar, e2e]
+    needs: [cambios, secretos, lint, tipos, unitarias, componentes, e2e]
     runs-on: ubuntu-latest
+    env:
+      CAMBIOS: ${{ needs.cambios.result }}
+      SECRETOS: ${{ needs.secretos.result }}
+      LINT: ${{ needs.lint.result }}
+      TIPOS: ${{ needs.tipos.result }}
+      UNITARIAS: ${{ needs.unitarias.result }}
+      COMPONENTES: ${{ needs.componentes.result }}
+      E2E: ${{ needs.e2e.result }}
+      PAQUETES: ${{ needs.cambios.outputs.paquetes }}
+      HAY: ${{ needs.cambios.outputs.hay }}
+      HAY_E2E: ${{ needs.cambios.outputs.e2e }}
+      APK: ${{ needs.cambios.outputs.apk }}
     steps:
-      - name: Verificar el resultado
-        env:
-          CAMBIOS: ${{ needs.cambios.result }}
-          SECRETOS: ${{ needs.secretos.result }}
-          LINT: ${{ needs.lint.result }}
-          VERIFICAR: ${{ needs.verificar.result }}
-          E2E: ${{ needs.e2e.result }}
-          PAQUETES: ${{ needs.cambios.outputs.paquetes }}
-          HAY: ${{ needs.cambios.outputs.hay }}
-          HAY_E2E: ${{ needs.cambios.outputs.e2e }}
+      # The summary only informs: if it cannot be written, the check below still decides.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Recuperar los conteos de las pruebas
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: resultados-*
+          path: ${{ runner.temp }}/resultados
+      - name: Escribir el resumen
+        continue-on-error: true
         run: |
-          {
-            echo '## Resumen de CI'
-            printf -- '- Paquetes afectados: `%s`\n' "${PAQUETES:-no disponibles}"
-            printf -- '- Detección de cambios: `%s`\n' "$CAMBIOS"
-            printf -- '- Secretos y dependencias: `%s`\n' "$SECRETOS"
-            printf -- '- ESLint: `%s`\n' "$LINT"
-            printf -- '- Tipos, pruebas y compilación: `%s`\n' "$VERIFICAR"
-            printf -- '- E2E: `%s`\n' "$E2E"
-          } >> "$GITHUB_STEP_SUMMARY"
-          # A job may only be skipped when the change does not need it.
+          python3 .github/scripts/summarize-tests.py report "$RUNNER_TEMP/resultados" \
+            >> "$GITHUB_STEP_SUMMARY"
+      # A job may only be skipped when the change does not need it.
+      - name: Verificar el resultado
+        run: |
           esperado() { if [ "$1" = true ]; then echo success; else echo skipped; fi; }
           test "$CAMBIOS" = success
           test "$SECRETOS" = success
           test "$LINT" = "$(esperado "$HAY")"
-          test "$VERIFICAR" = "$(esperado "$HAY")"
+          test "$TIPOS" = "$(esperado "$HAY")"
+          test "$UNITARIAS" = "$(esperado "$HAY")"
+          test "$COMPONENTES" = "$(esperado "$HAY")"
           test "$E2E" = "$(esperado "$HAY_E2E")"
