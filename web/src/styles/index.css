@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+@source '../../features';
+
+/* Semantic tokens of DOC-UXD-03 (light theme). Components never use raw colors. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ink: #1a1f2b;
+  --color-ink-soft: #475066;
+  --color-canvas: #f3f5f9;
+  --color-sheet: #ffffff;
+  --color-line: #d9dee8;
+  --color-control: #6b7385;
+  --color-brand: #1d4ed8;
+  --color-brand-soft: #eff4ff;
+  --color-on-brand: #ffffff;
+  --color-success: #15803d;
+  --color-success-soft: #e8f6ed;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3e2;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fdecec;
+  --color-info: #0369a1;
+  --color-info-soft: #e7f4fb;
+  /* Brand identity, only for the logo and decoration. */
+  --color-logo-navy: #103961;
+  --color-logo-teal: #02adb0;
+
+  /* System fonts: no font downloads. */
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+
+  --radius-*: initial;
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+  --radius-full: 9999px;
+
+  /* Breakpoints of DOC-UXD-03. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1200px;
+}
+
+/*
+ * Breadcrumbs as chained arrows. The link is not clipped, so its focus outline stays whole: the
+ * arrow is the box inside it.
+ */
+@layer components {
+  .crumbs {
+    --tip: 9px;
+    display: flex;
+    min-width: 0;
+    font-size: 0.75rem;
+  }
+  .crumbs li {
+    display: flex;
+  }
+  .crumbs li + li {
+    margin-left: calc(2px - var(--tip));
+  }
+  .crumbs li > * {
+    display: flex;
+    min-width: 0;
+  }
+  .crumbs li > * > * {
+    display: block;
+    height: 1.75rem;
+    line-height: 1.75rem;
+    padding: 0 calc(var(--tip) + 5px) 0 calc(var(--tip) + 7px);
+    white-space: nowrap;
+    background: var(--color-line);
+    color: var(--color-ink);
+    clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%, var(--tip) 50%);
+  }
+  .crumbs li:first-child > * > * {
+    display: flex;
+    align-items: center;
+    padding-left: 9px;
+    border-radius: var(--radius-control) 0 0 var(--radius-control);
+    clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%);
+  }
+  .crumbs a:hover > * {
+    background: var(--color-brand-soft);
+    color: var(--color-brand);
+  }
+  .crumbs [aria-current='page'] > * {
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-weight: 600;
+  }
+}
+
+/*
+ * Colour of the active role. It only marks the stripes of the header and the role label with its
+ * icon. Buttons, links and focus keep the brand colour, so an action never looks different from one
+ * role to another.
+ */
+@theme inline {
+  --color-role: var(--role);
+  --color-role-soft: var(--role-soft);
+}
+
+@layer base {
+  [data-role='ADM'] { --role: #103961; --role-soft: #eaf1ff; }
+  [data-role='AUT'] { --role: #4338ca; --role-soft: #eef2ff; }
+  [data-role='SEC'] { --role: #0369a1; --role-soft: #e0f2fe; }
+  [data-role='INS'] { --role: #475569; --role-soft: #f1f5f9; }
+  [data-role='DOC'] { --role: #0b7a7b; --role-soft: #e6f6f6; }
+  [data-role='EST'] { --role: #1d4ed8; --role-soft: #eff6ff; }
+  [data-role='REP'] { --role: #047857; --role-soft: #ecfdf5; }
+  [data-role='DEC'] { --role: #7e22ce; --role-soft: #faf5ff; }
+  [data-role='FIN'] { --role: #a16207; --role-soft: #fefce8; }
+  [data-role='CTE'] { --role: #9a3412; --role-soft: #fff7ed; }
+  [data-role='CUSTOM'] { --role: #3f3f46; --role-soft: #f4f4f5; }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.25;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* The fixed bars must not hide the focused element (WCAG 2.4.11). */
+  html {
+    scroll-padding-block: 5rem;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
