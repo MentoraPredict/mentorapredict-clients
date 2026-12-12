@@ -10,7 +10,9 @@
     "build": "expo export --platform android --output-dir dist",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "test:unit": "jest --testPathPattern \"\\.test\\.ts$\"",
+    "test:component": "jest --testPathPattern \"\\.test\\.tsx$\""
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
