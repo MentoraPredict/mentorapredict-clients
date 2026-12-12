@@ -1,0 +1,71 @@
+import { useCallback, useState } from 'react'
+import { useApi } from '@/api/apiContext'
+import { useQuery } from '@/api/useQuery'
+import { Card } from '@/components/atoms/Card'
+import { PageHeader } from '@/components/molecules/PageHeader'
+import { SelectField } from '@/components/molecules/SelectField'
+import { usePageTitle } from '@/pages/usePageTitle'
+import { FailureNotice } from '../classrooms/FailureNotice'
+import { LoadingBlock } from '../classrooms/LoadingBlock'
+import { listarAulas } from '../classrooms/api'
+import { RollCallPanel } from './RollCallPanel'
+
+export function TeacherAttendance() {
+  usePageTitle('Asistencia')
+  const api = useApi()
+  const load = useCallback(() => listarAulas(api), [api])
+  const { result, reload } = useQuery(load)
+  const [aulaId, setAulaId] = useState('')
+  const aulas = result?.ok
+    ? result.data
+        .filter((aula) => aula.estado === 'ACTIVA')
+        .sort((left, right) => left.nombre.localeCompare(right.nombre, 'es'))
+    : []
+  const selected = aulas.find((aula) => aula.id === aulaId) ?? null
+
+  return (
+    <>
+      <PageHeader
+        title="Asistencia"
+        lead="Seleccione un aula y la fecha, revise a sus estudiantes y guarde el pase de lista."
+      />
+      {!result && <LoadingBlock label="Cargando sus aulas…" />}
+      {result && !result.ok && (
+        <FailureNotice
+          failure={result.failure}
+          title="No se pudieron cargar sus aulas"
+          body="Revise su conexión y vuelva a intentar. Sin la lista de aulas no se puede elegir dónde pasar lista."
+          onRetry={reload}
+        />
+      )}
+      {result?.ok && aulas.length === 0 && (
+        <Card className="p-6 text-ink-soft">
+          No tiene aulas activas para pasar lista. Cuando la institución le asigne un aula, aparecerá aquí.
+        </Card>
+      )}
+      {result?.ok && aulas.length > 0 && (
+        <Card className="p-6">
+          <SelectField
+            label="Aula"
+            hint="Solo aparecen las aulas activas que tiene asignadas."
+            value={aulaId}
+            onChange={(event) => setAulaId(event.target.value)}
+          >
+            <option value="">Seleccione un aula</option>
+            {aulas.map((aula) => (
+              <option key={aula.id} value={aula.id}>
+                {aula.nombre} · {aula.codigo}
+              </option>
+            ))}
+          </SelectField>
+        </Card>
+      )}
+      {result?.ok && aulas.length > 0 && !selected && (
+        <Card className="p-6 text-ink-soft">
+          Elija un aula para cargar a sus estudiantes y registrar la asistencia.
+        </Card>
+      )}
+      {selected && <RollCallPanel key={selected.id} aula={selected} />}
+    </>
+  )
+}

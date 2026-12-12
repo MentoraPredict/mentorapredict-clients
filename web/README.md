@@ -117,6 +117,8 @@ The service serves one installation, and its tokens grant the roles it keeps for
 | Classroom | `/aulas/{aulaId}` | MPC-421, MPC-425 | `GET /v1/aulas/{aulaId}`, `POST /v1/aulas/{aulaId}/cierre` |
 | Members | `/aulas/{aulaId}` | MPC-421, MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/miembros`, `DELETE /v1/aulas/{aulaId}/miembros/{estudianteId}` |
 | Announcements | `/aulas/{aulaId}` | MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/anuncios` |
+| Attendance (teacher) | `/asistencia` | MPC-426 | `GET /v1/paralelos/{aulaId}/asistencias`, `POST /v1/pases-de-lista`, `GET /v1/pases-de-lista/{paseId}` |
+| Attendance (student) | `/asistencia` | MPC-426 | `GET /v1/asistencias?estudianteId={sub}` |
 
 A teacher manages their classrooms, students and announcements. A student sees the classrooms
 that `GET /v1/aulas` returns for their session and reads the members and announcements of each
@@ -126,10 +128,23 @@ instead of inventing a list. Creating a classroom and publishing an announcement
 `Idempotency-Key`, kept across a retry so the service returns the first record instead of a
 duplicate. Pinned announcements appear first and the screen keeps that order.
 
+A teacher chooses one of their active classrooms and a class date, marks each student with a radio
+group and saves once. The request reuses a client record identifier per classroom, date and student
+and a stable `Idempotency-Key` derived from the payload, so a retry after a lost answer returns the
+first session instead of creating another one. The browser never sends the recorded time: the
+screen shows the server time in `America/Guayaquil`.
+
+The AUL facade registers the roll call atomically and does not publish a route to list, open or
+close sessions. The screen therefore reads the session of the selected date from its records and
+keeps it read-only; it explains that closing is not available instead of calling the internal ATT
+route. A student reads only the records of their own `claims.sub`, with a cursor and a "Cargar más"
+button. A representative sees a notice because no AUL route lists their linked students.
+
 Start `classroom-service` on port 8090 and run the web development server. Vite forwards
-`/api/v1/aulas` to it; the rest of `/api` still goes to `identity-service`. The optional
-`CLASSROOM_PROXY_TARGET` variable changes that destination. The classroom contract types are also
-**temporary and written by hand** until `scripts/generate-api.mjs` can generate them.
+`/api/v1/aulas`, `/api/v1/paralelos`, `/api/v1/pases-de-lista` and `/api/v1/asistencias` to it; the
+rest of `/api` still goes to `identity-service`. The optional `CLASSROOM_PROXY_TARGET` variable
+changes that destination. The classroom contract types are also **temporary and written by hand**
+until `scripts/generate-api.mjs` can generate them.
 
 ## Structure
 
