@@ -19,6 +19,12 @@ e2e-results/
 npm-debug.log*
 pnpm-debug.log*
 
+# Only pnpm locks are tracked
+package-lock.json
+
+# Local working notes
+/guia-frontend.md
+
 # IDEs
 .idea/
 .vscode/

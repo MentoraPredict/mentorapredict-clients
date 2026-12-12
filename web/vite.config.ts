@@ -20,6 +20,18 @@ export default defineConfig(({ mode }) => {
       target: classrooms,
       rewrite: (path: string) => path.replace(/^\/api/, ''),
     },
+    '/api/v1/paralelos': {
+      target: classrooms,
+      rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
+    '/api/v1/pases-de-lista': {
+      target: classrooms,
+      rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
+    '/api/v1/asistencias': {
+      target: classrooms,
+      rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
     '/api/v1/modules': toTenant,
     '/api/v1/module-settings': toTenant,
     '/api/v1/institution': toTenant,

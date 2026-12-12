@@ -22,7 +22,7 @@ export const moduleCSections = [
     icon: BookOpen,
     page: lazy(() => import('./classrooms/AulasPage')),
   },
-  { id: 'attendance', path: 'asistencia', label: 'Asistencia', description: 'Registro y consulta de asistencia.', icon: CalendarCheck },
+  { id: 'attendance', path: 'asistencia', label: 'Asistencia', description: 'Registro y consulta de asistencia.', icon: CalendarCheck, page: lazy(() => import('./attendance/AttendancePage')) },
   { id: 'grades', path: 'calificaciones', label: 'Calificaciones', description: 'Registro de calificaciones.', icon: NotebookPen },
   { id: 'my-grades', path: 'mis-calificaciones', label: 'Mis calificaciones', description: 'Consulta de sus calificaciones.', icon: Table2 },
   { id: 'tardiness', path: 'faltas-y-atrasos', label: 'Faltas y atrasos', description: 'Registro de faltas y atrasos.', icon: Clock },
