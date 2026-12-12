@@ -8,9 +8,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
-    "test:unit": "vitest run --exclude \"**/*.test.tsx\""
+    "test:unit": "vitest run --exclude \"**/*.test.tsx\"",
+    "test:component": "vitest run .test.tsx",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@mentorapredict/core": "workspace:*",
