@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="217 219 600 600" width="600" height="600" role="img" aria-label="MentoraPredict">
+  <defs>
+    <linearGradient id="legs" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4e7d" />
+      <stop offset="1" stop-color="#10375c" />
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="241" y1="0" x2="793" y2="0">
+      <stop offset="0" stop-color="#316694" />
+      <stop offset="0.5" stop-color="#123a62" />
+      <stop offset="1" stop-color="#1b4874" />
+    </linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#31c2aa" />
+      <stop offset="0.5" stop-color="#18b2bb" />
+      <stop offset="1" stop-color="#1b8cb0" />
+    </linearGradient>
+    <linearGradient id="bar-low" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0eb2d4" />
+      <stop offset="1" stop-color="#0686c1" />
+    </linearGradient>
+    <linearGradient id="bar-middle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#10c5d3" />
+      <stop offset="1" stop-color="#0487c3" />
+    </linearGradient>
+    <linearGradient id="bar-high" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3dd0ac" />
+      <stop offset="1" stop-color="#10999f" />
+    </linearGradient>
+  </defs>
+  <circle cx="517" cy="297" r="78" fill="url(#head)" />
+  <path fill="url(#legs)" d="M241 375C241 345 258 323 286 323C297 323 307 326 316 333L500 466Q517 478 534 466L718 333C727 326 737 323 748 323C776 323 793 345 793 375V735C793 783 756 817 705 817V472Q705 452 688 463L536 562Q517 574 498 562L346 463Q329 452 329 472V817C278 817 241 783 241 735Z" />
+  <path fill="url(#fold)" d="M241 375C241 345 258 323 286 323C297 323 307 326 316 333L500 466Q517 478 534 466L718 333C727 326 737 323 748 323C776 323 793 345 793 375V395L536 562Q517 574 498 562L241 395Z" />
+  <rect x="410.5" y="719" width="53" height="99" rx="26.5" fill="url(#bar-low)" />
+  <rect x="490.5" y="659" width="53" height="159" rx="26.5" fill="url(#bar-middle)" />
+  <rect x="570.5" y="600" width="53" height="218" rx="26.5" fill="url(#bar-high)" />
+</svg>
