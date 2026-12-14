@@ -12,7 +12,7 @@ export const ROLE_NAVIGATION: Record<BaseRole, RoleNavigation> = {
   SEC: { sections: ['home', 'enrollment', 'documents', 'help'] },
   INS: { sections: ['home', 'tardiness', 'justifications', 'referrals', 'help'] },
   DOC: { sections: ['home', 'classrooms', 'attendance', 'grades', 'announcements', 'help'] },
-  EST: { sections: ['home', 'classrooms', 'my-grades', 'notices', 'ask-help', 'help'] },
+  EST: { sections: ['home', 'classrooms', 'attendance', 'my-grades', 'notices', 'ask-help', 'help'] },
   REP: { sections: ['home', 'family', 'report-card', 'attendance', 'messages', 'help'] },
   DEC: { sections: ['home', 'inbox', 'cases', 'agenda', 'messages', 'help'] },
   FIN: { sections: ['home', 'fee-concepts', 'obligations', 'payments', 'reconciliation', 'receipts', 'help'] },
