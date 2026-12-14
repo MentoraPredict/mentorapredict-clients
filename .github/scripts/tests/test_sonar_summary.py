@@ -17,6 +17,13 @@ class SonarSummaryTest(unittest.TestCase):
 
         self.assertIn(f"sonar.projectKey={summary.PROJECT}\n", properties)
 
+    def test_the_scanner_works_in_the_repository_where_the_summary_reads(self):
+        workflow = (ROOT / ".github/workflows/sast.yml").read_text(encoding="utf-8")
+
+        # The folder of the image cannot be written by the user of the runner, and dies with it.
+        self.assertIn("--env SCANNER_WORKDIR_PATH=/usr/src/.scannerwork ", workflow)
+        self.assertIn("-f .scannerwork/report-task.txt", workflow)
+
     def test_shows_which_condition_of_the_gate_failed(self):
         text = summary.table({"status": "ERROR", "conditions": [
             {"metricKey": "new_vulnerabilities", "status": "ERROR", "actualValue": "1", "errorThreshold": "0"}]},
