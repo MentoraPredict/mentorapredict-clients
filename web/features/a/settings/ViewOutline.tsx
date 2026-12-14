@@ -39,6 +39,51 @@ interface OutlineProps {
   onEdit: (edit: Edit) => void
 }
 
+/** What can be done to one element of the view. */
+function RowActions({
+  row,
+  onMove,
+  onHide,
+  onRename,
+  onStyle,
+  onRemove,
+}: {
+  row: OutlineRow
+  onMove: (step: -1 | 1) => void
+  onHide: () => void
+  onRename: () => void
+  onStyle: () => void
+  onRemove: () => void
+}) {
+  const Visibility = row.invisible ? Eye : EyeOff
+  return (
+    <div className="flex items-center gap-1">
+      <IconButton label={`Subir «${row.label}»`} disabled={row.index === 0} onClick={() => onMove(-1)}>
+        <ArrowUp className="size-4" aria-hidden="true" />
+      </IconButton>
+      <IconButton label={`Bajar «${row.label}»`} disabled={row.index === row.count - 1} onClick={() => onMove(1)}>
+        <ArrowDown className="size-4" aria-hidden="true" />
+      </IconButton>
+      <IconButton label={`${row.invisible ? 'Mostrar' : 'Ocultar'} «${row.label}»`} onClick={onHide}>
+        <Visibility className="size-4" aria-hidden="true" />
+      </IconButton>
+      {row.kind !== 'widget' && (
+        <IconButton label={`Renombrar «${row.label}»`} onClick={onRename}>
+          <Pencil className="size-4" aria-hidden="true" />
+        </IconButton>
+      )}
+      {row.kind !== 'tab' && (
+        <IconButton label={`Estilo de «${row.label}»`} onClick={onStyle}>
+          <Paintbrush className="size-4" aria-hidden="true" />
+        </IconButton>
+      )}
+      <IconButton tone="danger" label={`Quitar «${row.label}»`} onClick={onRemove}>
+        <Trash2 className="size-4" aria-hidden="true" />
+      </IconButton>
+    </div>
+  )
+}
+
 /**
  * The elements of a view in a simple list, with what can be done to each: move it, hide it, rename it, style it,
  * remove it. It is the easy way to write the changes: each action adds a change to the draft of the editor
@@ -151,45 +196,20 @@ export function ViewOutline({ view, fields, onEdit }: OutlineProps) {
                   </div>
                 </td>
                 <td className="px-4 py-2">
-                  <div className="flex items-center gap-1">
-                    <IconButton label={`Subir «${row.label}»`} disabled={row.index === 0} onClick={() => apply(moveEdit(view, rows, row.id, -1))}>
-                      <ArrowUp className="size-4" aria-hidden="true" />
-                    </IconButton>
-                    <IconButton label={`Bajar «${row.label}»`} disabled={row.index === row.count - 1} onClick={() => apply(moveEdit(view, rows, row.id, 1))}>
-                      <ArrowDown className="size-4" aria-hidden="true" />
-                    </IconButton>
-                    <IconButton
-                      label={`${row.invisible ? 'Mostrar' : 'Ocultar'} «${row.label}»`}
-                      onClick={() => apply(hideEdit(view.id, row, !row.invisible))}
-                    >
-                      {row.invisible ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
-                    </IconButton>
-                    {row.kind !== 'widget' && (
-                      <IconButton
-                        label={`Renombrar «${row.label}»`}
-                        onClick={() => {
-                          setStyling(null)
-                          setRenaming({ id: row.id, value: row.label })
-                        }}
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </IconButton>
-                    )}
-                    {row.kind !== 'tab' && (
-                      <IconButton
-                        label={`Estilo de «${row.label}»`}
-                        onClick={() => {
-                          setRenaming(null)
-                          setStyling(row.id)
-                        }}
-                      >
-                        <Paintbrush className="size-4" aria-hidden="true" />
-                      </IconButton>
-                    )}
-                    <IconButton tone="danger" label={`Quitar «${row.label}»`} onClick={() => apply(removeEdit(view.id, row))}>
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </IconButton>
-                  </div>
+                  <RowActions
+                    row={row}
+                    onMove={(step) => apply(moveEdit(view, rows, row.id, step))}
+                    onHide={() => apply(hideEdit(view.id, row, !row.invisible))}
+                    onRename={() => {
+                      setStyling(null)
+                      setRenaming({ id: row.id, value: row.label })
+                    }}
+                    onStyle={() => {
+                      setRenaming(null)
+                      setStyling(row.id)
+                    }}
+                    onRemove={() => apply(removeEdit(view.id, row))}
+                  />
                 </td>
               </tr>
             ))}

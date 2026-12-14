@@ -72,49 +72,16 @@ function Chain({ record }: { record: AuditRecord }) {
   )
 }
 
-/** One record of the log, read only: nothing in it can be edited. */
-export default function RecordDetailPage() {
-  const { recordId = '' } = useParams()
-  const api = useApi()
+function RecordView({ data }: { data: AuditRecord }) {
   const actors = useActors()
-  const load = useCallback(() => readAuditRecord(api, recordId), [api, recordId])
-  const { result, reload } = useQuery(load)
-  const record = result?.ok ? result.data : undefined
-  usePageTitle(record ? `Registro ${record.number}` : 'Registro de auditoría')
-  useDetailCrumb(record ? `Registro ${record.number}` : undefined)
-
-  if (!result) return <LoadingBlock label="Cargando el registro…" />
-  if (!result.ok) {
-    return (
-      <>
-        <FailureNotice
-          failure={result.failure}
-          onRetry={reload}
-          {...(result.failure === 'not-found' ? { title: 'No hay un registro con ese identificador', body: 'Puede que el enlace esté incompleto.' } : {})}
-        />
-        <div>
-          <Link to="/audit" className={buttonStyles('secondary')}>
-            Volver a los registros
-          </Link>
-        </div>
-      </>
-    )
+  const tabs = [{ id: 'chain', label: 'Cadena de huellas', content: <Chain record={data} /> }]
+  if (data.changes && data.changes.length > 0) {
+    tabs.unshift({
+      id: 'changes',
+      label: 'Cambios',
+      content: <DataTable dense caption="Cambios del registro" columns={CHANGE_COLUMNS} rows={data.changes} rowKey={(change) => change.field} />,
+    })
   }
-  const { data } = result
-  const tabs = [
-    ...(data.changes && data.changes.length > 0
-      ? [
-          {
-            id: 'changes',
-            label: 'Cambios',
-            content: (
-              <DataTable dense caption="Cambios del registro" columns={CHANGE_COLUMNS} rows={data.changes} rowKey={(change) => change.field} />
-            ),
-          },
-        ]
-      : []),
-    { id: 'chain', label: 'Cadena de huellas', content: <Chain record={data} /> },
-  ]
 
   return (
     <>
@@ -166,4 +133,34 @@ export default function RecordDetailPage() {
       </div>
     </>
   )
+}
+
+/** One record of the log, read only: nothing in it can be edited. */
+export default function RecordDetailPage() {
+  const { recordId = '' } = useParams()
+  const api = useApi()
+  const load = useCallback(() => readAuditRecord(api, recordId), [api, recordId])
+  const { result, reload } = useQuery(load)
+  const record = result?.ok ? result.data : undefined
+  usePageTitle(record ? `Registro ${record.number}` : 'Registro de auditoría')
+  useDetailCrumb(record ? `Registro ${record.number}` : undefined)
+
+  if (!result) return <LoadingBlock label="Cargando el registro…" />
+  if (!result.ok) {
+    return (
+      <>
+        <FailureNotice
+          failure={result.failure}
+          onRetry={reload}
+          {...(result.failure === 'not-found' ? { title: 'No hay un registro con ese identificador', body: 'Puede que el enlace esté incompleto.' } : {})}
+        />
+        <div>
+          <Link to="/audit" className={buttonStyles('secondary')}>
+            Volver a los registros
+          </Link>
+        </div>
+      </>
+    )
+  }
+  return <RecordView data={result.data} />
 }

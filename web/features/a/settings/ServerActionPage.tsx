@@ -1,14 +1,10 @@
 import { EMPTY_DRAFT, type ActionDraft, type ActionProblems, type ServerAction } from '@mentorapredict/core/orm/serverActions'
-import { Copy, Trash2 } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PageActions } from '@/app/PageActions'
 import { useDetailCrumb } from '@/app/workspaceContext'
 import { Badge } from '@/components/atoms/Badge'
-import { Button } from '@/components/atoms/Button'
-import { Input } from '@/components/atoms/Input'
-import { Select } from '@/components/atoms/Select'
-import { ActionsMenu, type ActionItem } from '@/components/molecules/ActionsMenu'
+import { ActionsMenu } from '@/components/molecules/ActionsMenu'
 import { Alert } from '@/components/molecules/Alert'
 import { DevelopmentNotice } from '@/components/molecules/DevelopmentNotice'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
@@ -19,9 +15,9 @@ import { TextField } from '@/components/molecules/TextField'
 import { useToast } from '@/components/molecules/Toast'
 import { RecordSheet, RecordValue } from '@/components/templates/RecordSheet'
 import { usePageTitle } from '@/pages/usePageTitle'
-import { registeredModels } from '@/views/registries'
 import { serverActions } from '@/views/serverActions'
 import { ACTIONS_PATH } from './actionsPath'
+import { actionMenu, DeleteActionConfirm, ServerActionFields } from './ServerActionFields'
 
 const toDraft = (action: ServerAction | undefined): ActionDraft =>
   action
@@ -97,13 +93,7 @@ function ActionForm({ action }: { action: ServerAction | undefined }) {
     }
   }
 
-  const models = registeredModels()
-  const items: ActionItem[] = action
-    ? [
-        { id: 'duplicate', label: 'Duplicar', icon: Copy, onSelect: duplicate },
-        ...(system ? [] : [{ id: 'delete', label: 'Eliminar', icon: Trash2, danger: true, onSelect: () => setDeleting(true) }]),
-      ]
-    : []
+  const items = actionMenu(action, duplicate, () => setDeleting(true))
 
   return (
     <>
@@ -118,24 +108,15 @@ function ActionForm({ action }: { action: ServerAction | undefined }) {
       </DevelopmentNotice>
 
       {deleting && action && (
-        <Alert tone="warning" title="¿Eliminar la acción?">
-          <p>Se borrará «{action.name}». Las pantallas y los servicios no se tocan; solo desaparece esta acción de la lista.</p>
-          <div className="flex flex-wrap gap-3">
-            <Button
-              variant="danger"
-              onClick={() => {
-                serverActions.remove(action.id)
-                toast({ message: 'Acción eliminada' })
-                navigate(ACTIONS_PATH)
-              }}
-            >
-              Sí, eliminar
-            </Button>
-            <Button variant="secondary" onClick={() => setDeleting(false)}>
-              Cancelar
-            </Button>
-          </div>
-        </Alert>
+        <DeleteActionConfirm
+          name={action.name}
+          onConfirm={() => {
+            serverActions.remove(action.id)
+            toast({ message: 'Acción eliminada' })
+            navigate(ACTIONS_PATH)
+          }}
+          onCancel={() => setDeleting(false)}
+        />
       )}
 
       <form id={formId} noValidate onSubmit={save}>
@@ -144,48 +125,14 @@ function ActionForm({ action }: { action: ServerAction | undefined }) {
           lead="Código Java que el servidor ejecuta para llamar a funciones de otros servicios."
           tabsLabel="Ajustes de la acción"
           fields={
-            <>
-              <Field label="Nombre de acción" htmlFor="action-name">
-                <RecordValue>
-                  <Input
-                    id="action-name"
-                    value={draft.name}
-                    onChange={text('name')}
-                    readOnly={system}
-                    maxLength={120}
-                    required={!system}
-                    {...(problems.name ? { 'aria-invalid': true, 'aria-describedby': 'action-name-error' } : {})}
-                  />
-                  {problems.name && (
-                    <p id="action-name-error" className="w-full text-sm font-semibold text-danger">
-                      {problems.name}
-                    </p>
-                  )}
-                </RecordValue>
-              </Field>
-              <Field label="Modelo" htmlFor="action-model">
-                <RecordValue>
-                  <Select
-                    id="action-model"
-                    value={draft.model}
-                    onChange={(event) => set('model')(event.target.value)}
-                    disabled={system}
-                    className="w-full max-w-72"
-                  >
-                    <option value="">Ninguno</option>
-                    {draft.model && !models.some((model) => model.name === draft.model) && <option value={draft.model}>{draft.model}</option>}
-                    {models.map((model) => (
-                      <option key={model.name} value={model.name}>
-                        {model.name}
-                      </option>
-                    ))}
-                  </Select>
-                </RecordValue>
-              </Field>
-              <Field label="Acción a realizar">
-                <RecordValue>Ejecutar código Java</RecordValue>
-              </Field>
-            </>
+            <ServerActionFields
+              name={draft.name}
+              nameError={problems.name}
+              model={draft.model}
+              system={system}
+              onName={text('name')}
+              onModel={set('model')}
+            />
           }
           secondary={
             <>

@@ -8,7 +8,6 @@ import type { Failure } from '@/api/client'
 import { useQuery } from '@/api/useQuery'
 import { PageActions } from '@/app/PageActions'
 import { useDetailCrumb, useWorkspace } from '@/app/workspaceContext'
-import { Badge } from '@/components/atoms/Badge'
 import { ActionsMenu, type ActionItem } from '@/components/molecules/ActionsMenu'
 import { Alert } from '@/components/molecules/Alert'
 import { Field, FieldGroup } from '@/components/molecules/Field'
@@ -17,8 +16,8 @@ import { RecordSheet, RecordValue } from '@/components/templates/RecordSheet'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
-import { hasScreens } from './hasScreens'
-import { modulePath, STATE_TEXT, stateOf } from './moduleInfo'
+import { ModuleFacts, ModuleScreens } from './ModuleFacts'
+import { modulePath, stateOf } from './moduleInfo'
 
 type Outcome = { ok: true; title: string } | { ok: false; failure: Failure; body: unknown }
 
@@ -39,6 +38,13 @@ const names = (codes: readonly string[]) =>
       ))}
     </ul>
   )
+
+/** Why the module cannot be turned on or off, when it cannot. */
+function blockedReason(state: ReturnType<typeof stateOf>, sending: boolean): string | undefined {
+  if (state === 'mandatory') return 'Es obligatorio: no se puede desactivar.'
+  if (state === 'outside') return 'No está en su plan. Solicítelo al proveedor de MentoraPredict.'
+  return sending ? 'Se está aplicando el cambio.' : undefined
+}
 
 interface ModuleSheetProps {
   initial: ModuleSetting[]
@@ -74,15 +80,7 @@ function ModuleSheet({ initial, code }: ModuleSheetProps) {
     reloadModules()
   }
 
-  // Why the module cannot be turned on or off, when it cannot.
-  const blocked =
-    state === 'mandatory'
-      ? 'Es obligatorio: no se puede desactivar.'
-      : state === 'outside'
-        ? 'No está en su plan. Solicítelo al proveedor de MentoraPredict.'
-        : sending
-          ? 'Se está aplicando el cambio.'
-          : undefined
+  const blocked = blockedReason(state, sending)
   const action: ActionItem = module.enabled
     ? { id: 'turn', label: 'Desactivar', icon: PowerOff, ...(blocked ? { unavailable: blocked } : { onSelect: () => void toggle() }) }
     : { id: 'turn', label: 'Activar', icon: Power, ...(blocked ? { unavailable: blocked } : { onSelect: () => void toggle() }) }
@@ -109,23 +107,7 @@ function ModuleSheet({ initial, code }: ModuleSheetProps) {
               <Field label="Descripción">{MODULES[code]?.description}</Field>
             </FieldGroup>
           }
-          fields={
-            <>
-              <Field label="Código">
-                <RecordValue>
-                  <span className="font-mono">{code}</span>
-                </RecordValue>
-              </Field>
-              <Field label="Estado">
-                <RecordValue>
-                  <Badge tone={state === 'active' ? 'brand' : 'neutral'}>{STATE_TEXT[state]}</Badge>
-                </RecordValue>
-              </Field>
-              <Field label="Plan">
-                <RecordValue>{state === 'outside' ? 'No está en su plan' : state === 'mandatory' ? 'Incluido siempre' : 'Incluido en su plan'}</RecordValue>
-              </Field>
-            </>
-          }
+          fields={<ModuleFacts code={code} state={state} />}
           secondary={
             <>
               <Field label="Requiere">
@@ -134,9 +116,7 @@ function ModuleSheet({ initial, code }: ModuleSheetProps) {
               <Field label="Lo necesitan">
                 <RecordValue>{names(neededBy)}</RecordValue>
               </Field>
-              <Field label="Pantallas">
-                <RecordValue>{hasScreens(code) || state === 'mandatory' ? 'Disponibles' : <Badge>En desarrollo</Badge>}</RecordValue>
-              </Field>
+              <ModuleScreens code={code} state={state} />
             </>
           }
         />

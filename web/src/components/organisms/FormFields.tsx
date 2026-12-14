@@ -30,46 +30,56 @@ interface FormFieldsProps extends ViewContext {
 
 const visible = (node: ViewNode) => !node.invisible
 
-/** The rows of a sheet (`Field`s), to put inside a `FieldGroup`; a widget node is drawn by its slot. */
+type FieldNode = Extract<ViewNode, { type: 'field' }>
+
+/** A widget node is drawn by the slot that the screen registered for it. */
+function WidgetPiece({ node, ctx }: { node: WidgetNode; ctx: ViewContext }) {
+  const piece = ctx.slots?.[node.widget]?.({ node })
+  const style = styleClass(node.class)
+  return <Fragment>{style && piece ? <div className={style}>{piece}</div> : piece}</Fragment>
+}
+
+function isEditable(node: FieldNode, ctx: ViewContext): boolean {
+  const def = ctx.fields[node.name]
+  return !!def && !def.readonly && !node.readonly && !!ctx.editable?.has(node.name)
+}
+
+/** The row of one field: its label and its value, as text or as an input. */
+function FieldRow({ node, ctx }: { node: FieldNode; ctx: ViewContext }) {
+  const def = ctx.fields[node.name]
+  const value = ctx.record[node.name]
+  const id = `${ctx.idPrefix}-${node.name}`
+  const editable = isEditable(node, ctx)
+  const style = styleClass(node.class)
+  const shown = (
+    <FieldValue
+      node={node}
+      def={def}
+      value={value}
+      id={id}
+      editable={editable}
+      disabled={ctx.disabled}
+      error={ctx.errors?.[node.name]}
+      onChange={ctx.onChange && ((text) => ctx.onChange?.(node.name, text))}
+      widgets={ctx.widgets}
+    />
+  )
+  let content: ReactNode = shown
+  if (!editable && textOf(value) === '') content = undefined
+  else if (style) content = <div className={style}>{shown}</div>
+  return (
+    <Field label={node.label ?? def?.label ?? node.name} htmlFor={editable ? id : undefined} {...(node.empty ? { empty: node.empty } : {})}>
+      {content}
+    </Field>
+  )
+}
+
+/** The rows of a sheet (`Field`s), to put inside a `FieldGroup`. */
 export function FormFields({ nodes, ...ctx }: FormFieldsProps) {
   return nodes.filter(visible).map((node) => {
-    if (node.type === 'widget') {
-      const piece = ctx.slots?.[node.widget]?.({ node })
-      const style = styleClass(node.class)
-      return <Fragment key={node.id}>{style && piece ? <div className={style}>{piece}</div> : piece}</Fragment>
-    }
+    if (node.type === 'widget') return <WidgetPiece key={node.id} node={node} ctx={ctx} />
     if (node.type === 'tab') return null
-    const def = ctx.fields[node.name]
-    const value = ctx.record[node.name]
-    const id = `${ctx.idPrefix}-${node.name}`
-    const editable = !!def && !def.readonly && !node.readonly && !!ctx.editable?.has(node.name)
-    const style = styleClass(node.class)
-    const shown = (
-      <FieldValue
-        node={node}
-        def={def}
-        value={value}
-        id={id}
-        editable={editable}
-        disabled={ctx.disabled}
-        error={ctx.errors?.[node.name]}
-        onChange={ctx.onChange && ((text) => ctx.onChange?.(node.name, text))}
-        widgets={ctx.widgets}
-      />
-    )
-    let content: ReactNode = shown
-    if (!editable && textOf(value) === '') content = undefined
-    else if (style) content = <div className={style}>{shown}</div>
-    return (
-      <Field
-        key={node.id}
-        label={node.label ?? def?.label ?? node.name}
-        htmlFor={editable ? id : undefined}
-        {...(node.empty ? { empty: node.empty } : {})}
-      >
-        {content}
-      </Field>
-    )
+    return <FieldRow key={node.id} node={node} ctx={ctx} />
   })
 }
 
