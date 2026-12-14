@@ -205,6 +205,28 @@ function AnuncioRow({ anuncio }: { anuncio: Anuncio }) {
   )
 }
 
+function Announcements({ items, canManage }: { items: Anuncio[]; canManage: boolean }) {
+  if (items.length === 0) {
+    return (
+      <Card>
+        <EmptyState
+          icon={Megaphone}
+          title={canManage ? 'Aún no hay anuncios. Publique el primero para avisar al curso.' : 'Aún no hay anuncios en esta aula.'}
+        >
+          {canManage ? 'Lo que publique lo verá todo el curso.' : 'Cuando el docente publique uno, lo verá aquí.'}
+        </EmptyState>
+      </Card>
+    )
+  }
+  return (
+    <ul className="flex flex-col gap-3">
+      {items.map((anuncio) => (
+        <AnuncioRow key={anuncio.id} anuncio={anuncio} />
+      ))}
+    </ul>
+  )
+}
+
 interface AnunciosAulaProps {
   aula: Aula
   canManage: boolean
@@ -244,23 +266,7 @@ export function AnunciosAula({ aula, canManage }: AnunciosAulaProps) {
       )}
       {!result && <LoadingBlock label="Cargando los anuncios…" />}
       {result && !result.ok && <FailureNotice failure={result.failure} onRetry={reload} />}
-      {items &&
-        (items.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon={Megaphone}
-              title={canManage ? 'Aún no hay anuncios. Publique el primero para avisar al curso.' : 'Aún no hay anuncios en esta aula.'}
-            >
-              {canManage ? 'Lo que publique lo verá todo el curso.' : 'Cuando el docente publique uno, lo verá aquí.'}
-            </EmptyState>
-          </Card>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {items.map((anuncio) => (
-              <AnuncioRow key={anuncio.id} anuncio={anuncio} />
-            ))}
-          </ul>
-        ))}
+      {items && <Announcements items={items} canManage={canManage} />}
     </section>
   )
 }

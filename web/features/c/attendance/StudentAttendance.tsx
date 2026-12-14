@@ -57,6 +57,131 @@ interface StudentPage {
 
 const NO_EXTRA_PAGES: ExtraPages = { loaded: false, records: [], cursor: '' }
 
+interface RangeFormProps {
+  desde: string
+  hasta: string
+  error: string | undefined
+  onDesde: (value: string) => void
+  onHasta: (value: string) => void
+  onSubmit: (event: FormEvent) => void
+}
+
+function RangeForm({ desde, hasta, error, onDesde, onHasta, onSubmit }: RangeFormProps) {
+  return (
+    <Card className="p-6">
+      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4 sm:flex-row sm:items-end">
+        <div className="sm:max-w-xs sm:flex-1">
+          <TextField
+            type="date"
+            label="Desde"
+            value={desde}
+            onChange={(event) => onDesde(event.target.value)}
+            required
+          />
+        </div>
+        <div className="sm:max-w-xs sm:flex-1">
+          <TextField
+            type="date"
+            label="Hasta"
+            value={hasta}
+            onChange={(event) => onHasta(event.target.value)}
+            error={error}
+            required
+          />
+        </div>
+        <div>
+          <Button type="submit">Consultar</Button>
+        </div>
+      </form>
+      <p className="mt-4 text-sm text-ink-soft">
+        El período filtra las clases. Cada registro muestra la fecha y hora en que lo guardó el
+        servidor, en {SERVER_TIME_ZONE_LABEL}; el navegador no calcula esa hora.
+      </p>
+    </Card>
+  )
+}
+
+function Records({ records }: { records: RegistroAsistenciaResponse[] }) {
+  const states = useMemo(() => records.map((record) => record.estado), [records])
+
+  return (
+    <section aria-labelledby="student-attendance-title" className="flex flex-col gap-3">
+      <h2 id="student-attendance-title" className="text-xl font-bold">
+        Sus registros
+      </h2>
+      {records.length === 0 ? (
+        <Card>
+          <EmptyState icon={CalendarX} title="No hay registros de asistencia en este período.">
+            Si cree que falta una clase, consulte con su docente.
+          </EmptyState>
+        </Card>
+      ) : (
+        <>
+          <AttendanceSummary states={states} />
+          <Card className="p-5">
+            <p className="text-sm text-ink-soft">
+              {records.length} {records.length === 1 ? 'registro' : 'registros'} en el período
+              consultado.
+            </p>
+            <ul className="mt-2 divide-y divide-line">
+              {records.map((record) => (
+                <StudentRecord key={record.id} record={record} />
+              ))}
+            </ul>
+          </Card>
+        </>
+      )}
+    </section>
+  )
+}
+
+interface MorePagesProps {
+  failure: Failure | null
+  /** The cursor only counts once the first page arrived. */
+  ready: boolean
+  cursor: string
+  /** Whether a further page was asked for, and how many records there are. */
+  asked: boolean
+  count: number
+  loading: boolean
+  onLoad: () => void
+}
+
+function MorePages({ failure, ready, cursor, asked, count, loading, onLoad }: MorePagesProps) {
+  const finished = asked && cursor === '' && count > 0
+
+  return (
+    <>
+      {failure && (
+        <FailureNotice
+          failure={failure}
+          {...studentFailureTexts(failure)}
+          onRetry={onLoad}
+          retryLabel="Reintentar carga"
+        />
+      )}
+      {ready && cursor !== '' && (
+        <div>
+          <Button variant="secondary" busy={loading} onClick={onLoad}>
+            {loading ? 'Cargando…' : 'Cargar más'}
+          </Button>
+        </div>
+      )}
+      {finished && (
+        <Alert tone="info" title="No hay más registros">
+          <p>Ya se muestran todos los registros disponibles para este período.</p>
+        </Alert>
+      )}
+    </>
+  )
+}
+
+/** While there is nothing to show: it is loading or it could not be read. */
+function AttendancePending({ failure, onRetry }: { failure: Failure | null; onRetry: () => void }) {
+  if (!failure) return <LoadingBlock label="Cargando su asistencia…" />
+  return <FailureNotice failure={failure} {...studentFailureTexts(failure)} onRetry={onRetry} />
+}
+
 export function StudentAttendance() {
   usePageTitle('Asistencia')
   const api = useApi()
@@ -93,8 +218,6 @@ export function StudentAttendance() {
     () => [...(first?.registros ?? []), ...more.records],
     [first, more.records],
   )
-  const states = useMemo(() => records.map((record) => record.estado), [records])
-
   const retryFirstPage = () => {
     setMore(NO_EXTRA_PAGES)
     setMoreFailure(null)
@@ -146,96 +269,19 @@ export function StudentAttendance() {
         title="Asistencia"
         lead="Consulte sus propios registros de asistencia en el período que elija. El servicio decide qué registros puede ver."
       />
-      <Card className="p-6">
-        <form noValidate onSubmit={applyRange} className="flex flex-col gap-4 sm:flex-row sm:items-end">
-          <div className="sm:max-w-xs sm:flex-1">
-            <TextField
-              type="date"
-              label="Desde"
-              value={desde}
-              onChange={(event) => setDesde(event.target.value)}
-              required
-            />
-          </div>
-          <div className="sm:max-w-xs sm:flex-1">
-            <TextField
-              type="date"
-              label="Hasta"
-              value={hasta}
-              onChange={(event) => setHasta(event.target.value)}
-              error={rangeError}
-              required
-            />
-          </div>
-          <div>
-            <Button type="submit">Consultar</Button>
-          </div>
-        </form>
-        <p className="mt-4 text-sm text-ink-soft">
-          El período filtra las clases. Cada registro muestra la fecha y hora en que lo guardó el
-          servidor, en {SERVER_TIME_ZONE_LABEL}; el navegador no calcula esa hora.
-        </p>
-      </Card>
+      <RangeForm desde={desde} hasta={hasta} error={rangeError} onDesde={setDesde} onHasta={setHasta} onSubmit={applyRange} />
 
-      {!first && (!result || result.ok) && <LoadingBlock label="Cargando su asistencia…" />}
-      {result && !result.ok && (
-        <FailureNotice
-          failure={result.failure}
-          {...studentFailureTexts(result.failure)}
-          onRetry={retryFirstPage}
-        />
-      )}
-
-      {first && (
-        <section aria-labelledby="student-attendance-title" className="flex flex-col gap-3">
-          <h2 id="student-attendance-title" className="text-xl font-bold">
-            Sus registros
-          </h2>
-          {records.length === 0 ? (
-            <Card>
-              <EmptyState icon={CalendarX} title="No hay registros de asistencia en este período.">
-                Si cree que falta una clase, consulte con su docente.
-              </EmptyState>
-            </Card>
-          ) : (
-            <>
-              <AttendanceSummary states={states} />
-              <Card className="p-5">
-                <p className="text-sm text-ink-soft">
-                  {records.length} {records.length === 1 ? 'registro' : 'registros'} en el período
-                  consultado.
-                </p>
-                <ul className="mt-2 divide-y divide-line">
-                  {records.map((record) => (
-                    <StudentRecord key={record.id} record={record} />
-                  ))}
-                </ul>
-              </Card>
-            </>
-          )}
-        </section>
-      )}
-
-      {moreFailure && (
-        <FailureNotice
-          failure={moreFailure}
-          {...studentFailureTexts(moreFailure)}
-          onRetry={() => void loadMore()}
-          retryLabel="Reintentar carga"
-        />
-      )}
-      {first && nextCursor !== '' && (
-        <div>
-          <Button variant="secondary" busy={moreLoading} onClick={() => void loadMore()}>
-            {moreLoading ? 'Cargando…' : 'Cargar más'}
-          </Button>
-        </div>
-      )}
-      {more.loaded && nextCursor === '' && records.length > 0 && (
-        <Alert tone="info" title="No hay más registros">
-          <p>Ya se muestran todos los registros disponibles para este período.</p>
-        </Alert>
-      )}
+      {!first && <AttendancePending failure={result && !result.ok ? result.failure : null} onRetry={retryFirstPage} />}
+      {first && <Records records={records} />}
+      <MorePages
+        failure={moreFailure}
+        ready={first !== null}
+        cursor={nextCursor}
+        asked={more.loaded}
+        count={records.length}
+        loading={moreLoading}
+        onLoad={() => void loadMore()}
+      />
     </>
   )
 }

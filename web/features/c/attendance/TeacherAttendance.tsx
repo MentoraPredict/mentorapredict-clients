@@ -7,8 +7,50 @@ import { SelectField } from '@/components/molecules/SelectField'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
-import { listarAulas } from '../classrooms/api'
+import { listarAulas, type Aula } from '../classrooms/api'
 import { RollCallPanel } from './RollCallPanel'
+
+interface ClassroomsProps {
+  aulas: Aula[]
+  value: string
+  chosen: boolean
+  onChange: (aulaId: string) => void
+}
+
+/** The list to choose from, or why there is nothing to choose. */
+function Classrooms({ aulas, value, chosen, onChange }: ClassroomsProps) {
+  if (aulas.length === 0) {
+    return (
+      <Card className="p-6 text-ink-soft">
+        No tiene aulas activas para pasar lista. Cuando la institución le asigne un aula, aparecerá aquí.
+      </Card>
+    )
+  }
+  return (
+    <>
+      <Card className="p-6">
+        <SelectField
+          label="Aula"
+          hint="Solo aparecen las aulas activas que tiene asignadas."
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">Seleccione un aula</option>
+          {aulas.map((aula) => (
+            <option key={aula.id} value={aula.id}>
+              {aula.nombre} · {aula.codigo}
+            </option>
+          ))}
+        </SelectField>
+      </Card>
+      {!chosen && (
+        <Card className="p-6 text-ink-soft">
+          Elija un aula para cargar a sus estudiantes y registrar la asistencia.
+        </Card>
+      )}
+    </>
+  )
+}
 
 export function TeacherAttendance() {
   usePageTitle('Asistencia')
@@ -38,33 +80,7 @@ export function TeacherAttendance() {
           onRetry={reload}
         />
       )}
-      {result?.ok && aulas.length === 0 && (
-        <Card className="p-6 text-ink-soft">
-          No tiene aulas activas para pasar lista. Cuando la institución le asigne un aula, aparecerá aquí.
-        </Card>
-      )}
-      {result?.ok && aulas.length > 0 && (
-        <Card className="p-6">
-          <SelectField
-            label="Aula"
-            hint="Solo aparecen las aulas activas que tiene asignadas."
-            value={aulaId}
-            onChange={(event) => setAulaId(event.target.value)}
-          >
-            <option value="">Seleccione un aula</option>
-            {aulas.map((aula) => (
-              <option key={aula.id} value={aula.id}>
-                {aula.nombre} · {aula.codigo}
-              </option>
-            ))}
-          </SelectField>
-        </Card>
-      )}
-      {result?.ok && aulas.length > 0 && !selected && (
-        <Card className="p-6 text-ink-soft">
-          Elija un aula para cargar a sus estudiantes y registrar la asistencia.
-        </Card>
-      )}
+      {result?.ok && <Classrooms aulas={aulas} value={aulaId} chosen={selected !== null} onChange={setAulaId} />}
       {selected && <RollCallPanel key={selected.id} aula={selected} />}
     </>
   )

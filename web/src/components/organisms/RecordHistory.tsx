@@ -136,6 +136,142 @@ function Entry({ entry, recovery }: { entry: HistoryEntry; recovery?: Recovery }
   )
 }
 
+type HistoryData = { entries: HistoryEntry[] }
+
+function NoteForm({ path, onAdded }: { path: string; onAdded: () => void }) {
+  const id = useId()
+  const api = useApi()
+  const [note, setNote] = useState('')
+  const [sending, setSending] = useState(false)
+  const [rejected, setRejected] = useState<Failure | null>(null)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (sending || !note.trim()) return
+    setSending(true)
+    setRejected(null)
+    const answer = await addNote(api, path, note.trim())
+    setSending(false)
+    if (!answer.ok) return setRejected(answer.failure)
+    setNote('')
+    onAdded()
+  }
+
+  return (
+    <>
+      <form onSubmit={(event) => void submit(event)} className="rounded-card border border-control">
+        <label htmlFor={`${id}-note`} className="sr-only">
+          Nota
+        </label>
+        <textarea
+          id={`${id}-note`}
+          aria-describedby={`${id}-hint`}
+          placeholder="Escriba una nota para otros administradores…"
+          className="block min-h-20 w-full resize-y rounded-t-card bg-sheet px-3 py-2 text-ink read-only:bg-canvas"
+          value={note}
+          onChange={(event) => {
+            setNote(event.target.value)
+            setRejected(null)
+          }}
+          maxLength={MAX_NOTE}
+          readOnly={sending}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-card border-t border-line bg-canvas p-2">
+          <p id={`${id}-hint`} className="text-xs text-ink-soft">
+            No se edita ni se borra. Sin contraseñas.{' '}
+            <span aria-hidden="true">
+              {note.length}/{MAX_NOTE}
+            </span>
+          </p>
+          <Button type="submit" busy={sending} disabled={!note.trim()}>
+            {sending ? 'Añadiendo…' : 'Añadir nota'}
+          </Button>
+        </div>
+      </form>
+      {rejected && (
+        <Alert tone="danger" focus title="No se guardó la nota">
+          <p>{FAILURE_TEXTS[rejected].body}</p>
+        </Alert>
+      )}
+    </>
+  )
+}
+
+interface HistoryStateProps {
+  result: ReturnType<typeof useQuery<HistoryData>>['result']
+  /** The service of this record keeps no history. */
+  without: boolean
+  onRetry: () => void
+}
+
+/** What the history says when it has no entries to list. */
+function HistoryState({ result, without, onRetry }: HistoryStateProps) {
+  if (without) return <p className="py-4 text-center text-ink-soft">El historial de este registro todavía no está disponible.</p>
+  if (!result) {
+    return (
+      <div role="status" aria-label="Cargando el historial" className="flex flex-col gap-3">
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-full" />
+      </div>
+    )
+  }
+  if (!result.ok) {
+    return (
+      <Alert tone="danger" title="No se pudo cargar el historial">
+        <p>{FAILURE_TEXTS[result.failure].body}</p>
+        <Button variant="secondary" onClick={onRetry}>
+          Reintentar
+        </Button>
+      </Alert>
+    )
+  }
+  return result.data.entries.length === 0 ? <p className="py-4 text-center text-ink-soft">Todavía no hay cambios ni notas.</p> : null
+}
+
+interface EntryListProps {
+  entries: HistoryData['entries']
+  filter: keyof typeof FILTERS
+  onFilter: (filter: keyof typeof FILTERS) => void
+  recovery?: Recovery
+}
+
+function EntryList({ entries, filter, onFilter, recovery }: EntryListProps) {
+  const shown = entries.filter(FILTERS[filter].matches)
+  return (
+    <>
+      <div role="group" aria-label="Mostrar" className="flex flex-wrap gap-1.5">
+        {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={filter === key}
+            className="min-h-8 rounded-full border border-line px-3 text-sm aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand"
+            onClick={() => onFilter(key)}
+          >
+            {FILTERS[key].label}
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 && <p className="py-4 text-center text-ink-soft">No hay entradas de este tipo.</p>}
+      {byDay(shown).map((day) => (
+        <div key={day.name}>
+          <h3 className="mb-2 flex items-center gap-2.5 text-xs font-bold tracking-wide text-ink-soft uppercase before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+            {day.name}
+          </h3>
+          <ol aria-label={`Cambios y notas: ${day.name}`}>
+            {day.entries.map((entry) => (
+              <Entry key={entry.id} entry={entry} recovery={recovery} />
+            ))}
+          </ol>
+        </div>
+      ))}
+      {entries.length >= MAX_ENTRIES && (
+        <p className="text-sm text-ink-soft">Se muestran las {MAX_ENTRIES} entradas más recientes.</p>
+      )}
+    </>
+  )
+}
+
 interface RecordHistoryProps {
   /** History of one record. Give the component a `key` of the record when it can change. */
   path: string
@@ -155,9 +291,6 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
   const api = useApi()
   const load = useCallback(() => readHistory(api, path), [api, path])
   const { result, reload } = useQuery(load)
-  const [note, setNote] = useState('')
-  const [sending, setSending] = useState(false)
-  const [rejected, setRejected] = useState<Failure | null>(null)
   const [filter, setFilter] = useState<keyof typeof FILTERS>('all')
   const seen = useRef(version)
 
@@ -167,22 +300,9 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
     reload()
   }, [version, reload])
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (sending || !note.trim()) return
-    setSending(true)
-    setRejected(null)
-    const answer = await addNote(api, path, note.trim())
-    setSending(false)
-    if (!answer.ok) return setRejected(answer.failure)
-    setNote('')
-    reload()
-  }
-
   // A record whose service keeps no history answers like an unknown route: there is nothing to read or to add.
   const without = result !== null && !result.ok && (result.failure === 'not-found' || result.failure === 'forbidden')
   const entries = result?.ok ? result.data.entries : []
-  const shown = entries.filter(FILTERS[filter].matches)
 
   const panel = (
     <Card className="min-w-0">
@@ -195,94 +315,9 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
         </div>
 
         <div className="flex flex-col gap-4 border-t border-line px-4 py-4">
-          {without && <p className="py-4 text-center text-ink-soft">El historial de este registro todavía no está disponible.</p>}
-          {!without && (
-          <form onSubmit={(event) => void submit(event)} className="rounded-card border border-control">
-            <label htmlFor={`${id}-note`} className="sr-only">
-              Nota
-            </label>
-            <textarea
-              id={`${id}-note`}
-              aria-describedby={`${id}-hint`}
-              placeholder="Escriba una nota para otros administradores…"
-              className="block min-h-20 w-full resize-y rounded-t-card bg-sheet px-3 py-2 text-ink read-only:bg-canvas"
-              value={note}
-              onChange={(event) => {
-                setNote(event.target.value)
-                setRejected(null)
-              }}
-              maxLength={MAX_NOTE}
-              readOnly={sending}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-card border-t border-line bg-canvas p-2">
-              <p id={`${id}-hint`} className="text-xs text-ink-soft">
-                No se edita ni se borra. Sin contraseñas.{' '}
-                <span aria-hidden="true">
-                  {note.length}/{MAX_NOTE}
-                </span>
-              </p>
-              <Button type="submit" busy={sending} disabled={!note.trim()}>
-                {sending ? 'Añadiendo…' : 'Añadir nota'}
-              </Button>
-            </div>
-          </form>
-          )}
-          {rejected && (
-            <Alert tone="danger" focus title="No se guardó la nota">
-              <p>{FAILURE_TEXTS[rejected].body}</p>
-            </Alert>
-          )}
-
-          {!result && (
-            <div role="status" aria-label="Cargando el historial" className="flex flex-col gap-3">
-              <Skeleton className="h-11 w-full" />
-              <Skeleton className="h-11 w-full" />
-            </div>
-          )}
-          {result && !result.ok && !without && (
-            <Alert tone="danger" title="No se pudo cargar el historial">
-              <p>{FAILURE_TEXTS[result.failure].body}</p>
-              <Button variant="secondary" onClick={reload}>
-                Reintentar
-              </Button>
-            </Alert>
-          )}
-          {result?.ok && entries.length === 0 && (
-            <p className="py-4 text-center text-ink-soft">Todavía no hay cambios ni notas.</p>
-          )}
-          {entries.length > 0 && (
-            <>
-              <div role="group" aria-label="Mostrar" className="flex flex-wrap gap-1.5">
-                {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={filter === key}
-                    className="min-h-8 rounded-full border border-line px-3 text-sm aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand"
-                    onClick={() => setFilter(key)}
-                  >
-                    {FILTERS[key].label}
-                  </button>
-                ))}
-              </div>
-              {shown.length === 0 && <p className="py-4 text-center text-ink-soft">No hay entradas de este tipo.</p>}
-              {byDay(shown).map((day) => (
-                <div key={day.name}>
-                  <h3 className="mb-2 flex items-center gap-2.5 text-xs font-bold tracking-wide text-ink-soft uppercase before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-                    {day.name}
-                  </h3>
-                  <ol aria-label={`Cambios y notas: ${day.name}`}>
-                    {day.entries.map((entry) => (
-                      <Entry key={entry.id} entry={entry} recovery={recovery} />
-                    ))}
-                  </ol>
-                </div>
-              ))}
-              {entries.length >= MAX_ENTRIES && (
-                <p className="text-sm text-ink-soft">Se muestran las {MAX_ENTRIES} entradas más recientes.</p>
-              )}
-            </>
-          )}
+          {!without && <NoteForm path={path} onAdded={reload} />}
+          <HistoryState result={result} without={without} onRetry={reload} />
+          {entries.length > 0 && <EntryList entries={entries} filter={filter} onFilter={setFilter} recovery={recovery} />}
         </div>
       </section>
     </Card>

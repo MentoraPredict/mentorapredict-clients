@@ -1,4 +1,5 @@
 import { messages } from '@/i18n/es-EC'
+import { withoutTrailingSlashes } from '@mentorapredict/core/text'
 import { appPages, currentApp } from './apps'
 import type { Section } from './types'
 
@@ -17,7 +18,7 @@ const OTHERS: Record<string, string> = { '/profile/password': 'Cambiar contrase√
  * gives to what it shows, such as one classroom. An empty list means that there is nothing to show.
  */
 export function breadcrumbs(pathname: string, sections: readonly Section[], detail: string | null): Crumb[] {
-  const address = pathname.replace(/\/+$/, '')
+  const address = withoutTrailingSlashes(pathname)
   const alone = ALONE[address]
   if (alone) return [{ label: alone }]
 
