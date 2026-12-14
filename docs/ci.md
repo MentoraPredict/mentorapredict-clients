@@ -8,6 +8,7 @@ The full design is DOC-A-INF-07; this is the map of the workflows of this reposi
 | --- | --- | --- | --- |
 | CI | [`ci.yml`](../.github/workflows/ci.yml) | Pull request to `dev`, `qa` and `main`; merge into `dev`; by hand | Checks what the change affects |
 | E2E | [`e2e.yml`](../.github/workflows/e2e.yml) | Called by CI; by hand | Playwright and axe |
+| Análisis SAST | [`sast.yml`](../.github/workflows/sast.yml) | Called by CI; by hand, once it is in `main` | SonarQube, see [SonarQube](sonarqube.md) |
 | Commits y título del PR | [`commitlint.yml`](../.github/workflows/commitlint.yml) | Pull request | Conventional Commits |
 | CD | [`cd.yml`](../.github/workflows/cd.yml) | Merge into `qa` and `main` that changes an application; by hand | Publishes the web, the installer and the APK, and then tags the version |
 | Móvil · APK | [`mobile-apk.yml`](../.github/workflows/mobile-apk.yml) | Called by CD; by hand (test APK) | Android APK, see the [mobile README](../mobile/README.md#distribution) |
@@ -29,6 +30,7 @@ Shared steps live in `.github/actions/`: `preparar-node` (Node, pnpm and depende
 | 6 · Pruebas funcionales | A package is affected | Yes |
 | 7 · Pruebas E2E | Pull request to `qa` or `main`, a change in the tests, or by hand | Yes |
 | 8 · APK de prueba (móvil) | Pull request to `qa` or `main` that changes the native side of the application | No |
+| 9 · Análisis SAST | Pull request to `qa` or `main`. Without an environment that has `SONAR_ENABLED` it passes without analyzing | Yes, when enabled |
 | Resultado de CI | Always | **Required by the branch rules**, with `commitlint` |
 
 Do not rename `Resultado de CI` or `commitlint` without changing the branch rules in GitHub.
