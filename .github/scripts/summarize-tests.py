@@ -158,12 +158,19 @@ def read_results(root: Path) -> tuple:
     return modules, coverage, failures
 
 
+# What the analysis answered when it does not block: the job succeeds and this says what happened.
+SAST_STATES = {"": "⚪ Sin análisis: ningún ambiente tiene SONAR_ENABLED",
+               "gate": "⚠️ Quality gate no superado (no bloquea)",
+               "down": "⚠️ Sin analizar: falta configuración o el servidor no responde (no bloquea)",
+               "error": "⚠️ El análisis no llegó al servidor (no bloquea)"}
+
+
 def state(job: str, env: dict) -> str:
     result = env.get(job, "")
     if job == "SAST" and result == "skipped":
-        return "⚪ Omitido: solo en PR a qa o main"
-    if job == "SAST" and result == "success" and not env.get("SAST_LAB"):
-        return "⚪ Sin análisis: ningún ambiente tiene SONAR_ENABLED"
+        return "⚪ Omitido: solo en PR a main"
+    if job == "SAST" and result == "success":
+        return SAST_STATES.get(env.get("SAST_ESTADO", ""), STATES["success"])
     if result != "skipped":
         return STATES.get(result, "⚪ Sin resultado")
     if env.get("CAMBIOS") != "success":

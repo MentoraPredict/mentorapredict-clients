@@ -4,7 +4,7 @@ name: CI
 # are checked (.github/scripts/detect-changes.py). See docs/ci.md.
 #   1 Cambios · 2 Seguridad -> 3 ESLint · 4 Tipos · 5 Unitarias · 6 Funcionales
 #   -> 7 E2E · 8 APK -> Resultado
-# 9 SAST (SonarQube) runs apart, in a pull request to qa or main (sast.yml).
+# 9 SAST (SonarQube of the course) runs apart, in a pull request to main (sast.yml). It does not block.
 # It also runs on dev: a pull request can only reuse the caches saved by its base branch.
 # "Resultado de CI" is the check that the branch rules require: do not rename it.
 
@@ -261,11 +261,11 @@ jobs:
           retention-days: 5
 
   # A pull request from a fork gets no secrets, so it is not analyzed. With no environment that has
-  # SONAR_ENABLED it passes without analyzing.
+  # SONAR_ENABLED it passes without analyzing. See docs/sonarqube.md.
   sast:
     name: 9 · Análisis SAST
     if: >-
-      github.event_name == 'pull_request' && (github.base_ref == 'qa' || github.base_ref == 'main') &&
+      github.event_name == 'pull_request' && github.base_ref == 'main' &&
       github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/sast.yml
     secrets: inherit
@@ -285,9 +285,9 @@ jobs:
       COMPONENTES: ${{ needs.componentes.result }}
       E2E: ${{ needs.e2e.result }}
       SAST: ${{ needs.sast.result }}
-      SAST_LAB: ${{ needs.sast.outputs.lab }}
+      SAST_ESTADO: ${{ needs.sast.outputs.estado }}
       HAY_SAST: >-
-        ${{ github.event_name == 'pull_request' && (github.base_ref == 'qa' || github.base_ref == 'main') && github.event.pull_request.head.repo.full_name == github.repository }}
+        ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository }}
       PAQUETES: ${{ needs.cambios.outputs.paquetes }}
       HAY: ${{ needs.cambios.outputs.hay }}
       HAY_E2E: ${{ needs.cambios.outputs.e2e }}
