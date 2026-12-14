@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { createFakeApi } from '@/test/fakeApi'
 import { renderSignedIn } from '@/test/renderSignedIn'
-import type { Aula, MiembroAula } from './api'
+import type { Anuncio, Aula, MiembroAula } from './api'
 
 const AULA: Aula = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -32,8 +32,30 @@ const MEMBER: MiembroAula = {
 
 const NEW_STUDENT = '88888888-8888-4888-8888-888888888888'
 
+const ANUNCIO: Anuncio = {
+  id: '99999999-9999-4999-8999-999999999999',
+  aulaId: AULA.id,
+  autorId: AULA.docenteId,
+  titulo: 'Examen del primer parcial',
+  contenido: 'El examen será el viernes a las 08:00.',
+  fijado: false,
+  publicadoEn: '2026-04-05T15:00:00Z',
+  actualizadoEn: '2026-04-05T15:00:00Z',
+}
+
+const PINNED_ANUNCIO: Anuncio = {
+  ...ANUNCIO,
+  id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  titulo: 'Bienvenida al aula',
+  contenido: 'Revise el sílabo antes de la primera clase.',
+  fijado: true,
+  publicadoEn: '2026-04-01T13:00:00Z',
+}
+
 const AULA_ROUTE = `GET /v1/aulas/${AULA.id}`
 const MEMBERS_ROUTE = `GET /v1/aulas/${AULA.id}/miembros`
+const ANNOUNCEMENTS_ROUTE = `GET /v1/aulas/${AULA.id}/anuncios`
+const PUBLISH_ROUTE = `POST /v1/aulas/${AULA.id}/anuncios`
 const CLOSE_ROUTE = `POST /v1/aulas/${AULA.id}/cierre`
 const ENROLL_ROUTE = `POST /v1/aulas/${AULA.id}/miembros`
 
@@ -44,6 +66,7 @@ async function open(
   const fake = createFakeApi({
     [AULA_ROUTE]: { status: 200, body: AULA },
     [MEMBERS_ROUTE]: { status: 200, body: [MEMBER] },
+    [ANNOUNCEMENTS_ROUTE]: { status: 200, body: [ANUNCIO] },
     ...routes,
   })
   await renderSignedIn(`/aulas/${AULA.id}`, { roles, api: fake.api })
@@ -118,7 +141,7 @@ describe('classroom detail', () => {
     expect(await screen.findByText('Estudiante retirado')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: MEMBER_NAME })).not.toBeInTheDocument()
     expect(screen.getByText('Aún no hay estudiantes matriculados.')).toBeInTheDocument()
-    expect(fake.fetcher).toHaveBeenCalledTimes(3)
+    expect(fake.fetcher).toHaveBeenCalledTimes(4)
   })
 
   it('explains the closed classroom rejection when the change races with the closing', async () => {
@@ -149,5 +172,94 @@ describe('classroom detail', () => {
 
     expect(await screen.findByText('Aula no encontrada', {}, { timeout: 15_000 })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: AULA.nombre })).not.toBeInTheDocument()
+  })
+})
+
+describe('classroom announcements', () => {
+  it('lists the announcements with the pinned one first', async () => {
+    await open({ [ANNOUNCEMENTS_ROUTE]: { status: 200, body: [ANUNCIO, PINNED_ANUNCIO] } })
+
+    const section = (await screen.findByRole('heading', { name: 'Anuncios' })).closest('section')!
+    const items = await within(section).findAllByRole('listitem')
+
+    expect(within(items[0]!).getByRole('heading', { name: PINNED_ANUNCIO.titulo })).toBeInTheDocument()
+    expect(within(items[0]!).getByText('Fijado')).toBeInTheDocument()
+    expect(within(items[1]!).getByRole('heading', { name: ANUNCIO.titulo })).toBeInTheDocument()
+    expect(within(items[1]!).getByText(ANUNCIO.contenido)).toBeInTheDocument()
+  })
+
+  it('shows an empty state when the classroom has no announcements', async () => {
+    await open({ [ANNOUNCEMENTS_ROUTE]: { status: 200, body: [] } })
+
+    expect(
+      await screen.findByText('Aún no hay anuncios. Publique el primero para avisar al curso.'),
+    ).toBeInTheDocument()
+  })
+
+  it('publishes an announcement once with an idempotency key', async () => {
+    const published: Anuncio = {
+      ...ANUNCIO,
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      titulo: 'Salida al museo',
+      contenido: 'Lleve el permiso firmado.',
+      fijado: true,
+      publicadoEn: '2026-04-10T14:00:00Z',
+    }
+    const fake = await open({ [PUBLISH_ROUTE]: { status: 201, body: published } })
+
+    await userEvent.type(screen.getByLabelText('Título del anuncio'), '  Salida al museo  ')
+    await userEvent.type(screen.getByLabelText('Contenido del anuncio'), 'Lleve el permiso firmado.')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Fijar el anuncio/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar anuncio' }))
+
+    expect(await screen.findByText('Anuncio publicado')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Salida al museo' })).toBeInTheDocument()
+    expect(fake.sent(PUBLISH_ROUTE)).toEqual([
+      { titulo: 'Salida al museo', contenido: 'Lleve el permiso firmado.', fijado: true },
+    ])
+
+    const post = fake.fetcher.mock.calls.find(
+      ([input, init]) => init?.method === 'POST' && String(input).endsWith('/anuncios'),
+    )!
+    const headers = post[1]?.headers as Record<string, string>
+    expect(headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('asks for the title and the content before sending anything', async () => {
+    const fake = await open()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar anuncio' }))
+
+    expect(screen.getByText('Escriba el título del anuncio.')).toBeInTheDocument()
+    expect(screen.getByText('Escriba el contenido del anuncio.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Título del anuncio')).toHaveFocus()
+    expect(fake.sent(PUBLISH_ROUTE)).toEqual([])
+  })
+
+  it('lets a student read the announcements without the publish form', async () => {
+    await open({}, ['EST'])
+
+    expect(await screen.findByRole('heading', { name: ANUNCIO.titulo })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Título del anuncio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publicar anuncio' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the announcements of a closed classroom in read-only mode', async () => {
+    await open({ [AULA_ROUTE]: { status: 200, body: { ...AULA, estado: 'ARCHIVADA' } } })
+
+    expect(await screen.findByText('Anuncios en solo lectura')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publicar anuncio' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: ANUNCIO.titulo })).toBeInTheDocument()
+  })
+
+  it('offers a retry when the announcements do not load', async () => {
+    await open({
+      [ANNOUNCEMENTS_ROUTE]: [{ status: 503 }, { status: 200, body: [ANUNCIO] }],
+    })
+
+    const alert = await screen.findByRole('alert')
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByRole('heading', { name: ANUNCIO.titulo })).toBeInTheDocument()
   })
 })

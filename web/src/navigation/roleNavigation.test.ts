@@ -9,6 +9,7 @@ const labels = (role: Parameters<typeof buildNavigation>[0], modules: string[] =
 describe('buildNavigation', () => {
   it('shows each role its own sections', () => {
     expect(labels('DOC')).toEqual(['Inicio', 'Mis aulas', 'Asistencia', 'Calificaciones', 'Ayuda'])
+    expect(labels('EST')).toEqual(['Inicio', 'Mis aulas', 'Asistencia', 'Mis calificaciones', 'Ayuda'])
     expect(labels('REP')).toEqual(['Inicio', 'Familia', 'Libreta', 'Asistencia', 'Ayuda'])
   })
 
