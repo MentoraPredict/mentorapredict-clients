@@ -56,6 +56,21 @@ Only the laboratory of production (`PRODUCTION_LAB`), with the same four secrets
 How to create the keystore: [Android signing](../docs/android-signing.md). Without these secrets only
 the APK fails.
 
+## 6. Static security analysis (SonarQube)
+
+Only to analyze pull requests to `qa` and `main`; the server and its use are in
+[SonarQube](../docs/sonarqube.md). In `MOD-A-QA`, `MOD-B-QA` or `MOD-C-QA`:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `SONAR_ENABLED` | Variable | `true`. Without it, CI does not use this environment |
+| `SONAR_HOST_URL` | Variable | The `https` address of the server |
+| `SONAR_TOKEN` | Secret | The token of the server, the same as in `mentorapredict-services` |
+
+The analysis runs on the pull request, not on `qa`: if the environment is limited to the branch `qa`
+(section 5), add `refs/pull/*/merge` to its branches. A pull request of this repository can then
+reach the other secrets of that environment.
+
 ## Only with a domain
 
 Nothing of this is needed today.
