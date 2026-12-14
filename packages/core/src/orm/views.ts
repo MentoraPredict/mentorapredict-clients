@@ -135,6 +135,42 @@ function listsOf(view: View): { name: string; items: Item[] }[] {
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
+type InsertOp = Extract<ViewOp, { op: 'append' | 'prepend' }>
+type PlacedOp = Exclude<ViewOp, InsertOp>
+
+const isInsert = (op: ViewOp): op is InsertOp => op.op === 'append' || op.op === 'prepend'
+
+function addToList(lists: ReturnType<typeof listsOf>, op: InsertOp, skip: (reason: string) => void) {
+  const list = lists.find((candidate) => candidate.name === op.target)
+  if (!list) skip(`there is no area, tab or list called "${op.target}"`)
+  else if (op.op === 'append') list.items.push(...clone(op.items))
+  else list.items.unshift(...clone(op.items))
+}
+
+/** A change next to, or on, the element with the id it points at. */
+function changeItem(lists: ReturnType<typeof listsOf>, op: PlacedOp, skip: (reason: string) => void) {
+  const found = lists.flatMap(({ items }) => {
+    const index = items.findIndex((item) => item.id === op.target)
+    return index < 0 ? [] : [{ items, index }]
+  })[0]
+  if (!found) {
+    skip(`there is nothing with the id "${op.target}"`)
+    return
+  }
+  const { items, index } = found
+  const current = items[index]
+  if (!current) return
+  if (op.op === 'before') items.splice(index, 0, ...clone(op.items))
+  else if (op.op === 'after') items.splice(index + 1, 0, ...clone(op.items))
+  else if (op.op === 'replace') items.splice(index, 1, ...clone(op.items))
+  else if (op.op === 'remove') items.splice(index, 1)
+  else if (op.op === 'modify') {
+    // The identifier and the kind of a node do not change: other changes point at them.
+    const attrs = Object.entries(op.attrs).filter(([name]) => name !== 'id' && name !== 'type')
+    items[index] = { ...current, ...Object.fromEntries(attrs) } as Item
+  }
+}
+
 /**
  * Applies the changes in order on a copy of the view. A change that points at something that is not there is
  * not applied and is reported, so that a wrong extension never breaks the screen.
@@ -147,35 +183,8 @@ export function extendView<V extends View>(base: V, extensions: readonly Pick<Vi
     for (const op of ops) {
       const lists = listsOf(view)
       const skip = (reason: string) => skipped.push({ module, op, reason })
-
-      if (op.op === 'append' || op.op === 'prepend') {
-        const list = lists.find((candidate) => candidate.name === op.target)
-        if (!list) skip(`there is no area, tab or list called "${op.target}"`)
-        else if (op.op === 'append') list.items.push(...clone(op.items))
-        else list.items.unshift(...clone(op.items))
-        continue
-      }
-
-      const found = lists.flatMap(({ items }) => {
-        const index = items.findIndex((item) => item.id === op.target)
-        return index < 0 ? [] : [{ items, index }]
-      })[0]
-      if (!found) {
-        skip(`there is nothing with the id "${op.target}"`)
-        continue
-      }
-      const { items, index } = found
-      const current = items[index]
-      if (!current) continue
-      if (op.op === 'before') items.splice(index, 0, ...clone(op.items))
-      else if (op.op === 'after') items.splice(index + 1, 0, ...clone(op.items))
-      else if (op.op === 'replace') items.splice(index, 1, ...clone(op.items))
-      else if (op.op === 'remove') items.splice(index, 1)
-      else if (op.op === 'modify') {
-        // The identifier and the kind of a node do not change: other changes point at them.
-        const attrs = Object.entries(op.attrs).filter(([name]) => name !== 'id' && name !== 'type')
-        items[index] = { ...current, ...Object.fromEntries(attrs) } as Item
-      }
+      if (isInsert(op)) addToList(lists, op, skip)
+      else changeItem(lists, op, skip)
     }
   }
   return { view, skipped }
