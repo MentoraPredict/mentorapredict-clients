@@ -1,6 +1,7 @@
 import {
   Activity,
   Banknote,
+  Blocks,
   BriefcaseBusiness,
   ClipboardCheck,
   FileText,
@@ -20,6 +21,7 @@ import { settingsPages } from './settings/pages'
 /** Sections of module A (DOC-A-UXD-02, sections 4 and 5). */
 export const moduleASections = [
   { id: 'users', path: 'users', label: 'Usuarios', description: 'Cuentas de la institución, sus roles y sus sesiones.', icon: Users },
+  { id: 'modules', path: 'modules', label: 'Módulos', description: 'Sus módulos y los que puede adquirir.', icon: Blocks },
   { id: 'settings', path: 'settings', label: 'Configuración', description: 'Datos de la institución, roles, permisos y formas de ingreso.', icon: Settings, page: lazy(() => import('./settings/SettingsPage')), pages: settingsPages },
   { id: 'integrations', path: 'integrations', label: 'Integraciones', description: 'n8n, webhooks y modelos de IA, y el estado de los envíos.', icon: Plug },
   { id: 'billing', path: 'billing', label: 'Cobros', description: 'Cobros y pagos de la institución.', icon: Wallet, requiresModule: 'MOD-09' },
