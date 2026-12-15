@@ -8,6 +8,7 @@ export const messages = {
     lead: 'Ingrese con su cuenta institucional para acceder a sus aplicaciones.',
     action: 'Iniciar sesión',
     footer: 'Acceso institucional seguro',
+    about: 'Conocer la plataforma',
     loading: 'Consultando los métodos de ingreso…',
     methodsFailed: 'No pudimos consultar los métodos de ingreso',
     retry: 'Reintentar',
@@ -104,6 +105,13 @@ export const messages = {
     activeRole: 'Rol activo',
     apps: 'Aplicaciones',
     empty: 'Su rol aún no tiene aplicaciones disponibles.',
+    greeting: { morning: 'Buenos días', afternoon: 'Buenas tardes', evening: 'Buenas noches' },
+    search: {
+      label: 'Buscar una aplicación',
+      placeholder: 'Buscar una aplicación…',
+      /** Followed by the text that was searched, between quotation marks. */
+      none: 'Ninguna aplicación coincide con',
+    },
   },
   profile: {
     title: 'Mi perfil',
@@ -117,6 +125,8 @@ export const messages = {
   },
   nav: {
     apps: 'Aplicaciones',
+    /** After the name of the application, in the button of the header. */
+    backToApps: 'volver a las aplicaciones',
     /** Followed by the name of the application. */
     options: 'Opciones de',
     more: 'Más',
@@ -133,8 +143,11 @@ export const messages = {
   userMenu: {
     open: 'Abrir el menú de usuario',
     changeRole: 'Cambiar de rol',
+    debug: 'Modo debug',
+    debugSwitch: 'Mostrar datos técnicos',
     profile: 'Mi perfil',
     signOut: 'Cerrar sesión',
   },
+  dialog: { close: 'Cerrar', done: 'Listo' },
   actions: { goHome: 'Volver al inicio', signOut: 'Cerrar sesión' },
 } as const

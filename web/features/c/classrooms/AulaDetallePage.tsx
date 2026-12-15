@@ -14,9 +14,9 @@ import { NotFoundPage } from '@/pages/StatusPages'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { cerrarAula, listarMiembros, obtenerAula, type Aula, type MiembroAula } from './api'
 import { AnunciosAula } from './AnunciosAula'
-import { FailureNotice } from './FailureNotice'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { formatDate } from './format'
-import { LoadingBlock } from './LoadingBlock'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { MiembrosAula } from './MiembrosAula'
 import { isUuid } from './validation'
 
@@ -187,12 +187,12 @@ export function AulaDetallePage() {
       )}
       {aula && list && (
         <>
-          <PageHeader title={aula.nombre} lead={`${aula.codigo} · Año lectivo ${aula.anioLectivo}`}>
+          <PageHeader title={aula.nombre} meta={`${aula.codigo} · Año lectivo ${aula.anioLectivo}`}>
             <div className="flex flex-wrap items-center gap-3">
               <Badge tone={aula.estado === 'ACTIVA' ? 'brand' : 'neutral'}>
                 {aula.estado === 'ACTIVA' ? 'Activa' : 'Cerrada'}
               </Badge>
-              <Link to="/aulas" className={buttonStyles('secondary')}>
+              <Link to="/classrooms" className={buttonStyles('secondary')}>
                 Volver a mis aulas
               </Link>
             </div>

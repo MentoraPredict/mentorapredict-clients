@@ -66,7 +66,7 @@ export async function simulateIdentity(page: Page, roles: string[], { denied = f
 /** Opens the application and signs in as a person with those roles. */
 export async function signIn(page: Page, roles: string[]) {
   await simulateIdentity(page, roles)
-  await page.goto('/')
+  await page.goto('/login')
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
   await page.getByRole('banner').waitFor()
 }

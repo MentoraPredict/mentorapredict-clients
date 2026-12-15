@@ -6,7 +6,7 @@ import { renderSignedIn } from '@/test/renderSignedIn'
 describe('representative attendance', () => {
   it('explains that the linked students are not available instead of inventing them', async () => {
     const fake = createFakeApi()
-    await renderSignedIn('/asistencia', { roles: ['REP'], api: fake.api })
+    await renderSignedIn('/attendance', { roles: ['REP'], api: fake.api })
 
     expect(
       await screen.findByText(

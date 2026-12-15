@@ -118,14 +118,15 @@ are simulated. The data lives in memory; nothing talks to a server. A production
 
 ## Scope on a phone
 
-Consultations, approvals and urgent actions (ADR-0041, MPC-614). Creating accounts, defining roles, direct
-permissions and configuring access providers stay on the web.
+Consultations, approvals and urgent actions (ADR-0041, MPC-614). Creating accounts, defining roles and
+their permissions, denying permissions and configuring access providers stay on the web. Of the settings, the phone only
+has the approval of support.
 
 | Screen | Path | Task | Server contract |
 | --- | --- | --- | --- |
 | Roles of a user (consultation) | `/usuarios/asignar-roles` | MPC-630 | `GET /v1/users/{userId}/roles` |
 | Revoke sessions | `/usuarios/sesiones` | MPC-632 | `POST /v1/users/{userId}/session-revocations` |
-| Support access | `/usuarios/soporte` | MPC-634 | **None yet**: preview with disabled controls |
+| Support access | `/configuracion/soporte` | MPC-634 | **None yet**: preview with disabled controls |
 | Change email | `/perfil/correo` | MPC-635 | **None yet**: preview with disabled controls |
 
 The applications of teachers, students and families say "Próximamente": their screens belong to

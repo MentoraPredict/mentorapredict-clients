@@ -1,3 +1,4 @@
+import { School } from 'lucide-react'
 import { useCallback, useState, type FormEvent } from 'react'
 import { useApi } from '@/api/apiContext'
 import { useQuery } from '@/api/useQuery'
@@ -5,6 +6,7 @@ import { useWorkspace } from '@/app/workspaceContext'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
+import { EmptyState } from '@/components/molecules/EmptyState'
 import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { usePageTitle } from '@/pages/usePageTitle'
@@ -12,8 +14,8 @@ import { listarAulas, type Aula } from './api'
 import { AulaCard } from './AulaCard'
 import { CrearAulaForm } from './CrearAulaForm'
 import { EstudianteAulas } from './EstudianteAulas'
-import { FailureNotice } from './FailureNotice'
-import { LoadingBlock } from './LoadingBlock'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { isSchoolYear } from './validation'
 
 function YearFilter({ onFilter }: { onFilter: (year: number | undefined) => void }) {
@@ -106,8 +108,12 @@ function DocenteAulas() {
             {year === undefined ? 'Todas las aulas' : `Aulas del año ${year}`}
           </h2>
           {result.data.length === 0 ? (
-            <Card className="p-6 text-ink-soft">
-              {year === undefined ? 'Aún no hay aulas registradas.' : 'No hay aulas en ese año lectivo.'}
+            <Card>
+              <EmptyState icon={School} title={year === undefined ? 'Aún no hay aulas registradas.' : 'No hay aulas en ese año lectivo.'}>
+                {year === undefined
+                  ? 'Las aulas que cree aparecerán aquí. Desde cada una matricula estudiantes y publica anuncios.'
+                  : 'Pruebe con otro año lectivo o pulse «Ver todos».'}
+              </EmptyState>
             </Card>
           ) : (
             <ul className="flex flex-col gap-3">

@@ -1,3 +1,4 @@
+import { DEMO_USER_ID } from '@mentorapredict/core/identity/demoUser'
 import { createTenantDemo } from '@mentorapredict/core/tenant/demo'
 import { createApiClient } from '@/api/client'
 import type { AuthClient, SessionListener } from '@/auth/authClient'
@@ -11,12 +12,13 @@ const PHOTO = `data:image/svg+xml,${encodeURIComponent(
 
 /**
  * Development only, with `VITE_DEMO=true`: signs in an invented person with every role of an
- * institution, chosen in the user menu, and answers the routes of tenant-service in memory, to see the
- * screens without any server.
+ * institution, chosen in the user menu, and answers the routes of tenant-service and the roles of
+ * identity-service in memory, to see the
+ * screens without any server. The audit log and the integrations are invented too.
  */
 export function createDemo() {
   const claims = {
-    sub: 'demo-person',
+    sub: DEMO_USER_ID,
     tid: 'demo-institution',
     roles: Object.keys(INSTITUTION_ROLES),
     idp: 'prueba',
@@ -41,9 +43,10 @@ export function createDemo() {
       }
     },
   }
-  const tenant = createTenantDemo()
+  const servers = [createTenantDemo()]
   const api = createApiClient('', async () => 'demo', async (input, init) => {
-    const answer = tenant(init?.method ?? 'GET', String(input), init?.body ? JSON.parse(String(init.body)) : undefined)
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    const answer = servers.map((server) => server(init?.method ?? 'GET', String(input), body)).find(Boolean)
     return new Response(answer ? JSON.stringify(answer.body) : null, { status: answer?.status ?? 503 })
   })
   // One button to come back after signing out.

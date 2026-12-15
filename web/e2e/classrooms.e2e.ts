@@ -66,7 +66,7 @@ async function simulateClassrooms(page: Page) {
 test('a teacher reads the classroom, its members and its announcements', async ({ page }) => {
   await simulateClassrooms(page)
   await signIn(page, ['DOC'])
-  await page.goto('/aulas')
+  await page.goto('/classrooms')
 
   await expect(page.getByRole('heading', { name: 'Mis aulas', level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: AULA.nombre })).toBeVisible()
@@ -95,7 +95,7 @@ test('a teacher reads the classroom, its members and its announcements', async (
 test('a teacher publishes an announcement', async ({ page }) => {
   await simulateClassrooms(page)
   await signIn(page, ['DOC'])
-  await page.goto(`/aulas/${AULA.id}`)
+  await page.goto(`/classrooms/${AULA.id}`)
 
   await page.getByLabel('Título del anuncio').fill(NEW_ANUNCIO.titulo)
   await page.getByLabel('Contenido del anuncio').fill(NEW_ANUNCIO.contenido)
@@ -119,14 +119,14 @@ test('a student sees why the list is not available and opens the shared link', a
   await page.route(`**/api/v1/aulas/${AULA.id}`, (route) => route.fulfill({ json: AULA }))
   await page.route('**/api/v1/aulas', (route) => route.fulfill({ status: 403 }))
   await signIn(page, ['EST'])
-  await page.goto('/aulas')
+  await page.goto('/classrooms')
 
   await expect(page.getByText('La lista de sus aulas aún no está disponible')).toBeVisible()
   await expect(page.getByText('No es un problema de sus datos', { exact: false })).toBeVisible()
   await expectNoSideScroll(page)
   await expectAccessible(page)
 
-  await page.getByLabel('Enlace o identificador del aula').fill(`/aulas/${AULA.id}`)
+  await page.getByLabel('Enlace o identificador del aula').fill(`/classrooms/${AULA.id}`)
   await page.getByRole('button', { name: 'Abrir aula' }).click()
 
   await expect(page.getByRole('heading', { name: AULA.nombre, level: 1 })).toBeVisible()
@@ -150,7 +150,7 @@ test('a student reads the announcements without the publish form', async ({ page
   await page.route(`**/api/v1/aulas/${AULA.id}`, (route) => route.fulfill({ json: AULA }))
   await page.route('**/api/v1/aulas', (route) => route.fulfill({ json: [AULA] }))
   await signIn(page, ['EST'])
-  await page.goto('/aulas')
+  await page.goto('/classrooms')
 
   await expect(page.getByRole('heading', { name: 'Aulas en las que está matriculado' })).toBeVisible()
   await expectNoSideScroll(page)

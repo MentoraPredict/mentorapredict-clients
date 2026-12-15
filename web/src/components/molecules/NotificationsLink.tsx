@@ -6,7 +6,7 @@ import { messages } from '@/i18n/es-EC'
 export function NotificationsLink() {
   return (
     <NavLink
-      to="/notificaciones"
+      to="/notifications"
       aria-label={messages.notifications.title}
       title={messages.notifications.title}
       className={({ isActive }) =>

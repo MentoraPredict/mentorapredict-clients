@@ -7,6 +7,7 @@ import { useWorkspace } from '@/app/workspaceContext'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
+import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { messages } from '@/i18n/es-EC'
 import { usePageTitle } from '@/pages/usePageTitle'
@@ -49,7 +50,7 @@ export function ChangePasswordPage() {
   if (claims.idp !== 'propio') return <Alert tone="warning" title={text.denied} focus><p>{text.localOnly}</p></Alert>
   return (
     <>
-      <h1 className="text-3xl font-bold">{text.title}</h1>
+      <PageHeader title={text.title} />
       {success && <Alert tone="success" title={text.changed} focus><p>{text.changedBody}</p></Alert>}
       {failure && <Alert tone="danger" title={failure === 'unauthenticated' ? text.expired : text.failed} focus><p>{failure === 'forbidden' ? text.forbidden : failure === 'unprocessable' ? text.rules : failure === 'unauthenticated' ? text.signInAgain : text.tryAgain}</p></Alert>}
       {error && <Alert tone="danger" title={text.review} focus><p>{error}</p></Alert>}

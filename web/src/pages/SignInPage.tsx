@@ -1,6 +1,7 @@
 import { usesPassword, type LoginMethod } from '@mentorapredict/core/identity/signIn'
 import { LogIn } from 'lucide-react'
 import { useContext, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '@/auth/authContext'
 import { SignInOptionsContext } from '@/auth/signInOptions'
 import { useLoginMethods } from '@/auth/useLoginMethods'
@@ -130,9 +131,12 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
           )}
         </>
       )}
-      <p className="w-full border-t border-line pt-4 text-center text-xs text-ink-soft">
-        {messages.signIn.footer}
-      </p>
+      <div className="flex w-full flex-col items-center gap-2 border-t border-line pt-4 text-center text-xs text-ink-soft">
+        <Link to="/welcome" className="font-semibold text-brand underline">
+          {messages.signIn.about}
+        </Link>
+        <p>{messages.signIn.footer}</p>
+      </div>
     </CenteredTemplate>
   )
 }

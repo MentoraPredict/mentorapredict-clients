@@ -15,7 +15,7 @@ const directory: LoginMethod = { id: '4', kind: 'ACTIVE_DIRECTORY', name: 'Activ
 function open(methods: LoginMethod[] | null, password: PasswordSignIn | null = null) {
   const fake = createFakeAuthClient()
   const signInOptions: SignInOptions = { loadMethods: () => Promise.resolve(methods), password }
-  renderApp(fake, { signInOptions })
+  renderApp(fake, { signInOptions, path: '/login' })
   return fake
 }
 
@@ -98,7 +98,7 @@ describe('sign-in methods', () => {
   it('stays usable while the provider is open in another program', async () => {
     const signInOptions: SignInOptions = { loadMethods: () => Promise.resolve([keycloak]), password: null, opensOutside: true }
     const fake = createFakeAuthClient()
-    renderApp(fake, { signInOptions })
+    renderApp(fake, { signInOptions, path: '/login' })
 
     await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }))
 
@@ -121,7 +121,7 @@ describe('sign-in methods', () => {
       .fn<() => Promise<LoginMethod[] | null>>()
       .mockResolvedValueOnce(null)
       .mockResolvedValue([directory])
-    renderApp(createFakeAuthClient(), { signInOptions: { loadMethods, password: null } })
+    renderApp(createFakeAuthClient(), { path: '/login', signInOptions: { loadMethods, password: null } })
 
     expect(await screen.findByText('No pudimos consultar los métodos de ingreso')).toBeInTheDocument()
     expect(button('Iniciar sesión')).not.toBeInTheDocument()

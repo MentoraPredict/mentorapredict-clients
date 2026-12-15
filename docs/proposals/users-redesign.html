@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuesta de rediseño de Usuarios y roles · MentoraPredict</title>
+<style>
+  /* Tokens of web/src/styles/index.css (DOC-UXD-03), light theme. */
+  :root {
+    --ink: #1a1f2b; --ink-soft: #475066; --canvas: #f3f5f9; --sheet: #fff; --line: #d9dee8; --control: #6b7385;
+    --brand: #1d4ed8; --brand-soft: #eff4ff; --success: #15803d; --success-soft: #e8f6ed; --warning: #b45309;
+    --warning-soft: #fef3e2; --danger: #b91c1c; --danger-soft: #fdecec; --info: #0369a1; --info-soft: #e7f4fb;
+    --navy: #103961; --teal: #02adb0; --r-control: 4px; --r-card: 8px; --r-dialog: 12px;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e6e9f0; color: var(--ink); line-height: 1.45; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  h1, h2, h3, h4, p { margin: 0; }
+  .muted { color: var(--ink-soft); }
+  .tiny { font-size: .8rem; }
+  .sp { margin-left: auto; }
+
+  .top { position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 1px 3px #0001; }
+  .top-in { max-width: 1180px; margin: 0 auto; padding: .6rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; }
+  .top h1 { font-size: 1rem; margin-right: auto; }
+  .top a { color: var(--brand); font-size: .9rem; }
+  main { max-width: 1180px; margin: 1.25rem auto 3rem; padding: 0 1rem; display: grid; gap: 1.5rem; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 1px 2px #1a1f2b14; }
+  .pad { padding: 1rem 1.15rem; }
+  .sec { font-size: 1.3rem; }
+  .lead { max-width: 60rem; color: var(--ink-soft); margin-top: .4rem; }
+
+  .btn { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; padding: 0 .8rem; border: 1px solid var(--control); border-radius: var(--r-control); background: #fff; }
+  .btn:hover { background: var(--canvas); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn[disabled] { opacity: .55; cursor: not-allowed; }
+  .pill { display: inline-flex; padding: .05rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; background: var(--brand-soft); color: var(--brand); }
+  .pill.gray { background: var(--canvas); color: var(--ink-soft); border: 1px solid var(--line); }
+  .pill.ok { background: var(--success-soft); color: var(--success); }
+  .pill.warn { background: var(--warning-soft); color: var(--warning); }
+  .pill.bad { background: var(--danger-soft); color: var(--danger); }
+  .dot { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--success); margin-right: .35rem; }
+  .dot.off { background: var(--control); }
+  .avatar { width: 2.1rem; height: 2.1rem; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: inline-grid; place-items: center; font-weight: 700; font-size: .8rem; flex: none; }
+  .avatar.big { width: 3.4rem; height: 3.4rem; font-size: 1.1rem; }
+
+  /* ---- decisions ---- */
+  .decide { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .75rem 1.15rem; border-top: 1px solid var(--line); background: var(--canvas); border-radius: 0 0 var(--r-card) var(--r-card); }
+  .decide .seg { display: inline-flex; border: 1px solid var(--control); border-radius: var(--r-control); overflow: hidden; background: #fff; }
+  .decide .seg button { border: 0; background: #fff; padding: .4rem .8rem; min-height: 2.25rem; }
+  .decide .seg button + button { border-left: 1px solid var(--control); }
+  .decide .seg button[aria-pressed='true'] { background: var(--brand); color: #fff; font-weight: 600; }
+  .decide input[type=text] { flex: 1 1 14rem; min-height: 2.25rem; border: 1px solid var(--control); border-radius: var(--r-control); padding: 0 .6rem; }
+
+  /* ---- a proposal ---- */
+  .prop-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .9rem 1.15rem; border-bottom: 1px solid var(--line); }
+  .prop-head .pid { font-weight: 800; color: var(--brand); }
+  .prop-head h3 { font-size: 1.1rem; margin-right: auto; }
+  .prop-body { display: grid; gap: 1.25rem; padding: 1.15rem; }
+  @media (min-width: 1000px) { .prop-body.two { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } }
+  .prop-text { display: grid; gap: .75rem; align-content: start; }
+  .prop-text h4 { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+  .prop-text ul { margin: .2rem 0 0; padding-left: 1.1rem; display: grid; gap: .25rem; }
+  .prop-text code { background: var(--canvas); padding: 0 .25rem; border-radius: 3px; }
+  .mock-label { display: flex; gap: .5rem; align-items: center; font-size: .8rem; color: var(--ink-soft); margin-bottom: .4rem; }
+
+  /* ---- the mock-up of a screen ---- */
+  .frame { background: var(--canvas); border: 1px solid #b9c0cf; border-radius: var(--r-dialog); overflow: hidden; box-shadow: 0 6px 20px #1a1f2b1c; position: relative; }
+  .frame.narrow { max-width: 390px; margin-inline: auto; }
+  .fbar { display: flex; align-items: center; gap: .6rem; padding: .45rem .8rem; background: #fff; border-bottom: 1px solid var(--line); border-top: 4px solid #103961; font-size: .85rem; }
+  .fbar .back { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; border: 0; background: none; padding: .3rem .5rem; border-radius: var(--r-control); }
+  .fbody { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); min-height: 22rem; }
+  .frame.narrow .fbody { grid-template-columns: 1fr; }
+  .frame.narrow .side { display: none; }
+  .side { background: #fff; border-right: 1px solid var(--line); padding: .7rem; display: grid; gap: .2rem; align-content: start; font-size: .88rem; }
+  .side b { padding: .3rem .5rem; }
+  .side span { padding: .45rem .6rem; border-radius: var(--r-control); }
+  .side span.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .side span.gone { text-decoration: line-through; color: var(--ink-soft); }
+  .side span.new::after { content: ' · nuevo'; font-size: .72rem; color: var(--success); font-weight: 700; }
+  .screen { padding: .9rem; display: grid; gap: .8rem; align-content: start; min-width: 0; position: relative; }
+  .frame.narrow .screen { padding: .7rem; }
+  .strip { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; }
+  .strip h2 { font-size: 1.25rem; }
+  .search { flex: 1 1 11rem; min-height: 2.25rem; border: 1px solid var(--control); border-radius: var(--r-control); padding: 0 .6rem; background: #fff; display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+  .chip { display: inline-flex; gap: .3rem; align-items: center; background: var(--brand-soft); color: var(--brand); border-radius: 999px; padding: .05rem .55rem; font-size: .8rem; }
+  table.m { width: 100%; border-collapse: collapse; font-size: .88rem; background: #fff; }
+  table.m th { text-align: left; background: var(--canvas); color: var(--ink-soft); padding: .45rem .6rem; font-weight: 600; }
+  table.m td { padding: .5rem .6rem; border-top: 1px solid var(--line); vertical-align: middle; }
+  table.m tr[data-row] { cursor: pointer; }
+  table.m tr[data-row]:hover { background: var(--canvas); }
+  table.m tr.sel { background: var(--brand-soft); }
+  .frame.narrow table.m .opt { display: none; }
+  .tabs { display: flex; gap: .15rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tabs button { border: 0; border-bottom: 3px solid transparent; background: none; padding: .55rem .9rem; white-space: nowrap; color: var(--ink-soft); }
+  .tabs button[aria-selected='true'] { border-bottom-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .smarts { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .smart { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .2rem .7rem; border: 1px solid var(--line); border-radius: var(--r-control); background: #fff; }
+  .smart b { color: var(--brand); font-size: 1.15rem; }
+  .status { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; font-size: .82rem; background: #fff; }
+  .status span { padding: .3rem .85rem; color: var(--ink-soft); }
+  .status span + span { border-left: 1px solid var(--line); }
+  .status span.on { background: var(--brand); color: #fff; font-weight: 600; }
+  .split { display: grid; gap: .9rem; grid-template-columns: minmax(0, 1fr) 15rem; align-items: start; }
+  .frame.narrow .split { grid-template-columns: 1fr; }
+  .stack { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); padding: .7rem; display: grid; gap: .45rem; font-size: .85rem; }
+  .bulk { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; background: var(--brand); color: #fff; padding: .4rem .7rem; border-radius: var(--r-control); }
+  .bulk .btn { background: transparent; color: #fff; border-color: #fff9; min-height: 2rem; }
+  .scrim { position: absolute; inset: 0; background: #1a1f2b66; backdrop-filter: blur(2px); display: flex; justify-content: flex-end; z-index: 5; }
+  .drawer { width: min(24rem, 100%); background: #fff; height: 100%; padding: 1rem; display: grid; gap: .7rem; align-content: start; overflow: auto; }
+  .field { display: grid; gap: .25rem; font-size: .88rem; }
+  .field input, .field select { min-height: 2.25rem; border: 1px solid var(--control); border-radius: var(--r-control); padding: 0 .55rem; background: #fff; }
+  .toast { position: absolute; left: .8rem; bottom: .8rem; background: var(--ink); color: #fff; padding: .55rem .9rem; border-radius: var(--r-card); font-size: .85rem; z-index: 8; }
+  .note-box { background: var(--warning-soft); border: 1px solid #f0c78a; border-radius: var(--r-card); padding: .6rem .8rem; font-size: .85rem; }
+  .grid2 { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .before-after { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+  .tagline { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: .3rem .8rem; background: #fff; border-bottom: 1px solid var(--line); }
+  .tagline.next { color: var(--success); }
+  table.plain { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  table.plain th, table.plain td { text-align: left; padding: .5rem .6rem; border-top: 1px solid var(--line); vertical-align: top; }
+  table.plain th { background: var(--canvas); color: var(--ink-soft); }
+  pre.summary { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); padding: .8rem 1rem; white-space: pre-wrap; margin: .6rem 0 0; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="top-in">
+    <h1>Rediseño del apartado «Usuarios y roles»</h1>
+    <a href="#hoy">Cómo está hoy</a><a href="#mapa">Mapa</a><a href="#pantallas">Pantallas</a><a href="#dependencias">Qué necesita</a><a href="#decisiones">Mis decisiones</a>
+  </div>
+</div>
+
+<main>
+  <section aria-labelledby="t-intro">
+    <h2 class="sec" id="t-intro">Qué propongo</h2>
+    <p class="lead">Hoy el apartado reparte a una persona en cuatro lugares: la lista, su ficha, los permisos directos y el acceso de soporte. Propongo que <b>la persona sea el centro</b>: una lista con vistas rápidas, una ficha donde está todo lo suyo (roles, permisos directos, sesiones, acceso e historial) y dos pantallas aparte para lo que no es de una sola persona: los roles y las solicitudes de soporte. Cada una de las seis partes de abajo se decide por separado.</p>
+  </section>
+
+  <section id="hoy" aria-labelledby="t-hoy">
+    <h2 class="sec" id="t-hoy">Cómo está hoy</h2>
+    <div class="card pad" style="margin-top:.6rem;overflow-x:auto">
+      <table class="plain">
+        <thead><tr><th>Pantalla</th><th>Qué hace</th><th>Qué estorba</th></tr></thead>
+        <tbody>
+          <tr><td><b>Usuarios</b></td><td>Tabla con búsqueda, filtros, agrupación, selección múltiple y acciones masivas.</td><td>No dice cuándo ingresó cada persona ni quién está invitada pero sin entrar. Para ver «las personas sin roles» hay que abrir el filtro cada vez.</td></tr>
+          <tr><td><b>Nuevo usuario</b></td><td>Página completa: cuenta local o invitación por correo.</td><td>Saca a la persona de la lista para llenar dos campos, y después hay que entrar a la ficha para asignarle roles: son dos viajes.</td></tr>
+          <tr><td><b>Ficha del usuario</b></td><td>Datos, estado, roles, sesiones, enlace con Keycloak e historial a la derecha.</td><td>Los permisos directos de esa persona viven en otra pantalla del menú. El estado solo se ve; no se cambia.</td></tr>
+          <tr><td><b>Roles</b></td><td>Tabla de roles base y personalizados; cada rol muestra sus permisos.</td><td>No muestra <i>quién</i> tiene cada rol. Para saberlo hay que revisar usuario por usuario.</td></tr>
+          <tr><td><b>Permisos directos</b></td><td>Pantalla «próximamente» para dar o negar permisos sueltos.</td><td>Es una acción sobre una persona, pero está en el menú como si fuera una sección.</td></tr>
+          <tr><td><b>Acceso de soporte</b></td><td>Pantalla «próximamente» para aprobar accesos excepcionales.</td><td>No trata de usuarios de la institución sino de personal externo; mezcla dos ideas en un mismo menú.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="mapa" aria-labelledby="t-mapa">
+    <h2 class="sec" id="t-mapa">Mapa propuesto del menú lateral</h2>
+    <p class="lead">Pasa de cinco opciones a tres. «Nuevo usuario» se vuelve un panel que se abre desde la lista, y «Permisos directos» se vuelve una pestaña de cada persona.</p>
+    <div class="before-after" style="margin-top:.8rem">
+      <div class="card"><div class="tagline">Hoy</div><div class="pad" style="display:grid;gap:.35rem"><span>Usuarios</span><span>Roles</span><span>Permisos directos <span class="pill gray">Vista previa</span></span><span>Acceso de soporte <span class="pill gray">Vista previa</span></span><span class="muted tiny">(Nuevo usuario: página oculta)</span></div></div>
+      <div class="card"><div class="tagline next">Propuesta</div><div class="pad" style="display:grid;gap:.35rem"><span><b>Personas</b> <span class="muted tiny">lista, panel de alta y ficha con pestañas</span></span><span><b>Roles</b> <span class="muted tiny">permisos y personas de cada rol</span></span><span><b>Solicitudes de soporte</b> <span class="muted tiny">accesos excepcionales, con vencimiento</span></span></div></div>
+    </div>
+  </section>
+
+  <h2 class="sec" id="pantallas">Las seis partes</h2>
+
+  <!-- ================= U1 ================= -->
+  <article class="card" data-id="U1" id="u1">
+    <div class="prop-head"><span class="pid">U1</span><h3>Lista de personas con vistas rápidas</h3><span class="pill">Impacto alto</span><span class="pill gray">Esfuerzo bajo</span></div>
+    <div class="prop-body two">
+      <div class="prop-text">
+        <div><h4>Hoy</h4><p>Una sola vista de todos. Para quedarse con las personas sin roles hay que abrir «Filtros» y marcar la casilla cada vez.</p></div>
+        <div><h4>Propuesta</h4><ul>
+          <li>Pestañas de vistas listas para usar sobre la tabla: <b>Todas</b>, <b>Activas</b>, <b>Sin roles</b>, <b>Invitaciones pendientes</b>, cada una con su número.</li>
+          <li>Columna «Último ingreso» y un punto de estado (activo / inactivo) en lugar de una etiqueta de texto.</li>
+          <li>En el celular, la fila es una tarjeta con nombre, roles y estado.</li>
+          <li>Se mantiene lo que ya existe: búsqueda con etiquetas, filtros, agrupar, selección múltiple y acciones masivas.</li>
+        </ul></div>
+        <div><h4>Inspiración</h4><p>Odoo (filtros favoritos como pestañas), Moodle (vista de participantes por estado).</p></div>
+        <div><h4>Depende de</h4><p>Las pestañas se calculan en el navegador con la lista que ya se carga. «Último ingreso» e «Invitación pendiente» necesitan que el servicio de identidad devuelva esas dos fechas.</p></div>
+      </div>
+      <div>
+        <div class="mock-label"><span>Maqueta · pruébala: cambia de pestaña y marca filas</span><span class="sp"><button class="btn" data-w="wide" aria-pressed="true">Escritorio</button> <button class="btn" data-w="narrow" aria-pressed="false">Celular</button></span></div>
+        <div class="frame" data-frame>
+          <div class="fbar"><button class="back" type="button">▦ Usuarios y roles</button></div>
+          <div class="fbody">
+            <nav class="side" aria-label="Opciones"><span class="on">Personas</span><span>Roles</span><span>Solicitudes de soporte</span></nav>
+            <div class="screen" data-list>
+              <div class="strip"><h2>Personas</h2><div class="search"><span class="muted tiny">Buscar…</span></div><button class="btn primary" type="button">+ Nueva persona</button></div>
+              <div class="tabs" role="tablist" aria-label="Vistas">
+                <button role="tab" aria-selected="true" data-f="all">Todas <span class="pill gray">6</span></button>
+                <button role="tab" aria-selected="false" data-f="active">Activas <span class="pill gray">4</span></button>
+                <button role="tab" aria-selected="false" data-f="norole">Sin roles <span class="pill warn">2</span></button>
+                <button role="tab" aria-selected="false" data-f="invited">Invitaciones pendientes <span class="pill warn">1</span></button>
+              </div>
+              <div class="bulk" data-bulk hidden><b data-n>0</b> seleccionadas <button class="btn" type="button">Asignar rol</button><button class="btn" type="button">Revocar sesiones</button><button class="btn" type="button">Exportar</button></div>
+              <table class="m">
+                <thead><tr><th style="width:2rem"><input type="checkbox" aria-label="Seleccionar todo lo que se ve" data-all></th><th>Nombre</th><th class="opt">Roles</th><th class="opt">Último ingreso</th><th>Estado</th></tr></thead>
+                <tbody data-rows></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="decide"><span>Mi decisión:</span><span class="seg" role="group" aria-label="Decisión de U1"><button type="button" data-dec="yes" aria-pressed="false">Adoptar</button><button type="button" data-dec="later" aria-pressed="false">Después</button><button type="button" data-dec="no" aria-pressed="false">Descartar</button></span><input type="text" data-note placeholder="Nota (opcional)" aria-label="Nota sobre U1"></div>
+  </article>
+
+  <!-- ================= U2 ================= -->
+  <article class="card" data-id="U2" id="u2">
+    <div class="prop-head"><span class="pid">U2</span><h3>Alta de una persona en un panel lateral, con sus roles</h3><span class="pill">Impacto alto</span><span class="pill gray">Esfuerzo medio</span></div>
+    <div class="prop-body two">
+      <div class="prop-text">
+        <div><h4>Hoy</h4><p>«Nuevo usuario» es una página aparte. Al crear la cuenta hay que ir a la ficha para asignarle roles: dos viajes y dos esperas.</p></div>
+        <div><h4>Propuesta</h4><ul>
+          <li>El botón «+ Nueva persona» abre un panel a la derecha sobre la lista, con el fondo difuminado como los demás paneles.</li>
+          <li>Arriba elige cómo ingresa: <b>cuenta local</b> o <b>invitación por correo</b>. Los campos cambian según la elección.</li>
+          <li>Abajo, «Roles iniciales» (opcional): una lista para marcar uno o varios. Se asignan al crear.</li>
+          <li>Al terminar, un aviso breve con «Abrir la ficha» y la persona aparece resaltada en la lista.</li>
+        </ul></div>
+        <div><h4>Inspiración</h4><p>Odoo (creación rápida desde la lista), Google Workspace (alta de usuarios en un panel).</p></div>
+        <div><h4>Depende de</h4><p>Las rutas de crear cuenta y de asignar rol ya existen; el panel las llama una tras otra y, si una falla, dice cuál para repetirla sin duplicar la cuenta.</p></div>
+      </div>
+      <div>
+        <div class="mock-label"><span>Maqueta · pruébala: pulsa «Nueva persona»</span></div>
+        <div class="frame" data-drawer-frame style="min-height:26rem">
+          <div class="fbar"><button class="back" type="button">▦ Usuarios y roles</button></div>
+          <div class="screen">
+            <div class="strip"><h2>Personas</h2><div class="search"><span class="muted tiny">Buscar…</span></div><button class="btn primary" type="button" data-open>+ Nueva persona</button></div>
+            <table class="m"><thead><tr><th>Nombre</th><th>Roles</th><th>Estado</th></tr></thead><tbody>
+              <tr><td>María López</td><td><span class="pill">Administrador</span></td><td><span class="dot"></span>Activa</td></tr>
+              <tr><td>Pablo Reinoso</td><td><span class="pill gray">Sin roles</span></td><td><span class="dot off"></span>Inactivo</td></tr>
+              <tr data-new hidden style="background:var(--success-soft)"><td>Luis Andrade <span class="pill ok">nueva</span></td><td data-newroles></td><td><span class="dot"></span>Activo</td></tr>
+            </tbody></table>
+          </div>
+          <div class="scrim" data-scrim hidden>
+            <div class="drawer" role="dialog" aria-label="Nueva persona">
+              <div class="strip"><h2 style="font-size:1.1rem">Nueva persona</h2><button class="btn sp" type="button" data-close aria-label="Cerrar">✕</button></div>
+              <fieldset style="border:1px solid var(--line);border-radius:var(--r-card);padding:.5rem .7rem"><legend class="tiny muted">Cómo ingresa</legend>
+                <label><input type="radio" name="kind" value="local" checked> Cuenta local</label><br>
+                <label><input type="radio" name="kind" value="invite"> Invitación por correo</label></fieldset>
+              <label class="field">Nombre completo<input type="text" value="Luis Andrade"></label>
+              <label class="field" data-local>Usuario<input type="text" value="landrade"></label>
+              <label class="field" data-local>Contraseña temporal<input type="text" value="••••••••••"></label>
+              <label class="field" data-invite hidden>Correo electrónico<input type="text" value="luis@ue.ec"></label>
+              <fieldset style="border:1px solid var(--line);border-radius:var(--r-card);padding:.5rem .7rem"><legend class="tiny muted">Roles iniciales (opcional)</legend>
+                <label><input type="checkbox" value="Docente" data-role> Docente</label><br>
+                <label><input type="checkbox" value="Estudiante" data-role> Estudiante</label><br>
+                <label><input type="checkbox" value="Apoyo de secretaría" data-role> Apoyo de secretaría</label></fieldset>
+              <div style="display:flex;gap:.5rem;justify-content:flex-end"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary" type="button" data-create>Crear persona</button></div>
+            </div>
+          </div>
+          <div class="toast" data-toast hidden></div>
+        </div>
+      </div>
+    </div>
+    <div class="decide"><span>Mi decisión:</span><span class="seg" role="group" aria-label="Decisión de U2"><button type="button" data-dec="yes" aria-pressed="false">Adoptar</button><button type="button" data-dec="later" aria-pressed="false">Después</button><button type="button" data-dec="no" aria-pressed="false">Descartar</button></span><input type="text" data-note placeholder="Nota (opcional)" aria-label="Nota sobre U2"></div>
+  </article>
+
+  <!-- ================= U3 ================= -->
+  <article class="card" data-id="U3" id="u3">
+    <div class="prop-head"><span class="pid">U3</span><h3>Ficha de la persona: todo lo suyo en un solo lugar</h3><span class="pill">Impacto alto</span><span class="pill gray">Esfuerzo medio</span></div>
+    <div class="prop-body two">
+      <div class="prop-text">
+        <div><h4>Hoy</h4><p>La ficha tiene roles y sesiones. Los permisos directos están en otra pantalla del menú, el estado solo se ve y el enlace con Keycloak es un botón suelto.</p></div>
+        <div><h4>Propuesta</h4><ul>
+          <li>Cabecera con avatar, nombre, usuario y barra de estado <b>Invitado → Activo → Inactivo</b>; con permiso, se cambia con un botón «Desactivar» / «Reactivar».</li>
+          <li>Botones inteligentes con número: Roles, Permisos directos, Sesiones.</li>
+          <li>Pestañas: <b>Roles</b>, <b>Permisos directos</b>, <b>Sesiones</b>, <b>Acceso</b> (forma de ingreso y enlace con Keycloak).</li>
+          <li><b>El historial siempre visible</b>: a la derecha en pantalla ancha y debajo en pantalla angosta. No se oculta para que nadie lo pase por alto.</li>
+          <li>En Roles, agregar un rol es una fila vacía al final de la tabla (propuesta P16 de la otra lista).</li>
+        </ul></div>
+        <div><h4>Inspiración</h4><p>Odoo (ficha de contacto: barra de estado, botones inteligentes, pestañas y chatter).</p></div>
+        <div><h4>Depende de</h4><p>Cambiar el estado y los permisos directos necesitan rutas del servicio de identidad (hoy no existen). Las sesiones activas necesitan que el servicio las liste. Roles y revocar sesiones ya existen.</p></div>
+      </div>
+      <div>
+        <div class="mock-label"><span>Maqueta · pruébala: pestañas, botones inteligentes y ancho</span><span class="sp"><button class="btn" data-w="wide" aria-pressed="true">Escritorio</button> <button class="btn" data-w="narrow" aria-pressed="false">Celular</button></span></div>
+        <div class="frame" data-frame data-ficha>
+          <div class="fbar"><button class="back" type="button">▦ Usuarios y roles</button></div>
+          <div class="screen">
+            <div class="strip"><span class="muted tiny">Usuarios y roles › Personas ›</span><b>Patricia Cevallos</b></div>
+            <div class="split">
+              <div style="display:grid;gap:.7rem;min-width:0">
+                <div class="strip"><span class="avatar big">PC</span><div><h2 style="font-size:1.25rem">Patricia Cevallos</h2><div class="muted tiny" style="font-family:monospace">pcevallos · patricia@ue.ec</div></div>
+                  <span class="status sp" aria-label="Estado: Activo"><span>Invitado</span><span class="on">Activo</span><span>Inactivo</span></span></div>
+                <div class="smarts" data-smarts>
+                  <button class="smart" type="button" data-go="roles"><b>2</b> Roles</button>
+                  <button class="smart" type="button" data-go="perms"><b>1</b> Permiso directo</button>
+                  <button class="smart" type="button" data-go="sessions"><b>2</b> Sesiones</button>
+                </div>
+                <div data-tabs>
+                  <div class="tabs" role="tablist" aria-label="Datos de la persona">
+                    <button role="tab" data-t="roles" aria-selected="true">Roles</button>
+                    <button role="tab" data-t="perms" aria-selected="false">Permisos directos</button>
+                    <button role="tab" data-t="sessions" aria-selected="false">Sesiones</button>
+                    <button role="tab" data-t="access" aria-selected="false">Acceso</button>
+                  </div>
+                  <div data-p="roles" style="padding-top:.6rem">
+                    <table class="m"><thead><tr><th>Rol</th><th>Tipo</th><th style="width:6rem"></th></tr></thead><tbody data-role-rows></tbody></table>
+                    <div style="display:flex;gap:.5rem;margin-top:.5rem"><button class="btn" type="button" data-edit>Modificar</button><span class="muted tiny" data-msg style="align-self:center"></span></div>
+                  </div>
+                  <div data-p="perms" hidden style="padding-top:.6rem">
+                    <table class="m"><thead><tr><th>Permiso</th><th>Efecto</th><th class="opt">Motivo</th></tr></thead><tbody>
+                      <tr><td>Exportar calificaciones</td><td><span class="pill ok">Concedido</span></td><td class="opt">Coordinación académica</td></tr>
+                      <tr><td>Revocar sesiones</td><td><span class="pill bad">Denegado</span></td><td class="opt">Solo administración</td></tr>
+                    </tbody></table>
+                    <p class="muted tiny" style="margin-top:.4rem">La denegación prevalece aunque un rol incluya el permiso.</p>
+                  </div>
+                  <div data-p="sessions" hidden style="padding-top:.6rem">
+                    <table class="m"><thead><tr><th>Dispositivo</th><th class="opt">Último uso</th><th style="width:6rem"></th></tr></thead><tbody>
+                      <tr><td>Chrome · Windows</td><td class="opt">Hoy 15:02</td><td><button class="btn" type="button">Cerrar</button></td></tr>
+                      <tr><td>Aplicación móvil</td><td class="opt">Ayer 19:40</td><td><button class="btn" type="button">Cerrar</button></td></tr>
+                    </tbody></table>
+                    <button class="btn danger" type="button" style="margin-top:.5rem">Cerrar todas las sesiones</button>
+                  </div>
+                  <div data-p="access" hidden style="padding-top:.6rem;display:grid;gap:.5rem">
+                    <div class="stack"><b>Forma de ingreso</b><span>Cuenta local <span class="pill gray">contraseña</span></span></div>
+                    <div class="stack"><b>Keycloak</b><span class="muted">Sin enlace.</span><button class="btn" type="button" style="justify-self:start">Enlazar con Keycloak</button></div>
+                  </div>
+                </div>
+              </div>
+              <aside class="stack" aria-label="Historial y notas">
+                <b>Historial y notas <span class="muted tiny">(3)</span></b>
+                <span class="muted tiny">Hoy · 15:02</span><span>María López <b>concedió</b> «Exportar calificaciones»</span>
+                <span class="muted tiny">Ayer · 09:40</span><span>Nota: «Pidió cambio de correo»</span>
+                <span class="muted tiny">3 dic.</span><span>Se asignó el rol <b>Docente</b></span>
+                <input type="text" placeholder="Escriba una nota…" aria-label="Nueva nota" style="min-height:2.1rem;border:1px solid var(--control);border-radius:4px;padding:0 .5rem">
+              </aside>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="decide"><span>Mi decisión:</span><span class="seg" role="group" aria-label="Decisión de U3"><button type="button" data-dec="yes" aria-pressed="false">Adoptar</button><button type="button" data-dec="later" aria-pressed="false">Después</button><button type="button" data-dec="no" aria-pressed="false">Descartar</button></span><input type="text" data-note placeholder="Nota (opcional)" aria-label="Nota sobre U3"></div>
+  </article>
+
+  <!-- ================= U4 ================= -->
+  <article class="card" data-id="U4" id="u4">
+    <div class="prop-head"><span class="pid">U4</span><h3>Roles: cuántas personas y quiénes las tienen</h3><span class="pill">Impacto medio</span><span class="pill gray">Esfuerzo bajo</span></div>
+    <div class="prop-body two">
+      <div class="prop-text">
+        <div><h4>Hoy</h4><p>La tabla de roles dice el tipo y cuántos permisos tiene cada uno. No dice a cuántas personas se lo dieron, ni cuáles.</p></div>
+        <div><h4>Propuesta</h4><ul>
+          <li>Una columna «Personas» con el número en la lista de roles; al pulsarlo, se abre la lista de personas filtrada por ese rol.</li>
+          <li>La ficha del rol tiene dos pestañas: <b>Permisos</b> (la tabla de hoy) y <b>Personas</b> (quién lo tiene, con acceso a su ficha).</li>
+          <li>Antes de crear un rol personalizado, un botón «Duplicar» sobre un rol existente para partir de sus permisos.</li>
+        </ul></div>
+        <div><h4>Inspiración</h4><p>Odoo (grupos de acceso con su pestaña de usuarios), Google Workspace (roles administrativos con sus asignados).</p></div>
+        <div><h4>Depende de</h4><p>Los números y la pestaña «Personas» se calculan en el navegador con la lista de personas. «Duplicar» usa la ruta de crear rol que ya existe.</p></div>
+      </div>
+      <div>
+        <div class="mock-label"><span>Maqueta · pruébala: pulsa un rol y cambia de pestaña</span></div>
+        <div class="frame" data-roles-frame>
+          <div class="fbar"><button class="back" type="button">▦ Usuarios y roles</button></div>
+          <div class="screen">
+            <div data-view="list" style="display:grid;gap:.6rem">
+              <div class="strip"><h2>Roles</h2><div class="search"><span class="muted tiny">Buscar un rol…</span></div><button class="btn primary" type="button">+ Nuevo rol</button></div>
+              <table class="m"><thead><tr><th>Rol</th><th>Tipo</th><th>Permisos</th><th>Personas</th></tr></thead><tbody>
+                <tr data-row data-role="Docente"><td><b>Docente</b></td><td><span class="pill gray">Base</span></td><td>38</td><td><span class="pill">12</span></td></tr>
+                <tr data-row data-role="Administrador de la institución"><td><b>Administrador de la institución</b></td><td><span class="pill gray">Base</span></td><td>140</td><td><span class="pill">2</span></td></tr>
+                <tr data-row data-role="Apoyo de secretaría"><td><b>Apoyo de secretaría</b></td><td><span class="pill">Personalizado</span></td><td>9</td><td><span class="pill">3</span></td></tr>
+              </tbody></table>
+            </div>
+            <div data-view="detail" hidden style="display:grid;gap:.6rem">
+              <div class="strip"><span class="muted tiny">Usuarios y roles › Roles ›</span><b data-title>Docente</b><button class="btn sp" type="button" data-back>Volver</button></div>
+              <div class="strip"><h2 data-h>Docente</h2><button class="btn" type="button">Duplicar como rol nuevo</button></div>
+              <div data-tabs2>
+                <div class="tabs" role="tablist" aria-label="Datos del rol"><button role="tab" data-t="perms" aria-selected="true">Permisos</button><button role="tab" data-t="people" aria-selected="false">Personas <span class="pill gray">12</span></button></div>
+                <div data-p="perms" style="padding-top:.6rem"><table class="m"><thead><tr><th>Recurso</th><th>Qué permite</th></tr></thead><tbody><tr><td>Aulas</td><td>Ver · Crear · Editar</td></tr><tr><td>Asistencia</td><td>Ver · Registrar</td></tr><tr><td>Anuncios</td><td>Ver · Publicar</td></tr></tbody></table></div>
+                <div data-p="people" hidden style="padding-top:.6rem"><table class="m"><thead><tr><th>Nombre</th><th class="opt">Usuario</th><th>Estado</th></tr></thead><tbody><tr><td>Patricia Cevallos</td><td class="opt">pcevallos</td><td><span class="dot"></span>Activa</td></tr><tr><td>Mateo Guerrero</td><td class="opt">mguerrero</td><td><span class="dot"></span>Activo</td></tr><tr><td colspan="3" class="muted tiny">… y 10 más</td></tr></tbody></table></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="decide"><span>Mi decisión:</span><span class="seg" role="group" aria-label="Decisión de U4"><button type="button" data-dec="yes" aria-pressed="false">Adoptar</button><button type="button" data-dec="later" aria-pressed="false">Después</button><button type="button" data-dec="no" aria-pressed="false">Descartar</button></span><input type="text" data-note placeholder="Nota (opcional)" aria-label="Nota sobre U4"></div>
+  </article>
+
+  <!-- ================= U5 ================= -->
+  <article class="card" data-id="U5" id="u5">
+    <div class="prop-head"><span class="pid">U5</span><h3>Solicitudes de soporte con vencimiento</h3><span class="pill">Impacto medio</span><span class="pill gray">Esfuerzo medio</span></div>
+    <div class="prop-body two">
+      <div class="prop-text">
+        <div><h4>Hoy</h4><p>«Acceso de soporte» es una pantalla en vista previa dentro de «Usuarios y roles». Mezcla personal externo con las personas de la institución.</p></div>
+        <div><h4>Propuesta</h4><ul>
+          <li>Una cola de solicitudes con tres estados: pendientes, aprobadas vigentes y vencidas o rechazadas.</li>
+          <li>Aprobar pide una <b>duración</b> (1 h, 4 h, 24 h) y queda con fecha de vencimiento; el acceso termina solo.</li>
+          <li>Rechazar pide un motivo corto. Todo queda en el historial de la institución.</li>
+          <li>Un aviso en la campana cuando llega una solicitud nueva.</li>
+        </ul></div>
+        <div><h4>Inspiración</h4><p>Google Workspace (acceso delegado con caducidad), Atlassian (aprobación de acceso de soporte).</p></div>
+        <div><h4>Depende de</h4><p>El servicio de soporte debe publicar las solicitudes y recibir la aprobación con su duración. Hoy no existe; por eso la pantalla es vista previa.</p></div>
+      </div>
+      <div>
+        <div class="mock-label"><span>Maqueta · pruébala: aprueba o rechaza</span></div>
+        <div class="frame">
+          <div class="fbar"><button class="back" type="button">▦ Usuarios y roles</button></div>
+          <div class="screen" data-support>
+            <div class="strip"><h2>Solicitudes de soporte</h2></div>
+            <div class="tabs" role="tablist" aria-label="Estado"><button role="tab" aria-selected="true">Pendientes <span class="pill warn" data-count>2</span></button><button role="tab" aria-selected="false">Vigentes</button><button role="tab" aria-selected="false">Historial</button></div>
+            <table class="m"><thead><tr><th>Quién</th><th class="opt">Motivo</th><th>Estado</th><th style="width:15rem"></th></tr></thead><tbody data-req>
+              <tr><td><b>Soporte · Ana Ruiz</b></td><td class="opt">Revisar importación de notas</td><td data-state><span class="pill warn">Pendiente</span></td><td data-actions><select aria-label="Duración"><option>1 hora</option><option>4 horas</option><option>24 horas</option></select> <button class="btn primary" type="button" data-ok>Aprobar</button> <button class="btn" type="button" data-no>Rechazar</button></td></tr>
+              <tr><td><b>Soporte · Luis Vera</b></td><td class="opt">Error al cerrar un aula</td><td data-state><span class="pill warn">Pendiente</span></td><td data-actions><select aria-label="Duración"><option>1 hora</option><option>4 horas</option><option>24 horas</option></select> <button class="btn primary" type="button" data-ok>Aprobar</button> <button class="btn" type="button" data-no>Rechazar</button></td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="decide"><span>Mi decisión:</span><span class="seg" role="group" aria-label="Decisión de U5"><button type="button" data-dec="yes" aria-pressed="false">Adoptar</button><button type="button" data-dec="later" aria-pressed="false">Después</button><button type="button" data-dec="no" aria-pressed="false">Descartar</button></span><input type="text" data-note placeholder="Nota (opcional)" aria-label="Nota sobre U5"></div>
+  </article>
+
+  <!-- ================= U6 ================= -->
+  <article class="card" data-id="U6" id="u6">
+    <div class="prop-head"><span class="pid">U6</span><h3>Vista «Quién puede qué»</h3><span class="pill warn">Impacto medio</span><span class="pill gray">Esfuerzo alto</span></div>
+    <div class="prop-body two">
+      <div class="prop-text">
+        <div><h4>Hoy</h4><p>Para saber por qué una persona puede o no hacer algo hay que sumar a mano sus roles, sus permisos directos y las denegaciones.</p></div>
+        <div><h4>Propuesta</h4><ul>
+          <li>En la ficha, una pestaña «Permisos efectivos»: la lista final de lo que la persona puede hacer, y de dónde viene cada permiso («por el rol Docente», «concedido directamente», «denegado directamente»).</li>
+          <li>Una búsqueda por permiso: «¿quién puede exportar calificaciones?».</li>
+        </ul></div>
+        <div><h4>Inspiración</h4><p>AWS (simulador de políticas), Google Workspace (privilegios de administrador por persona).</p></div>
+        <div><h4>Depende de</h4><p>El servicio de identidad debe calcular y devolver los permisos efectivos: es quien los evalúa. Es lo que más cuesta de todo el apartado.</p></div>
+      </div>
+      <div>
+        <div class="mock-label"><span>Maqueta · pruébala: filtra por permiso</span></div>
+        <div class="frame"><div class="fbar"><button class="back" type="button">▦ Usuarios y roles</button></div>
+          <div class="screen" data-who>
+            <div class="strip"><h2 style="font-size:1.1rem">Permisos efectivos de Patricia Cevallos</h2></div>
+            <label class="field">Buscar un permiso<input type="text" data-q placeholder="Por ejemplo: calificaciones" aria-label="Buscar un permiso"></label>
+            <table class="m"><thead><tr><th>Permiso</th><th>Resultado</th><th>De dónde viene</th></tr></thead><tbody data-perm-rows></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="decide"><span>Mi decisión:</span><span class="seg" role="group" aria-label="Decisión de U6"><button type="button" data-dec="yes" aria-pressed="false">Adoptar</button><button type="button" data-dec="later" aria-pressed="false">Después</button><button type="button" data-dec="no" aria-pressed="false">Descartar</button></span><input type="text" data-note placeholder="Nota (opcional)" aria-label="Nota sobre U6"></div>
+  </article>
+
+  <section id="dependencias" aria-labelledby="t-dep">
+    <h2 class="sec" id="t-dep">Qué necesita cada parte</h2>
+    <div class="card pad" style="margin-top:.6rem;overflow-x:auto">
+      <table class="plain">
+        <thead><tr><th>Parte</th><th>Solo la web</th><th>Necesita al servicio de identidad</th></tr></thead>
+        <tbody>
+          <tr><td><b>U1</b> Lista con vistas</td><td>Pestañas, números, tarjetas en el celular.</td><td>Fecha de último ingreso y estado «invitación pendiente» en cada persona. <code>GET /v1/users</code> sigue siendo una propuesta.</td></tr>
+          <tr><td><b>U2</b> Alta en panel</td><td>Todo el panel y el orden de las llamadas.</td><td>Nada nuevo.</td></tr>
+          <tr><td><b>U3</b> Ficha</td><td>Cabecera, botones inteligentes, pestañas, historial a la derecha.</td><td>Cambiar el estado; permisos directos; listar sesiones activas.</td></tr>
+          <tr><td><b>U4</b> Roles</td><td>Columna «Personas», pestaña «Personas», duplicar.</td><td>Nada nuevo (usa la lista de personas).</td></tr>
+          <tr><td><b>U5</b> Soporte</td><td>La pantalla.</td><td>Un servicio de solicitudes de soporte con aprobación y duración.</td></tr>
+          <tr><td><b>U6</b> Quién puede qué</td><td>La pantalla.</td><td>Ruta de permisos efectivos por persona y búsqueda por permiso.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="lead">Orden sugerido: primero U1, U2 y U4 (solo web, se sienten de inmediato), después U3 con lo que ya existe (roles y sesiones) y, cuando el servicio lo permita, el estado y los permisos directos; U5 y U6 al final.</p>
+  </section>
+
+  <section id="decisiones" aria-labelledby="t-dec">
+    <h2 class="sec" id="t-dec">Mis decisiones</h2>
+    <p class="lead">Lo que marques arriba se guarda en este navegador. Aquí queda el resumen para pegarlo en el chat.</p>
+    <button class="btn" type="button" id="copy" style="margin-top:.6rem">Copiar el resumen</button>
+    <pre class="summary" id="summary" aria-live="polite"></pre>
+  </section>
+</main>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('mp-users.' + k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem('mp-users.' + k, JSON.stringify(v)) } catch {} } }
+
+/* ---------- Width switch of a mock-up ---------- */
+$$('.prop-body').forEach((body) => {
+  const frame = $('[data-frame]', body); if (!frame) return
+  $$('[data-w]', body).forEach((b) => b.addEventListener('click', () => {
+    frame.classList.toggle('narrow', b.dataset.w === 'narrow')
+    $$('[data-w]', body).forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+  }))
+})
+
+/* ---------- Generic tabs: buttons [data-t] and panels [data-p] ---------- */
+function tabs(root) {
+  const go = (id) => {
+    $$('[data-t]', root).forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === id)))
+    $$('[data-p]', root).forEach((p) => { p.hidden = p.dataset.p !== id })
+  }
+  $$('[data-t]', root).forEach((b) => b.addEventListener('click', () => go(b.dataset.t)))
+  return go
+}
+
+/* ---------- U1: list with quick views ---------- */
+{
+  const root = $('[data-list]')
+  const data = [
+    ['María López', 'Administrador', 'Hoy', true, 'active'], ['Patricia Cevallos', 'Docente', 'Ayer', true, 'active'],
+    ['Mateo Guerrero', 'Estudiante', 'Hace 3 días', true, 'active'], ['Pablo Reinoso', '', 'Nunca', false, 'norole'],
+    ['Ana Mora', '', 'Hoy', true, 'active norole'], ['Luis Vera', 'Docente', '—', false, 'invited'],
+  ]
+  let view = 'all'
+  const rows = $('[data-rows]', root), bulk = $('[data-bulk]', root), all = $('[data-all]', root)
+  const draw = () => {
+    const list = data.filter((r) => view === 'all' || r[4].split(' ').includes(view))
+    rows.innerHTML = list.map((r, i) => `<tr data-row><td><input type="checkbox" aria-label="Seleccionar ${r[0]}" data-pick></td><td><b>${r[0]}</b></td><td class="opt">${r[1] ? `<span class="pill">${r[1]}</span>` : '<span class="pill gray">Sin roles</span>'}</td><td class="opt">${r[2]}</td><td><span class="dot ${r[3] ? '' : 'off'}"></span>${r[4] === 'invited' ? 'Invitada' : r[3] ? 'Activa' : 'Inactiva'}</td></tr>`).join('')
+    all.checked = false; sync()
+    $$('[data-pick]', rows).forEach((c) => c.addEventListener('change', sync))
+  }
+  const sync = () => {
+    const boxes = $$('[data-pick]', rows), n = boxes.filter((c) => c.checked).length
+    bulk.hidden = n === 0; $('[data-n]', root).textContent = n
+    boxes.forEach((c) => c.closest('tr').classList.toggle('sel', c.checked))
+    all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length
+  }
+  all.addEventListener('change', () => { $$('[data-pick]', rows).forEach((c) => { c.checked = all.checked }); sync() })
+  $$('[data-f]', root).forEach((b) => b.addEventListener('click', () => { view = b.dataset.f; $$('[data-f]', root).forEach((x) => x.setAttribute('aria-selected', String(x === b))); draw() }))
+  draw()
+}
+
+/* ---------- U2: side panel ---------- */
+{
+  const frame = $('[data-drawer-frame]'), scrim = $('[data-scrim]', frame), toast = $('[data-toast]', frame)
+  const local = $$('[data-local]', frame), invite = $$('[data-invite]', frame)
+  $('[data-open]', frame).addEventListener('click', () => { scrim.hidden = false })
+  $$('[data-close]', frame).forEach((b) => b.addEventListener('click', () => { scrim.hidden = true }))
+  frame.addEventListener('keydown', (e) => { if (e.key === 'Escape') scrim.hidden = true })
+  $$('input[name=kind]', frame).forEach((r) => r.addEventListener('change', () => {
+    const isLocal = $('input[name=kind]:checked', frame).value === 'local'
+    local.forEach((f) => { f.hidden = !isLocal }); invite.forEach((f) => { f.hidden = isLocal })
+  }))
+  $('[data-create]', frame).addEventListener('click', () => {
+    const roles = $$('[data-role]:checked', frame).map((c) => c.value)
+    scrim.hidden = true
+    const row = $('[data-new]', frame); row.hidden = false
+    $('[data-newroles]', row).innerHTML = roles.length ? roles.map((r) => `<span class="pill">${r}</span>`).join(' ') : '<span class="pill gray">Sin roles</span>'
+    toast.hidden = false; toast.textContent = roles.length ? `Persona creada con ${roles.length} rol(es)` : 'Persona creada'
+    setTimeout(() => { toast.hidden = true }, 4000)
+  })
+}
+
+/* ---------- U3: the record ---------- */
+{
+  const root = $('[data-ficha]'), area = $('[data-tabs]', root), go = tabs(area)
+  $$('[data-go]', root).forEach((b) => b.addEventListener('click', () => go(b.dataset.go)))
+  const all = ['Administrador', 'Docente', 'Estudiante', 'Apoyo de secretaría']
+  let have = ['Docente', 'Apoyo de secretaría'], added = [], editing = false
+  const body = $('[data-role-rows]', root), edit = $('[data-edit]', root), msg = $('[data-msg]', root)
+  const draw = () => {
+    const free = all.filter((r) => !have.includes(r) && !added.includes(r))
+    body.innerHTML = have.map((r) => `<tr><td>${r}</td><td><span class="pill gray">${r === 'Docente' ? 'Base' : 'Personalizado'}</span></td><td>${editing ? '<button class="btn" disabled>Quitar</button>' : ''}</td></tr>`).join('')
+      + added.map((r) => `<tr style="background:var(--brand-soft)"><td>${r} <span class="pill">nuevo</span></td><td><span class="pill gray">Base</span></td><td><button class="btn" data-undo="${r}">Deshacer</button></td></tr>`).join('')
+      + (editing && free.length ? `<tr><td colspan="3"><select data-pick aria-label="Elija un rol para la fila nueva"><option value="">Elija un rol…</option>${free.map((r) => `<option>${r}</option>`).join('')}</select></td></tr>` : '')
+    edit.textContent = editing ? 'Guardar' : 'Modificar'
+    msg.textContent = editing ? (added.length ? `${added.length} cambio(s) sin guardar.` : free.length ? 'Elija un rol en la fila vacía.' : '') : ''
+    const pick = $('[data-pick]', root); if (pick) pick.addEventListener('change', () => { if (pick.value) { added.push(pick.value); draw(); const n = $('[data-pick]', root); if (n) n.focus() } })
+    $$('[data-undo]', root).forEach((b) => b.addEventListener('click', () => { added = added.filter((r) => r !== b.dataset.undo); draw() }))
+    $('[data-go=roles] b', root).textContent = have.length + added.length
+  }
+  edit.addEventListener('click', () => { if (editing) { have = [...have, ...added]; added = [] } editing = !editing; draw() })
+  draw()
+}
+
+/* ---------- U4: roles ---------- */
+{
+  const root = $('[data-roles-frame]'), list = $('[data-view=list]', root), detail = $('[data-view=detail]', root)
+  const go = tabs($('[data-tabs2]', root))
+  $$('[data-row]', root).forEach((r) => r.addEventListener('click', () => {
+    $('[data-title]', root).textContent = r.dataset.role; $('[data-h]', root).textContent = r.dataset.role
+    list.hidden = true; detail.hidden = false; go('perms')
+  }))
+  $('[data-back]', root).addEventListener('click', () => { detail.hidden = true; list.hidden = false })
+}
+
+/* ---------- U5: support ---------- */
+{
+  const root = $('[data-support]'), count = $('[data-count]', root)
+  const left = () => { count.textContent = $$('[data-actions] [data-ok]', root).length }
+  $$('[data-req] tr', root).forEach((tr) => {
+    const done = (text, cls) => { $('[data-state]', tr).innerHTML = `<span class="pill ${cls}">${text}</span>`; $('[data-actions]', tr).innerHTML = ''; left() }
+    $('[data-ok]', tr).addEventListener('click', () => done(`Aprobada · vence en ${$('select', tr).value}`, 'ok'))
+    $('[data-no]', tr).addEventListener('click', () => done('Rechazada', 'bad'))
+  })
+}
+
+/* ---------- U6: effective permissions ---------- */
+{
+  const root = $('[data-who]'), body = $('[data-perm-rows]', root), q = $('[data-q]', root)
+  const data = [['Ver aulas', 'ok', 'Por el rol Docente'], ['Publicar anuncios', 'ok', 'Por el rol Docente'], ['Exportar calificaciones', 'ok', 'Concedido directamente'], ['Revocar sesiones', 'bad', 'Denegado directamente (prevalece)'], ['Crear cuentas', 'bad', 'Ningún rol lo incluye']]
+  const draw = () => {
+    const t = q.value.trim().toLowerCase()
+    body.innerHTML = data.filter((r) => r[0].toLowerCase().includes(t)).map((r) => `<tr><td>${r[0]}</td><td><span class="pill ${r[1]}">${r[1] === 'ok' ? 'Puede' : 'No puede'}</span></td><td class="muted">${r[2]}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Ningún permiso coincide.</td></tr>'
+  }
+  q.addEventListener('input', draw); draw()
+}
+
+/* ---------- Decisions ---------- */
+{
+  const decisions = store.get('decisions', {}), notes = store.get('notes', {})
+  const NAMES = { yes: 'Adoptar', later: 'Después', no: 'Descartar' }
+  const titles = Object.fromEntries($$('article[data-id]').map((a) => [a.dataset.id, $('h3', a).textContent]))
+  const summary = () => {
+    const by = (v) => Object.keys(titles).filter((id) => decisions[id] === v)
+    const line = (label, ids) => ids.length ? `${label}:\n${ids.map((id) => `  - ${id} ${titles[id]}${notes[id] ? ` — ${notes[id]}` : ''}`).join('\n')}\n` : ''
+    const open = Object.keys(titles).filter((id) => !decisions[id])
+    $('#summary').textContent = [line('Adoptar', by('yes')), line('Después', by('later')), line('Descartar', by('no')), open.length ? `Sin decidir: ${open.join(', ')}` : ''].filter(Boolean).join('\n') || 'Aún no has decidido nada.'
+  }
+  $$('article[data-id]').forEach((a) => {
+    const id = a.dataset.id, note = $('[data-note]', a)
+    $$('[data-dec]', a).forEach((b) => {
+      b.setAttribute('aria-pressed', String(decisions[id] === b.dataset.dec))
+      b.addEventListener('click', () => {
+        decisions[id] = decisions[id] === b.dataset.dec ? '' : b.dataset.dec; store.set('decisions', decisions)
+        $$('[data-dec]', a).forEach((x) => x.setAttribute('aria-pressed', String(decisions[id] === x.dataset.dec))); summary()
+      })
+    })
+    note.value = notes[id] || ''
+    note.addEventListener('input', () => { notes[id] = note.value; store.set('notes', notes); summary() })
+  })
+  $('#copy').addEventListener('click', () => { navigator.clipboard?.writeText($('#summary').textContent) })
+  summary()
+}
+</script>
+</body>
+</html>
