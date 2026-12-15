@@ -114,7 +114,7 @@ test('CP-ATT-001: a teacher marks the roster and saves one roll call', async ({ 
   })
 
   await signIn(page, ['DOC'])
-  await page.goto('/asistencia')
+  await page.goto('/attendance')
 
   await expect(page.getByRole('heading', { name: 'Asistencia', level: 1 })).toBeVisible()
   await page.getByLabel('Aula').selectOption(AULA.id)
@@ -161,7 +161,7 @@ test('a student reads only their own attendance and can load more', async ({ pag
   })
 
   await signIn(page, ['EST'])
-  await page.goto('/asistencia')
+  await page.goto('/attendance')
 
   await expect(page.getByRole('heading', { name: 'Asistencia', level: 1 })).toBeVisible()
   await expect(page.getByText('Atraso', { exact: true })).toBeVisible()
@@ -184,7 +184,7 @@ test('a student reads only their own attendance and can load more', async ({ pag
 
 test('a representative sees an honest notice instead of unknown students', async ({ page }) => {
   await signIn(page, ['REP'])
-  await page.goto('/asistencia')
+  await page.goto('/attendance')
 
   await expect(
     page.getByText('La consulta para representantes aún no está disponible'),

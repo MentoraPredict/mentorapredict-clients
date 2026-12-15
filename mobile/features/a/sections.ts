@@ -1,12 +1,12 @@
 import {
   Activity,
   Banknote,
+  Blocks,
   BriefcaseBusiness,
   ClipboardCheck,
   ClipboardList,
   FileText,
   Handshake,
-  KeyRound,
   Landmark,
   LifeBuoy,
   LogOut,
@@ -28,14 +28,19 @@ export const userPages = [
   { path: '', label: 'Resumen', description: 'Qué puede hacer desde el teléfono.', icon: ClipboardList },
   { path: 'asignar-roles', label: 'Roles de un usuario', description: 'Consulte los roles de una persona.', icon: UserRoundCog, screen: UserRolesScreen },
   { path: 'sesiones', label: 'Revocar sesiones', description: 'Cierre todas las sesiones de un usuario.', icon: LogOut, screen: RevokeSessionsScreen },
+] as const
+
+/** On a phone, of the settings only the approvals that cannot wait. The rest is on the web. */
+export const settingsPages = [
+  { path: '', label: 'Resumen', description: 'Qué puede hacer desde el teléfono.', icon: ClipboardList },
   { path: 'soporte', label: 'Acceso de soporte', description: 'Apruebe accesos excepcionales.', icon: LifeBuoy, screen: SupportApprovalScreen, preview: true },
 ] as const
 
 /** Sections of module A (DOC-A-UXD-02, sections 4 and 5). */
 export const moduleASections: readonly ModuleSection[] = [
   { id: 'users', icon: Users, pages: userPages },
-  { id: 'access-methods', icon: KeyRound, webOnly: true },
-  { id: 'settings', icon: Settings, webOnly: true },
+  { id: 'modules', icon: Blocks, webOnly: true },
+  { id: 'settings', icon: Settings, pages: settingsPages },
   { id: 'integrations', icon: Plug, webOnly: true },
   { id: 'billing', icon: Wallet },
   { id: 'audit', icon: ScrollText },

@@ -1,9 +1,9 @@
-import { Blocks, School, Store } from 'lucide-react'
+import { LayoutTemplate, Network, School } from 'lucide-react'
 import type { AppPage } from '@/navigation/types'
 
-/** Options of the application "Módulos y configuración". */
+/** Options of the application "Configuración". */
 export const settingsPages: readonly AppPage[] = [
-  { path: '', label: 'Módulos', description: 'Active o desactive los módulos contratados.', icon: Blocks },
-  { path: 'catalogo', label: 'Catálogo de módulos', description: 'Módulos que puede incorporar a su plan.', icon: Store },
-  { path: 'institucion', label: 'Datos de la institución', description: 'Nombre, código AMIE y características.', icon: School },
+  { path: '', label: 'Datos de la institución', description: 'Nombre, código AMIE y características.', icon: School },
+  { path: 'views', label: 'Vistas', description: 'Cambie lo que muestran las pantallas, sin tocar su código.', icon: LayoutTemplate, preview: true },
+  { path: 'server-actions', label: 'Acciones de servidor', description: 'Las llamadas a servicios que usa el sistema y las propias, para probarlas.', icon: Network, preview: true },
 ]

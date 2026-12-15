@@ -3,8 +3,8 @@ import { safeReturnTo } from './returnTo'
 
 describe('safeReturnTo', () => {
   it('keeps the paths of this application', () => {
-    expect(safeReturnTo('/usuarios')).toBe('/usuarios')
-    expect(safeReturnTo('/aulas?curso=3#tareas')).toBe('/aulas?curso=3#tareas')
+    expect(safeReturnTo('/users')).toBe('/users')
+    expect(safeReturnTo('/classrooms?curso=3#tareas')).toBe('/classrooms?curso=3#tareas')
   })
 
   it.each([
@@ -14,7 +14,7 @@ describe('safeReturnTo', () => {
     ['a relative path', 'usuarios'],
     ['nothing', undefined],
     ['the callback itself', '/callback?code=1'],
-    ['the signed-out page', '/sesion-cerrada'],
+    ['the signed-out page', '/signed-out'],
   ])('replaces %s with the home page', (_name, value) => {
     expect(safeReturnTo(value)).toBe('/')
   })

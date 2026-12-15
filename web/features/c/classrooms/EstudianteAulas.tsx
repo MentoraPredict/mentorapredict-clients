@@ -10,8 +10,8 @@ import { TextField } from '@/components/molecules/TextField'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { listarAulas } from './api'
 import { AulaCard } from './AulaCard'
-import { FailureNotice } from './FailureNotice'
-import { LoadingBlock } from './LoadingBlock'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { classroomIdFrom } from './validation'
 
 /** Opens a classroom whose link the teacher shared, for when the list is not available. */

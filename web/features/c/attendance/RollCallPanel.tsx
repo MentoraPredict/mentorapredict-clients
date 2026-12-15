@@ -7,8 +7,8 @@ import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
 import { TextField } from '@/components/molecules/TextField'
-import { FailureNotice } from '../classrooms/FailureNotice'
-import { LoadingBlock } from '../classrooms/LoadingBlock'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { listarMiembros, type Aula, type MiembroAula } from '../classrooms/api'
 import {
   listarAsistenciasDeAula,

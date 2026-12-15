@@ -7,7 +7,7 @@ import { renderSignedIn } from '@/test/renderSignedIn'
 describe('change password', () => {
   it('changes the password and clears the fields', async () => {
     const fake = createFakeApi({ 'POST /v1/password-changes': { status: 204 } })
-    await renderSignedIn('/perfil/contrasena', { api: fake.api })
+    await renderSignedIn('/profile/password', { api: fake.api })
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Contraseña actual'), 'temporal')
     await user.type(screen.getByLabelText('Contraseña nueva'), 'password-new')
@@ -20,7 +20,7 @@ describe('change password', () => {
 
   it('refuses mismatched confirmation without calling the server', async () => {
     const fake = createFakeApi()
-    await renderSignedIn('/perfil/contrasena', { api: fake.api })
+    await renderSignedIn('/profile/password', { api: fake.api })
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Contraseña actual'), 'temporal')
     await user.type(screen.getByLabelText('Contraseña nueva'), 'password-new')

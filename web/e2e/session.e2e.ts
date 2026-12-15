@@ -20,20 +20,23 @@ test('an administrator signs in and reaches the access providers', async ({ page
   await expect(applications).toBeVisible()
   await expectAccessible(page)
 
-  await applications.locator('a[href="/metodos-de-acceso"]').click()
+  await applications.locator('a[href="/settings"]').click()
+  // "Métodos de acceso" is an option inside "Configuración". The side bar on a wide screen, the bottom one on a phone.
+  await page.locator('a[href="/settings/access-methods"]').filter({ visible: true }).click()
 
   await expect(page.getByRole('heading', { name: 'Métodos de acceso', level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Cuentas propias' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Cuentas propias', exact: true })).toBeVisible()
   await expectNoSideScroll(page)
   await expectAccessible(page)
 
   // Not a 404: the browser writes it in the console, and the tests do not allow errors there.
-  await page.route('**/api/v1/keycloak-configuration', (route) =>
+  const connection = '**/api/v1/keycloak-configuration'
+  await page.route(connection, (route) =>
     route.fulfill({ json: { baseUrl: 'http://keycloak:8080', publicUrl: 'http://localhost:8180', realm: 'mentora', clientId: 'identity-service' } }),
   )
-  await page.route('**/api/v1/keycloak-configuration/history', (route) => route.fulfill({ json: { entries: [] } }))
-  // The side bar on a wide screen, the bottom one on a phone.
-  await page.locator('a[href="/metodos-de-acceso/conexion-keycloak"]').filter({ visible: true }).click()
+  await page.route(`${connection}/history`, (route) => route.fulfill({ json: { entries: [] } }))
+  // A Keycloak provider opens the connection of the institution from the table.
+  await page.getByRole('link', { name: 'Cuentas propias', exact: true }).click()
   await expect(page.getByLabel('Secreto del cliente')).toBeVisible()
   await expectNoSideScroll(page)
   await expectAccessible(page)
@@ -44,7 +47,7 @@ test('a teacher is not offered the administration of access', async ({ page }) =
 
   const applications = page.getByRole('region', { name: 'Aplicaciones' })
   await expect(applications).toBeVisible()
-  await expect(applications.locator('a[href="/metodos-de-acceso"]')).toHaveCount(0)
+  await expect(applications.locator('a[href="/settings"]')).toHaveCount(0)
 })
 
 test('the session survives a reload and ends when the person signs out', async ({ page }) => {
@@ -62,7 +65,7 @@ test('the session survives a reload and ends when the person signs out', async (
 
 test('a denied access shows a generic message and a way to try again', async ({ page }) => {
   await simulateIdentity(page, ['DOC'], { denied: true })
-  await page.goto('/')
+  await page.goto('/login')
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
 
   await expect(page.getByRole('heading', { name: 'No pudimos iniciar su sesión' })).toBeVisible()

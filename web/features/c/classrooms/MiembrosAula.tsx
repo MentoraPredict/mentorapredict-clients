@@ -1,3 +1,4 @@
+import { Users } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult, Failure } from '@/api/client'
@@ -5,9 +6,11 @@ import { Badge } from '@/components/atoms/Badge'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
+import { EmptyState } from '@/components/molecules/EmptyState'
 import { TextField } from '@/components/molecules/TextField'
+import { useToast } from '@/components/molecules/Toast'
 import { matricularEstudiante, retirarEstudiante, type Aula, type MiembroAula } from './api'
-import { FailureNotice } from './FailureNotice'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { formatDate, memberName } from './format'
 import { isUuid } from './validation'
 
@@ -44,6 +47,7 @@ interface EnrollFormProps {
 
 function EnrollForm({ aulaId, onEnrolled }: EnrollFormProps) {
   const api = useApi()
+  const toast = useToast()
   const [estudianteId, setEstudianteId] = useState('')
   const [nombreVisible, setNombreVisible] = useState('')
   const [error, setError] = useState<string>()
@@ -70,6 +74,7 @@ function EnrollForm({ aulaId, onEnrolled }: EnrollFormProps) {
     if (!answer.ok) return
     setEstudianteId('')
     setNombreVisible('')
+    toast({ message: 'Estudiante matriculado' })
     onEnrolled(answer.data)
   }
 
@@ -110,11 +115,6 @@ function EnrollForm({ aulaId, onEnrolled }: EnrollFormProps) {
             {...memberFailureTexts(result.failure)}
             onRetry={() => void enroll()}
           />
-        )}
-        {result?.ok && (
-          <Alert tone="success" focus title="Estudiante matriculado">
-            <p>{memberName(result.data.nombreVisible)} quedó activo en el aula.</p>
-          </Alert>
         )}
         <div>
           <Button type="submit" busy={sending}>
@@ -190,7 +190,11 @@ export function MiembrosAula({ aula, miembros, canManage, onEnrolled, onWithdraw
           Estudiantes
         </h2>
         {miembros.length === 0 ? (
-          <Card className="p-6 text-ink-soft">Aún no hay estudiantes matriculados.</Card>
+          <Card>
+            <EmptyState icon={Users} title="Aún no hay estudiantes matriculados.">
+              Los estudiantes que se matriculen en esta aula aparecerán aquí.
+            </EmptyState>
+          </Card>
         ) : (
           <ul className="flex flex-col gap-3">
             {miembros.map((miembro) => (

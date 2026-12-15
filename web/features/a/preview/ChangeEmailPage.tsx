@@ -3,7 +3,7 @@ import { Card } from '@/components/atoms/Card'
 import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { usePageTitle } from '@/pages/usePageTitle'
-import { PreviewNotice } from './PreviewNotice'
+import { PreviewNotice } from '@/components/molecules/PreviewNotice'
 
 const STATES = [
   ['Pendiente', 'Se pidió el cambio, pero su correo actual sigue vigente hasta que confirme el nuevo.'],

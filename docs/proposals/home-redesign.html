@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuesta de rediseño de Inicio · MentoraPredict</title>
+<style>
+  /* Tokens of web/src/styles/index.css (DOC-UXD-03), light theme. */
+  :root {
+    --ink: #1a1f2b; --ink-soft: #475066; --canvas: #f3f5f9; --sheet: #fff; --line: #d9dee8; --control: #6b7385;
+    --brand: #1d4ed8; --brand-soft: #eff4ff; --success: #15803d; --success-soft: #e8f6ed; --warning: #b45309;
+    --warning-soft: #fef3e2; --info: #0369a1; --info-soft: #e7f4fb; --navy: #103961; --teal: #02adb0;
+    --r-control: 4px; --r-card: 8px; --r-dialog: 12px;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  }
+  [data-role='ADM'] { --role: #103961; --role-soft: #eaf1ff; }
+  [data-role='DOC'] { --role: #0b7a7b; --role-soft: #e6f6f6; }
+  [data-role='EST'] { --role: #1d4ed8; --role-soft: #eff6ff; }
+  [data-role='REP'] { --role: #047857; --role-soft: #ecfdf5; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e6e9f0; color: var(--ink); line-height: 1.45; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  svg.i { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.i.s { width: 1rem; height: 1rem; }
+
+  /* ---------- Control panel of the mock-up (not part of the proposal) ---------- */
+  .bar { position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 1px 3px #0001; }
+  .bar-in { max-width: 1180px; margin: 0 auto; padding: .6rem 1rem; display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; }
+  .bar h1 { font-size: 1rem; margin: 0 auto 0 0; }
+  .group { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: var(--ink-soft); }
+  .seg { display: inline-flex; border: 1px solid var(--control); border-radius: var(--r-control); overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: .45rem .8rem; min-height: 2.25rem; }
+  .seg button + button { border-left: 1px solid var(--control); }
+  .seg button[aria-pressed='true'] { background: var(--brand); color: #fff; font-weight: 600; }
+  .check { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; }
+
+  main { max-width: 1180px; margin: 1.25rem auto 3rem; padding: 0 1rem; display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1100px) { main { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } }
+
+  /* ---------- The screen ---------- */
+  .stage { display: flex; justify-content: center; }
+  .frame { width: 100%; max-width: 1100px; background: var(--canvas); border: 1px solid #b9c0cf; border-radius: var(--r-dialog); overflow: hidden; box-shadow: 0 8px 30px #1a1f2b22; container-type: inline-size; transition: max-width .25s; }
+  .frame.mobile { max-width: 390px; }
+  .topbar { display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem; background: #fff; border-bottom: 1px solid var(--line); }
+  .logo { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--navy); }
+  .logo b { width: 1.9rem; height: 1.9rem; border-radius: 8px; background: linear-gradient(135deg, var(--navy), var(--teal)); display: inline-block; }
+  .topbar .grow { flex: 1; }
+  .inst { color: var(--ink-soft); font-size: .85rem; }
+  .avatar { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--role-soft); color: var(--role); display: grid; place-items: center; font-weight: 700; border: 2px solid var(--role); }
+  .screen { padding: 1.25rem 1rem 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  @container (min-width: 700px) { .screen { padding: 1.5rem; } }
+
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 1px 2px #1a1f2b14; }
+  h2 { font-size: 1.15rem; margin: 0; }
+  .muted { color: var(--ink-soft); }
+  .badge { display: inline-flex; align-items: center; gap: .35rem; padding: .1rem .65rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid var(--line); background: #fff; color: var(--ink-soft); }
+  .badge.role { background: var(--role-soft); color: var(--role); border-color: var(--role); }
+
+  /* BEFORE */
+  .before-head { padding: 1.25rem; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+  .before-head h1 { margin: 0; font-size: 1.9rem; }
+  .grid-before { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 1rem; list-style: none; margin: 0; padding: 0; }
+  .tile-b { height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; color: inherit; text-decoration: none; }
+  .tile-b:hover { border-color: var(--brand); }
+  .ico { width: 3rem; height: 3rem; display: grid; place-items: center; border-radius: var(--r-dialog); background: var(--brand-soft); color: var(--brand); }
+
+  /* AFTER: header */
+  .hello { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1.5rem; }
+  .hello .school { margin: 0 0 .15rem; font-size: .95rem; font-weight: 700; color: var(--navy); letter-spacing: .01em; }
+  .hello h1 { margin: 0; font-size: 1.6rem; line-height: 1.2; }
+  .hello .sub { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .35rem; }
+  .linkbtn { border: 0; background: none; color: var(--brand); text-decoration: underline; padding: .5rem .25rem; min-height: 2.75rem; }
+
+  /* AFTER: search */
+  .finder { position: relative; }
+  .finder svg { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--ink-soft); }
+  .finder input { width: 100%; min-height: 2.9rem; padding: .5rem 3.6rem .5rem 2.6rem; border: 1px solid var(--control); border-radius: var(--r-card); background: #fff; }
+  .finder kbd { position: absolute; right: .8rem; top: 50%; transform: translateY(-50%); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 .45rem; font-size: .8rem; color: var(--ink-soft); background: var(--canvas); }
+  @container (max-width: 600px) { .finder kbd { display: none; } .finder input { padding-right: .8rem; } }
+
+  /* AFTER: help chip */
+  .chip-app { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: .35rem .9rem .35rem .45rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: inherit; text-decoration: none; font-weight: 600; font-size: .9rem; }
+  .chip-app:hover { border-color: var(--brand); }
+  .chip-app .ico { width: 2rem; height: 2rem; border-radius: 50%; }
+  .chip-app svg.i { width: 1.05rem; height: 1.05rem; }
+
+  /* AFTER: today (to be decided) */
+  .todo { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .7rem; }
+  .todo header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .today { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+  .today div { background: var(--role-soft); border-radius: var(--r-card); padding: .7rem .85rem; }
+  .today b { display: block; font-size: 1.5rem; color: var(--role); line-height: 1.1; }
+
+
+  /* AFTER: groups and tiles */
+  .groups { display: flex; flex-direction: column; gap: .75rem; }
+  details.g { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); }
+  details.g > summary { display: flex; align-items: center; gap: .6rem; min-height: 3rem; padding: 0 1rem; cursor: pointer; font-weight: 700; list-style: none; }
+  details.g > summary::-webkit-details-marker { display: none; }
+  details.g > summary .chev { transition: transform .15s; margin-left: auto; color: var(--ink-soft); }
+  details.g[open] > summary .chev { transform: rotate(180deg); }
+  .count { font-weight: 400; color: var(--ink-soft); font-size: .85rem; }
+  .tiles { list-style: none; margin: 0; padding: .25rem 1rem 1rem; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+  .tile { display: flex; align-items: center; gap: .85rem; min-height: 4.25rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; color: inherit; text-decoration: none; }
+  .tile:hover { border-color: var(--brand); background: var(--brand-soft); }
+  .tile .ico { width: 2.6rem; height: 2.6rem; }
+  .tile .txt { display: flex; flex-direction: column; min-width: 0; }
+  .tile .txt b { font-size: .95rem; }
+  .tile .txt span { font-size: .8rem; color: var(--ink-soft); }
+  .tile.soon { background: var(--canvas); }
+  .tile.soon .ico { background: #e4e8f0; color: var(--ink-soft); }
+  .tile .soon-tag { margin-left: auto; font-size: .72rem; color: var(--ink-soft); white-space: nowrap; }
+  /* Narrow screens: a compact row, no description. */
+  @container (max-width: 600px) {
+    .tiles { grid-template-columns: 1fr; gap: .4rem; padding-bottom: .75rem; }
+    .tile { min-height: 3.25rem; padding: .4rem .7rem; }
+    .tile .ico { width: 2.1rem; height: 2.1rem; border-radius: 8px; }
+    .tile .txt span { display: none; }
+    .hello h1 { font-size: 1.35rem; }
+  }
+  .empty { padding: 1.5rem; text-align: center; color: var(--ink-soft); }
+  .help { display: flex; justify-content: flex-start; }
+
+  /* ---------- Side panel ---------- */
+  aside { display: flex; flex-direction: column; gap: 1rem; }
+  aside .card { padding: 1rem 1.1rem; }
+  aside h2 { font-size: 1rem; margin-bottom: .5rem; }
+  .legend { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; font-size: .88rem; }
+  .legend li { display: grid; grid-template-columns: 1.7rem 1fr; gap: .5rem; }
+  .legend em { display: block; font-style: normal; color: var(--ink-soft); }
+  .pin { width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #e11d74; color: #fff; display: grid; place-items: center; font-size: .75rem; font-weight: 700; box-shadow: 0 0 0 2px #fff; }
+  .mark { position: relative; }
+  .mark > .pin { position: absolute; top: -.6rem; left: -.6rem; z-index: 5; display: none; }
+  .notes .mark > .pin { display: grid; }
+  .mark.mark-in > .pin { top: .35rem; left: .35rem; }
+  .before-note { font-size: .85rem; color: var(--ink-soft); padding: .6rem .9rem; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--warning); border-radius: var(--r-card); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <h1>Inicio · propuesta de rediseño</h1>
+    <div class="group" role="group" aria-label="Versión">
+      <span>Versión</span>
+      <div class="seg">
+        <button type="button" data-view="before" aria-pressed="false">Actual</button>
+        <button type="button" data-view="after" aria-pressed="true">Propuesta</button>
+      </div>
+    </div>
+    <div class="group" role="group" aria-label="Rol">
+      <span>Rol</span>
+      <div class="seg" id="roles"></div>
+    </div>
+    <div class="group" role="group" aria-label="Pantalla">
+      <span>Pantalla</span>
+      <div class="seg">
+        <button type="button" data-device="desktop" aria-pressed="true">Escritorio</button>
+        <button type="button" data-device="mobile" aria-pressed="false">Móvil</button>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="notes"> Ver anotaciones</label>
+  </div>
+</header>
+
+<main id="main">
+  <div class="stage">
+    <div class="frame" id="frame">
+      <div class="topbar">
+        <span class="logo"><b></b><span>MentoraPredict</span></span>
+        <span class="grow"></span>
+        <span class="inst" id="inst">Unidad Educativa de Prueba</span>
+        <span class="avatar" id="avatar" aria-hidden="true">ML</span>
+      </div>
+      <div class="screen" id="screen"></div>
+    </div>
+  </div>
+
+  <aside>
+    <section class="card" aria-labelledby="t-legend">
+      <h2 id="t-legend">Qué cambia</h2>
+      <ol class="legend">
+        <li><span class="pin">1</span><span><b>Encabezado útil.</b><em>Primero la unidad educativa, luego el saludo con el nombre, y al final el rol con «Cambiar rol». Sin la tarjeta grande.</em></span></li>
+        <li><span class="pin">2</span><span><b>Buscador de aplicaciones.</b><em>Filtra al escribir. Atajo: tecla «/».</em></span></li>
+        <li><span class="pin">3</span><span><b>«Hoy» según el rol. <u>Por decidir.</u></b><em>Solo docente, estudiante y representante; el administrador no ve nada aquí. Las cifras son de ejemplo y necesitan que cada servicio exponga sus conteos.</em></span></li>
+        <li><span class="pin">4</span><span><b>Grupos por área.</b><em>Con la división A, B y C del catálogo. Se pliegan y se recuerda. <u>Por decidir.</u></em></span></li>
+        <li><span class="pin">5</span><span><b>Dos tamaños de mosaico.</b><em>Con descripción en escritorio; fila compacta en móvil. «Próximamente» en una línea. <u>Por decidir.</u></em></span></li>
+        <li><span class="pin">6</span><span><b>Se mantiene.</b><em>Módulos no contratados siguen ocultos (RN-107) y la ayuda siempre visible.</em></span></li>
+      </ol>
+    </section>
+    <section class="card" aria-labelledby="t-try">
+      <h2 id="t-try">Pruébalo</h2>
+      <ul class="muted" style="margin:0;padding-left:1.1rem;font-size:.88rem;display:grid;gap:.35rem">
+        <li>Cambia el rol y la pantalla (escritorio o móvil).</li>
+        <li>Escribe «cobr» en el buscador, o pulsa «/».</li>
+        <li>Pliega un grupo y recarga: se recuerda.</li>
+      </ul>
+      <p class="muted" style="font-size:.8rem;margin:.75rem 0 0">Maqueta con datos inventados. Las aplicaciones de cada rol son un ejemplo del catálogo de secciones, no la lista oficial.</p>
+    </section>
+  </aside>
+</main>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('mp-home-mock.' + k)) ?? d } catch { return d } },
+  set(k, v) { try { localStorage.setItem('mp-home-mock.' + k, JSON.stringify(v)) } catch { /* private mode */ } },
+}
+
+/* ---------- Icons: small outlines, drawn here to need nothing external ---------- */
+const P = {
+  users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4 1.8 4 4"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 6l3 3M14 8l2 2"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  log: '<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/>',
+  wallet: '<path d="M3 7h18v12H3zM3 7l3-3h12M16 13h2"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4M18 3v4h-4M6 21v-4h4"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+  doc: '<path d="M7 3h7l4 4v14H7zM14 3v4h4"/>',
+  folder: '<path d="M3 6h7l2 3h9v10H3z"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  mail: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M3 7l9 6 9-6"/>',
+  send: '<path d="M4 12l16-8-6 16-3-7z"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/>',
+  check: '<path d="M8 4h8v3H8zM6 6h12v15H6zM9 14l2 2 4-4"/>',
+  cap: '<path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>',
+  house: '<path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/>',
+  buoy: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M18.4 5.6l-3.5 3.5M9.1 14.9l-3.5 3.5"/>',
+  heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+}
+const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`
+
+/* ---------- Catalogue of the example (inspired by SECTION_INFO of packages/core) ---------- */
+const GROUPS = [
+  { id: 'admin', label: 'Administración', note: 'Módulo A' },
+  { id: 'billing', label: 'Cobros', note: 'Módulo MOD-09 contratado' },
+  { id: 'family', label: 'Estudiantes y familias', note: 'Módulo B' },
+  { id: 'class', label: 'Aula', note: 'Módulo C' },
+]
+const APPS = {
+  users: ['Usuarios y roles', 'Cuentas, roles y permisos de la institución.', 'users', 'admin'],
+  access: ['Métodos de acceso', 'Formas de ingreso, su orden y el respaldo.', 'key', 'admin'],
+  settings: ['Módulos y configuración', 'Módulos contratados y parámetros.', 'sliders', 'admin'],
+  integrations: ['Integraciones', 'Conectores y estado de los envíos.', 'plug', 'admin', true],
+  audit: ['Auditoría', 'Accesos y cambios de la institución.', 'log', 'admin', true],
+  billing: ['Cobros', 'Cobros y pagos de la institución.', 'wallet', 'billing', true],
+  fees: ['Conceptos de cobro', 'Matrícula, pensión y otros rubros.', 'tag', 'billing', true],
+  obligations: ['Obligaciones', 'Obligaciones y descuentos.', 'list', 'billing', true],
+  payments: ['Pagos', 'Registro y consulta de pagos.', 'card', 'billing', true],
+  reconciliation: ['Conciliación', 'Conciliación con las pasarelas.', 'sync', 'billing', true],
+  receipts: ['Comprobantes', 'Comprobantes y estados de cuenta.', 'receipt', 'billing', true],
+  enrollment: ['Matrícula y expedientes', 'Matrícula y expedientes de estudiantes.', 'folder', 'family', true],
+  documents: ['Documentos oficiales', 'Libretas y certificados.', 'doc', 'family', true],
+  announcements: ['Comunicados', 'Comunicados de la institución.', 'bell', 'family', true],
+  messages: ['Mensajes', 'Mensajes y comunicados.', 'mail', 'family', true],
+  referrals: ['Derivar', 'Derivaciones a consejería estudiantil.', 'send', 'family', true],
+  askHelp: ['Pedir ayuda', 'Contacto con consejería estudiantil.', 'heart', 'family', true],
+  family: ['Familia', 'Resumen de sus representados.', 'house', 'family', true],
+  reportCard: ['Libreta', 'Consulta y descarga de la libreta.', 'book', 'family', true],
+  classrooms: ['Mis aulas', 'Aulas, estudiantes y cierre del año.', 'cap', 'class'],
+  attendance: ['Asistencia', 'Registro y consulta de asistencia.', 'check', 'class'],
+  grades: ['Calificaciones', 'Registro de calificaciones.', 'book', 'class'],
+}
+const SCHOOL = 'Unidad Educativa de Prueba'
+const HELP = ['Ayuda', 'Manuales y soporte.', 'buoy', 'help']
+
+const ROLES = {
+  ADM: { label: 'Administrador de la institución', short: 'Administrador', person: 'María López', initials: 'ML',
+    apps: ['users','access','settings','integrations','audit','billing','fees','obligations','payments','reconciliation','receipts','enrollment','documents','announcements','messages'] },
+  DOC: { label: 'Docente', short: 'Docente', person: 'Patricia Cevallos', initials: 'PC',
+    apps: ['classrooms','attendance','grades','messages','announcements','referrals','documents'] },
+  EST: { label: 'Estudiante', short: 'Estudiante', person: 'Mateo Guerrero', initials: 'MG',
+    apps: ['reportCard','attendance','announcements','askHelp'] },
+  REP: { label: 'Representante legal', short: 'Representante', person: 'Rosa Mena', initials: 'RM',
+    apps: ['family','reportCard','announcements','messages','documents','payments','receipts'] },
+}
+
+/* Only for roles that work with data day by day. The administrator gets nothing here. */
+const TODAY = {
+  DOC: [['2', 'aulas con asistencia por registrar'], ['14', 'trabajos por calificar'], ['1', 'comunicado nuevo']],
+  EST: [['3', 'clases hoy'], ['1', 'tarea por entregar'], ['96 %', 'de asistencia']],
+  REP: [['2', 'representados'], ['1', 'libreta nueva'], ['$ 85', 'por pagar este mes']],
+}
+
+/* ---------- State ---------- */
+const state = {
+  view: store.get('view', 'after'), role: store.get('role', 'ADM'), device: store.get('device', 'desktop'),
+  notes: store.get('notes', false), query: '',
+}
+const pin = (n, inside = false) => `<span class="pin" aria-hidden="true">${n}</span>`
+const mark = (n, html, tag = 'div', extra = '', inside = false) =>
+  `<${tag} class="mark ${inside ? 'mark-in' : ''} ${extra}">${pin(n)}${html}</${tag}>`
+
+const esc = (text) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+function appData(id) { return id === 'help' ? HELP : APPS[id] }
+
+/* ---------- BEFORE: what exists today ---------- */
+function renderBefore() {
+  const r = ROLES[state.role]
+  const tiles = [...r.apps, 'help'].map((id) => {
+    const [label, desc, ic, , soon] = appData(id)
+    return `<li><a class="tile-b" href="#${id}" data-app="${id}"><span class="ico">${icon(ic)}</span><span style="font-weight:600">${label}</span><span class="muted" style="font-size:.85rem">${desc}</span>${soon ? '<span class="badge">Próximamente</span>' : ''}</a></li>`
+  }).join('')
+  return `
+    <div class="before-note">Así se ve hoy: una tarjeta con el título, el rol, y una cuadrícula plana de ${r.apps.length + 1} mosaicos iguales, en el orden del catálogo.</div>
+    <div class="card before-head"><h1>Inicio</h1><span class="badge role">Rol activo: ${r.label}</span></div>
+    <section class="groups" style="gap:1rem"><h2>Aplicaciones</h2><ul class="grid-before">${tiles}</ul></section>`
+}
+
+/* ---------- AFTER: the proposal ---------- */
+function greeting() {
+  const h = new Date().getHours()
+  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
+}
+
+function renderAfter() {
+  const r = ROLES[state.role]
+  const hello = mark(1, `
+    <div class="hello">
+      <div>
+        <p class="school">${SCHOOL}</p>
+        <h1>${greeting()}, ${r.person.split(' ')[0]}</h1>
+        <div class="sub"><span class="badge role">${r.label}</span>
+        <button type="button" class="linkbtn" id="switch">Cambiar rol</button></div>
+      </div>
+    </div>`)
+
+  const finder = mark(2, `
+    <div class="finder">${icon('search', 's')}
+      <label class="sr-only" for="q">Buscar una aplicación</label>
+      <input id="q" type="search" autocomplete="off" placeholder="Buscar una aplicación…" value="${esc(state.query)}">
+      <kbd aria-hidden="true">/</kbd>
+    </div>`)
+
+  const forYou = TODAY[state.role] ? mark(3, `
+      <section class="card todo" aria-labelledby="t-today"><h2 id="t-today">Hoy</h2>
+        <div class="today">${TODAY[state.role].map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('')}</div>
+      </section>`) : ''
+
+  const q = state.query.trim().toLowerCase()
+  const folded = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const match = (id) => !q || folded(APPS[id][0] + ' ' + APPS[id][1]).includes(folded(q))
+  const collapsed = store.get('collapsed', [])
+  let any = false
+  const groups = GROUPS.map((g, gi) => {
+    const ids = r.apps.filter((id) => APPS[id][3] === g.id && match(id))
+    if (ids.length === 0) return ''
+    any = true
+    const open = q ? true : !collapsed.includes(g.id)
+    const tiles = ids.map((id, ti) => {
+      const [l, d, ic, , soon] = APPS[id]
+      const tile = `<a class="tile ${soon ? 'soon' : ''}" href="#${id}" data-app="${id}"><span class="ico">${icon(ic)}</span><span class="txt"><b>${l}</b><span>${d}</span></span>${soon ? '<span class="soon-tag">Próximamente</span>' : ''}</a>`
+      return `<li>${gi === 0 && ti === 0 ? mark(5, tile, 'div', '', true) : tile}</li>`
+    }).join('')
+    const body = `<details class="g" data-group="${g.id}" ${open ? 'open' : ''}>
+      <summary>${g.label} <span class="count">${ids.length} ${ids.length === 1 ? 'aplicación' : 'aplicaciones'}${g.id === 'billing' ? ' · requiere módulo' : ''}</span>${icon('chev', 'chev')}</summary>
+      <ul class="tiles">${tiles}</ul></details>`
+    return gi === 0 ? mark(4, body) : body
+  }).join('')
+
+  const help = mark(6, `<a class="chip-app" href="#help" data-app="help"><span class="ico">${icon('buoy')}</span>Ayuda y soporte</a>`, 'div', 'help')
+
+  return `${hello}${finder}${forYou}
+    <section class="groups" aria-label="Aplicaciones">${groups || '<div class="card empty">Ninguna aplicación coincide con «' + esc(state.query) + '».</div>'}</section>${help}`
+}
+
+/* ---------- Render and events ---------- */
+function render() {
+  const r = ROLES[state.role]
+  document.body.className = state.notes && state.view === 'after' ? 'notes' : ''
+  $('#frame').dataset.role = state.role
+  $('#frame').classList.toggle('mobile', state.device === 'mobile')
+  $('#avatar').textContent = r.initials
+  $('#inst').hidden = state.view === 'after' // in the proposal the school moves into the header
+  $('#screen').innerHTML = state.view === 'before' ? renderBefore() : renderAfter()
+  $$('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)))
+  $$('[data-device]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.device === state.device)))
+  $$('[data-role-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.roleBtn === state.role)))
+  $('#notes').checked = state.notes
+  $('#notes').disabled = state.view === 'before'
+}
+
+const keepFocus = (sel, fn) => { const had = document.activeElement?.matches(sel); fn(); if (had) { const el = $(sel); el?.focus(); const l = el?.value?.length; el?.setSelectionRange?.(l, l) } }
+
+$('#roles').innerHTML = Object.entries(ROLES).map(([k, v]) => `<button type="button" data-role-btn="${k}" aria-pressed="false">${v.short}</button>`).join('')
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, a, input')
+  if (!t) return
+  if (t.dataset.view) { state.view = t.dataset.view; store.set('view', state.view); render() }
+  else if (t.dataset.device) { state.device = t.dataset.device; store.set('device', state.device); render() }
+  else if (t.dataset.roleBtn) { state.role = t.dataset.roleBtn; state.query = ''; store.set('role', state.role); render() }
+  else if (t.id === 'switch') { const keys = Object.keys(ROLES); state.role = keys[(keys.indexOf(state.role) + 1) % keys.length]; store.set('role', state.role); render(); $('#switch')?.focus() }
+  else if (t.dataset.app) {
+    e.preventDefault()
+    keepFocus('#nothing', render)
+  } else if (t.dataset.noop !== undefined) e.preventDefault()
+})
+document.addEventListener('change', (e) => {
+  const t = e.target
+  if (t.id === 'notes') { state.notes = t.checked; store.set('notes', state.notes); render() }
+})
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'q') { state.query = e.target.value; keepFocus('#q', render) }
+})
+document.addEventListener('toggle', (e) => {
+  const d = e.target
+  if (!d.dataset?.group || state.query) return
+  const set = new Set(store.get('collapsed', [])); d.open ? set.delete(d.dataset.group) : set.add(d.dataset.group); store.set('collapsed', [...set])
+}, true)
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && !/input|textarea/i.test(document.activeElement?.tagName) && state.view === 'after') { e.preventDefault(); $('#q')?.focus() }
+  if (e.key === 'Escape' && document.activeElement?.id === 'q') { state.query = ''; keepFocus('#q', render) }
+})
+render()
+</script>
+</body>
+</html>

@@ -52,7 +52,7 @@ const submitCreate = () => userEvent.click(screen.getByRole('button', { name: 'C
 
 /** Opens the section, whose lazy chunk can take seconds to load on a busy machine. */
 async function openAulas(fake: ReturnType<typeof createFakeApi>, roles = ['DOC']) {
-  await renderSignedIn('/aulas', { roles, api: fake.api })
+  await renderSignedIn('/classrooms', { roles, api: fake.api })
   await screen.findByRole('heading', { name: 'Mis aulas' }, { timeout: 15_000 })
 }
 
@@ -64,8 +64,8 @@ describe('classroom list', () => {
     const section = (await screen.findByRole('heading', { name: 'Todas las aulas' })).closest('section')!
     const links = await within(section).findAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      `/aulas/${AULA_B.id}`,
-      `/aulas/${AULA_A.id}`,
+      `/classrooms/${AULA_B.id}`,
+      `/classrooms/${AULA_A.id}`,
     ])
     expect(within(section).getByText('Activa')).toBeInTheDocument()
     expect(within(section).getByText('Cerrada')).toBeInTheDocument()
@@ -200,8 +200,8 @@ describe('student classrooms', () => {
     )!
     const links = await within(section).findAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      `/aulas/${AULA_B.id}`,
-      `/aulas/${AULA_A.id}`,
+      `/classrooms/${AULA_B.id}`,
+      `/classrooms/${AULA_A.id}`,
     ])
     expect(within(section).getByText('Activa')).toBeInTheDocument()
     expect(within(section).getByText('Cerrada')).toBeInTheDocument()

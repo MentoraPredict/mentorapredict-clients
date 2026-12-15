@@ -1,9 +1,12 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { messages } from '@/i18n/es-EC'
 import { createFakeAuthClient, session } from '@/test/fakeAuthClient'
 import { renderApp } from '@/test/renderApp'
 
+/** The title of the home page: the greeting changes with the hour. */
+const GREETING = /^Buen(os días|as tardes|as noches)/
 const CUSTOM = 'CUSTOM:3f2b8c1e-5a4d-4e7b-9c0a-1b2c3d4e5f60'
 
 /** Signs in through the callback, as the browser does after Keycloak. */
@@ -27,23 +30,23 @@ const sideNav = (app: string) => screen.getAllByRole('navigation', { name: `Opci
 describe('sign-in', () => {
   it('shows the entry page and starts the sign-in with the page that was asked for', async () => {
     const fake = createFakeAuthClient()
-    renderApp(fake, { path: '/usuarios' })
+    renderApp(fake, { path: '/users' })
 
     expect(screen.getByRole('heading', { name: 'Portal de gestión escolar' })).toBeInTheDocument()
     expect(screen.getByText('Unidad Educativa de Prueba')).toBeInTheDocument()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Iniciar sesión' }))
-    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios', 'method-1')
+    expect(fake.client.signIn).toHaveBeenCalledWith('/users', 'method-1')
   })
 
   it('opens the page of the callback once and shows the application', async () => {
     const fake = createFakeAuthClient({
       session: session(['ADM']),
-      returnTo: '/usuarios',
+      returnTo: '/users',
     })
     renderApp(fake, { path: '/callback' })
 
-    expect(await screen.findByRole('heading', { name: 'Usuarios y roles' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
     expect(fake.client.completeSignIn).toHaveBeenCalledTimes(1)
   })
 
@@ -60,8 +63,8 @@ describe('sign-in', () => {
     const fake = createFakeAuthClient()
     fake.client.canResume.mockReturnValue(true)
     // AuthProvider reads the real address, which MemoryRouter does not change.
-    window.history.pushState({}, '', '/usuarios')
-    renderApp(fake, { path: '/usuarios' })
+    window.history.pushState({}, '', '/users')
+    renderApp(fake, { path: '/users' })
 
     expect(screen.getByText('Verificando su sesión…')).toBeInTheDocument()
     expect(fake.client.resume).toHaveBeenCalledOnce()
@@ -72,57 +75,99 @@ describe('navigation by role', () => {
   it('shows an administrator the applications of administration, without a side bar', async () => {
     await signedIn(['ADM'])
     expect(await tiles()).toEqual([
-      '/usuarios',
-      '/metodos-de-acceso',
-      '/configuracion',
-      '/ayuda',
+      '/users',
+      '/modules',
+      '/settings',
+      '/integrations',
+      '/audit',
+      '/help',
     ])
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
   it('shows a teacher the classroom applications and not the administration ones', async () => {
     await signedIn(['DOC'])
-    expect(await tiles()).toContain('/aulas')
-    expect(await tiles()).not.toContain('/usuarios')
+    expect(await tiles()).toContain('/classrooms')
+    expect(await tiles()).not.toContain('/users')
   })
 
   it('shows inside an application its own options and the way back', async () => {
-    await signedIn(['ADM'], '/usuarios')
-    const nav = within(sideNav('Usuarios y roles'))
+    await signedIn(['ADM'], '/users')
+    const nav = within(sideNav('Usuarios'))
     expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/',
-      '/usuarios',
-      '/usuarios/crear-cuenta',
-      '/usuarios/crear-cuenta-local',
-      '/usuarios/roles',
-      '/usuarios/asignar-roles',
-      '/usuarios/sesiones',
-      '/usuarios/enlazar-keycloak',
-      '/usuarios/permisos',
-      '/usuarios/soporte',
-      '/ayuda',
+      '/users',
+      '/help',
     ])
     expect(nav.queryByRole('link', { name: 'Métodos de acceso' })).not.toBeInTheDocument()
 
-    await userEvent.click(nav.getByRole('link', { name: 'Aplicaciones' }))
-    expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
+    // The way back is the button of the header, named after the application.
+    expect(nav.queryByRole('link', { name: 'Aplicaciones' })).not.toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: /^Usuarios/ }))
+    expect(await screen.findByRole('heading', { name: GREETING })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
+  it('puts the collapse button first in the side bar and does not repeat the name of the application there', async () => {
+    await signedIn(['ADM'], '/users')
+    const side = sideNav('Usuarios')
+    const [first] = within(side).getAllByRole('button')
+    expect(first).toHaveAccessibleName('Contraer menú')
+    expect(side.firstElementChild).toBe(first)
+    // Only the option "Usuarios" is there, not a second title with the name of the application.
+    expect(within(side).getAllByText('Usuarios')).toHaveLength(1)
+  })
+
   it('offers the help at the foot of every application, also on small screens', async () => {
-    await signedIn(['DOC'], '/aulas')
+    await signedIn(['DOC'], '/classrooms')
     const [side, bottom] = screen.getAllByRole('navigation', { name: 'Opciones de Mis aulas' })
-    expect(within(side!).getAllByRole('link').at(-1)).toHaveAttribute('href', '/ayuda')
+    expect(within(side!).getAllByRole('link').at(-1)).toHaveAttribute('href', '/help')
 
     await userEvent.click(within(bottom!).getByRole('button', { name: 'Más' }))
-    expect(within(bottom!).getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/ayuda')
+    expect(within(bottom!).getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help')
+  })
+
+  it('has the roles, the permissions, the views, the server actions and the access of support among the options of Configuración', async () => {
+    await signedIn(['ADM'], '/settings')
+    const nav = within(sideNav('Configuración'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings',
+      '/settings/periods',
+      '/settings/roles',
+      '/settings/permissions',
+      '/settings/access-methods',
+      '/settings/views',
+      '/settings/server-actions',
+      '/settings/support',
+      '/help',
+    ])
+  })
+
+  it('has the records, the integrity and the alerts among the options of Auditoría', async () => {
+    await signedIn(['ADM'], '/audit')
+    const nav = within(sideNav('Auditoría'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/audit',
+      '/audit/integrity',
+      '/audit/alerts',
+      '/help',
+    ])
+  })
+
+  it('has the connections and the deliveries among the options of Integraciones', async () => {
+    await signedIn(['ADM'], '/integrations')
+    const nav = within(sideNav('Integraciones'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/integrations',
+      '/integrations/deliveries',
+      '/help',
+    ])
   })
 
   it('collapses the side bar, keeps the names and remembers the choice', async () => {
-    await signedIn(['ADM'], '/usuarios')
+    await signedIn(['ADM'], '/users')
     await userEvent.click(screen.getByRole('button', { name: 'Contraer menú' }))
 
-    expect(within(sideNav('Usuarios y roles')).getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('title', 'Crear cuenta')
+    expect(within(sideNav('Usuarios')).getByRole('link', { name: 'Usuarios' })).toHaveAttribute('title', 'Usuarios')
     expect(window.localStorage.getItem('mp.nav-collapsed')).toBe('1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Expandir menú' }))
@@ -130,7 +175,7 @@ describe('navigation by role', () => {
   })
 
   it('gives an application without its own options a summary', async () => {
-    await signedIn(['DOC'], '/aulas')
+    await signedIn(['DOC'], '/classrooms')
     expect(within(sideNav('Mis aulas')).getByRole('link', { name: 'Resumen' })).toBeInTheDocument()
   })
 
@@ -141,6 +186,45 @@ describe('navigation by role', () => {
     expect(within(header).getByRole('button', { name: /Rol activo: Docente/ })).toBeInTheDocument()
   })
 
+  it('inside an application the header has no project or institution, only the way back with the name of the application', async () => {
+    await signedIn(['ADM'], '/users')
+    const header = screen.getByRole('banner')
+    const back = within(header).getByRole('link', { name: 'Usuarios, volver a las aplicaciones' })
+    expect(back).toHaveAttribute('href', '/')
+    // The icon of the application, and the arrow that takes its place under the pointer.
+    expect(back.querySelector('svg:not(.lucide-chevron-left)')).toBeInTheDocument()
+    expect(back.querySelector('.lucide-chevron-left')).toHaveClass('hidden', 'group-hover:block')
+    expect(within(header).queryByText('Unidad Educativa de Prueba')).not.toBeInTheDocument()
+    expect(within(header).queryByText(messages.appName)).not.toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: /Rol activo: Administrador/ })).toBeInTheDocument()
+    expect(within(header).getByRole('link', { name: 'Notificaciones' })).toBeInTheDocument()
+  })
+
+  it('brings the institution back to the header when the person returns to the applications', async () => {
+    await signedIn(['ADM'], '/users')
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: /volver a las aplicaciones/ }))
+    await launcher()
+    expect(within(screen.getByRole('banner')).getByText('Unidad Educativa de Prueba')).toBeInTheDocument()
+  })
+
+  it('offers debug mode in the user menu, under its own divider, only to the administrator', async () => {
+    await signedIn(['ADM', 'DOC'])
+    await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
+    expect(screen.getByText('Modo debug')).toBeInTheDocument()
+    const debug = screen.getByRole('switch', { name: 'Mostrar datos técnicos' })
+    expect(debug).not.toBeChecked()
+    await userEvent.click(debug)
+    expect(debug).toBeChecked()
+    expect(window.localStorage.getItem('mp.debug')).toBe('1')
+
+    // The choice is remembered, but it has no effect for a role that may not use it.
+    await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
+    expect(screen.queryByText('Modo debug')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
   it('marks the header with the active role, by name and not only by colour', async () => {
     await signedIn(['ADM', 'DOC'])
     expect(screen.getByRole('banner')).toHaveAttribute('data-role', 'ADM')
@@ -149,7 +233,7 @@ describe('navigation by role', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
 
     expect(screen.getByRole('banner')).toHaveAttribute('data-role', 'DOC')
-    expect(screen.getByText('Rol activo: Docente', { exact: false })).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByText('Docente')).toBeInTheDocument()
   })
 
   it('shows the corner of the role, as decoration, and changes its icon with the role', async () => {
@@ -170,15 +254,72 @@ describe('navigation by role', () => {
   })
 
   it('changes the applications when the role changes, and goes to the home page', async () => {
-    await signedIn(['ADM', 'DOC'], '/usuarios')
-    expect(await screen.findByRole('heading', { name: 'Usuarios y roles' })).toBeInTheDocument()
+    await signedIn(['ADM', 'DOC'], '/users')
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
 
-    expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
-    expect(await tiles()).toContain('/aulas')
-    expect(await tiles()).not.toContain('/usuarios')
+    expect(await screen.findByRole('heading', { name: GREETING })).toBeInTheDocument()
+    expect(await tiles()).toContain('/classrooms')
+    expect(await tiles()).not.toContain('/users')
+  })
+
+  it('opens the home page with the greeting, the name and the role', async () => {
+    await signedIn(['ADM'], '/', { name: 'María López' })
+
+    expect(await screen.findByRole('heading', { name: /^Buen.*, María López$/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByText('Administrador de la institución')).toBeInTheDocument()
+  })
+
+  it('greets without a name when the session has none', async () => {
+    await signedIn(['DOC'])
+    expect(await screen.findByRole('heading', { name: GREETING })).not.toHaveTextContent(',')
+  })
+
+  it('leaves the institution and the change of role to the header, not to the home page', async () => {
+    await signedIn(['ADM', 'DOC'])
+    await launcher()
+
+    expect(screen.getAllByText('Unidad Educativa de Prueba')).toHaveLength(1)
+    expect(screen.queryByRole('combobox', { name: 'Cambiar de rol' })).not.toBeInTheDocument()
+  })
+
+  it('searches the applications without caring for accents or capitals', async () => {
+    await signedIn(['DOC'])
+    const search = await screen.findByRole('searchbox', { name: 'Buscar una aplicación' })
+
+    await userEvent.type(search, 'ASISTENCIA')
+    expect(await tiles()).toEqual(['/attendance'])
+
+    await userEvent.clear(search)
+    await userEvent.type(search, 'cierre del ano')
+    expect(await tiles()).toEqual(['/classrooms'])
+  })
+
+  it('says so when no application matches, and Escape brings them all back', async () => {
+    await signedIn(['DOC'])
+    const search = await screen.findByRole('searchbox', { name: 'Buscar una aplicación' })
+
+    await userEvent.type(search, 'zzz')
+    expect(screen.getByRole('status')).toHaveTextContent('Ninguna aplicación coincide con «zzz».')
+
+    await userEvent.keyboard('{Escape}')
+    expect(search).toHaveValue('')
+    expect(await tiles()).toContain('/classrooms')
+  })
+
+  it('jumps to the search with the slash key, but not while typing in a field', async () => {
+    await signedIn(['DOC'])
+    const search = await screen.findByRole('searchbox', { name: 'Buscar una aplicación' })
+    expect(search).not.toHaveFocus()
+
+    await userEvent.keyboard('/')
+    expect(search).toHaveFocus()
+    expect(search).toHaveValue('')
+
+    await userEvent.keyboard('a/b')
+    expect(search).toHaveValue('a/b')
   })
 
   it('opens the notifications from the bell of the header, for every role', async () => {
@@ -199,25 +340,25 @@ describe('navigation by role', () => {
 
   it('gives a custom role only the common applications', async () => {
     await signedIn([CUSTOM])
-    expect(await tiles()).toEqual(['/ayuda'])
+    expect(await tiles()).toEqual(['/help'])
   })
 })
 
 describe('guards', () => {
   it('denies a section that the role does not have, without revealing data', async () => {
-    await signedIn(['DOC'], '/usuarios')
+    await signedIn(['DOC'], '/users')
     expect(await screen.findByRole('heading', { name: 'No tiene permiso para esta sección' })).toBeInTheDocument()
     expect(screen.queryByText(/otros de sus roles|cambia a otro/i)).not.toBeInTheDocument()
   })
 
   it('suggests changing role when another role of the person has the section', async () => {
     // The active role is the first one (ADM), and only DOC has the classrooms.
-    await signedIn(['DOC', 'ADM'], '/aulas')
+    await signedIn(['DOC', 'ADM'], '/classrooms')
     expect(await screen.findByText(/cambia a otro de sus roles/)).toBeInTheDocument()
   })
 
   it('does not show a section of an optional module that is not active', async () => {
-    await signedIn(['ADM'], '/cobros')
+    await signedIn(['ADM'], '/billing')
     expect(await screen.findByRole('heading', { name: 'No tiene permiso para esta sección' })).toBeInTheDocument()
   })
 
@@ -245,12 +386,12 @@ describe('guards', () => {
 
 describe('session', () => {
   it('shows the expired session and signs in again on the same page', async () => {
-    const fake = await signedIn(['ADM'], '/usuarios')
+    const fake = await signedIn(['ADM'], '/users')
     act(() => fake.expire())
 
     expect(await screen.findByRole('heading', { name: 'Su sesión ha vencido' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión de nuevo' }))
-    expect(fake.client.signIn).toHaveBeenCalledWith('/usuarios', undefined)
+    expect(fake.client.signIn).toHaveBeenCalledWith('/users', undefined)
   })
 
   it('updates the roles when the token is renewed', async () => {
@@ -267,21 +408,32 @@ describe('session', () => {
   })
 
   it('shows the signed-out page', () => {
-    renderApp(createFakeAuthClient(), { path: '/sesion-cerrada' })
+    renderApp(createFakeAuthClient(), { path: '/signed-out' })
     expect(screen.getByRole('heading', { name: 'Sesión cerrada' })).toBeInTheDocument()
   })
 
   it('shows what the session knows in the profile, and no personal data', async () => {
-    await signedIn(['DOC', 'REP'], '/perfil')
+    await signedIn(['DOC', 'REP'], '/profile')
     expect(await screen.findByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument()
     expect(screen.getByText('user-1')).toBeInTheDocument()
     expect(screen.getByText('Cuenta propia de la institución')).toBeInTheDocument()
+  })
+
+  it('takes "Mi perfil" to the person\'s own sheet in the users application, and to the page of the session for a role without it', async () => {
+    await signedIn(['ADM', 'DOC'])
+    await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
+    expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/users/user-1')
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
+    expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/profile')
   })
 })
 
 describe('configuration', () => {
   it('opens an optional section when its module is active', async () => {
-    const fake = createFakeAuthClient({ session: session(['ADM']), returnTo: '/cobros' })
+    const fake = createFakeAuthClient({ session: session(['ADM']), returnTo: '/billing' })
     renderApp(fake, {
       path: '/callback',
       config: {

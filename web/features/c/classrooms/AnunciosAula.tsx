@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
-import { Pin } from 'lucide-react'
+import { Megaphone, Pin } from 'lucide-react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult, Failure } from '@/api/client'
 import { useQuery } from '@/api/useQuery'
@@ -7,12 +7,14 @@ import { Badge } from '@/components/atoms/Badge'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
+import { EmptyState } from '@/components/molecules/EmptyState'
 import { TextareaField } from '@/components/molecules/TextareaField'
 import { TextField } from '@/components/molecules/TextField'
+import { useToast } from '@/components/molecules/Toast'
 import { listarAnuncios, publicarAnuncio, type Anuncio, type Aula } from './api'
-import { FailureNotice } from './FailureNotice'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { formatDateTime } from './format'
-import { LoadingBlock } from './LoadingBlock'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 
 const TITLE_MAX = 200
 const CONTENT_MAX = 10_000
@@ -63,6 +65,7 @@ interface PublishFormProps {
 
 function PublishForm({ aulaId, onPublished }: PublishFormProps) {
   const api = useApi()
+  const toast = useToast()
   const [titulo, setTitulo] = useState('')
   const [contenido, setContenido] = useState('')
   const [fijado, setFijado] = useState(false)
@@ -110,6 +113,7 @@ function PublishForm({ aulaId, onPublished }: PublishFormProps) {
     setTitulo('')
     setContenido('')
     setFijado(false)
+    toast({ message: 'Anuncio publicado' })
     onPublished(answer.data)
   }
 
@@ -164,11 +168,6 @@ function PublishForm({ aulaId, onPublished }: PublishFormProps) {
             {...publishFailureTexts(result.failure)}
             onRetry={() => void publish()}
           />
-        )}
-        {result?.ok && (
-          <Alert tone="success" focus title="Anuncio publicado">
-            <p>“{result.data.titulo}” ya está visible para los miembros del aula.</p>
-          </Alert>
         )}
         <div>
           <Button type="submit" busy={sending}>
@@ -247,10 +246,13 @@ export function AnunciosAula({ aula, canManage }: AnunciosAulaProps) {
       {result && !result.ok && <FailureNotice failure={result.failure} onRetry={reload} />}
       {items &&
         (items.length === 0 ? (
-          <Card className="p-6 text-ink-soft">
-            {canManage
-              ? 'Aún no hay anuncios. Publique el primero para avisar al curso.'
-              : 'Aún no hay anuncios en esta aula.'}
+          <Card>
+            <EmptyState
+              icon={Megaphone}
+              title={canManage ? 'Aún no hay anuncios. Publique el primero para avisar al curso.' : 'Aún no hay anuncios en esta aula.'}
+            >
+              {canManage ? 'Lo que publique lo verá todo el curso.' : 'Cuando el docente publique uno, lo verá aquí.'}
+            </EmptyState>
           </Card>
         ) : (
           <ul className="flex flex-col gap-3">

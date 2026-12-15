@@ -16,6 +16,10 @@ export interface Workspace {
   reloadModules: () => void
   /** The last level of the breadcrumbs, when a screen shows one thing with its own name. */
   setDetailCrumb: (label: string | null) => void
+  /** Where `PageActions` puts the buttons of a screen: in front of the breadcrumbs. */
+  actionsHost: HTMLElement | null
+  /** Debug mode is on (see `useDebugMode`): the screens show what a person normally does not need. */
+  debug: boolean
 }
 
 export const WorkspaceContext = createContext<Workspace | null>(null)

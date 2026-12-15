@@ -9,8 +9,8 @@ describe('applications on a phone', () => {
     expect(labels('REP')).toEqual(['Familia', 'Libreta', 'Asistencia', 'Ayuda'])
   })
 
-  it('leaves the configuration of the institution to the web', () => {
-    expect(labels('ADM')).toEqual(['Usuarios y roles', 'Auditoría', 'Ayuda'])
+  it('leaves the configuration of the institution to the web, except the support approval', () => {
+    expect(labels('ADM')).toEqual(['Usuarios', 'Configuración', 'Auditoría', 'Ayuda'])
   })
 
   it('gives every role at least the help', () => {
@@ -20,7 +20,10 @@ describe('applications on a phone', () => {
   it('opens only the addresses of the role', () => {
     expect(resolveDestination(['usuarios', 'sesiones'], 'ADM').kind).toBe('page')
     expect(resolveDestination(['usuarios', 'sesiones'], 'DOC').kind).toBe('forbidden')
-    expect(resolveDestination(['metodos-de-acceso'], 'ADM').kind).toBe('forbidden')
+    expect(resolveDestination(['configuracion', 'soporte'], 'ADM').kind).toBe('page')
+    expect(resolveDestination(['configuracion', 'metodos-de-acceso'], 'ADM').kind).toBe('unknown')
+    expect(resolveDestination(['usuarios', 'soporte'], 'ADM').kind).toBe('unknown')
+    expect(resolveDestination(['modulos'], 'ADM').kind).toBe('forbidden')
     expect(resolveDestination(['no-existe'], 'ADM').kind).toBe('unknown')
     expect(resolveDestination(['usuarios', 'crear-cuenta'], 'ADM').kind).toBe('unknown')
   })
