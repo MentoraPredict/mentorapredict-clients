@@ -12,6 +12,8 @@ export default defineConfig(({ mode }) => {
   const classrooms =
     loadEnv(mode, fromHere('..'), 'CLASSROOM_').CLASSROOM_PROXY_TARGET || 'http://localhost:8090'
   const tenant = loadEnv(mode, fromHere('..'), 'TENANT_').TENANT_PROXY_TARGET || 'http://localhost:8083'
+  const audit = loadEnv(mode, fromHere('..'), 'AUDIT_').AUDIT_PROXY_TARGET || 'http://localhost:8101'
+  const toAudit = { target: audit, rewrite: (path: string) => path.replace(/^\/api/, '') }
   const toTenant = { target: tenant, rewrite: (path: string) => path.replace(/^\/api/, '') }
   // The services do not allow other origins (CORS), so in development Vite forwards /api.
   // Classroom routes go first: the general /api rule must not swallow them.
@@ -36,6 +38,10 @@ export default defineConfig(({ mode }) => {
     '/api/v1/module-settings': toTenant,
     '/api/v1/institution': toTenant,
     '/api/v1/parameters': toTenant,
+    '/api/v1/audit-records': toAudit,
+    '/api/v1/integrity-checkpoints': toAudit,
+    '/api/v1/integrity-verifications': toAudit,
+    '/api/v1/anomaly-alerts': toAudit,
     '/api': { target: identity, rewrite: (path: string) => path.replace(/^\/api/, '') },
   }
 

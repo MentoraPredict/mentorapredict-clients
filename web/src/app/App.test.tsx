@@ -130,6 +130,16 @@ describe('navigation by role', () => {
     ])
   })
 
+  it('has the records, the integrity and the alerts among the options of Auditoría', async () => {
+    await signedIn(['ADM'], '/audit')
+    const nav = within(sideNav('Auditoría'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/audit',
+      '/audit/integrity',
+      '/audit/alerts',
+      '/help',
+    ])
+  })
 
 
   it('collapses the side bar, keeps the names and remembers the choice', async () => {
