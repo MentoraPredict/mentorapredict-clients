@@ -35,6 +35,7 @@ export default defineConfig(({ mode }) => {
     '/api/v1/modules': toTenant,
     '/api/v1/module-settings': toTenant,
     '/api/v1/institution': toTenant,
+    '/api/v1/parameters': toTenant,
     '/api': { target: identity, rewrite: (path: string) => path.replace(/^\/api/, '') },
   }
 

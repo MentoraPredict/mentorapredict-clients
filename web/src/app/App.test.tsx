@@ -114,6 +114,21 @@ describe('navigation by role', () => {
     expect(within(bottom!).getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help')
   })
 
+  it('has the roles, the permissions, the views, the server actions and the access of support among the options of Configuración', async () => {
+    await signedIn(['ADM'], '/settings')
+    const nav = within(sideNav('Configuración'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings',
+      '/settings/periods',
+      '/settings/roles',
+      '/settings/permissions',
+      '/settings/access-methods',
+      '/settings/views',
+      '/settings/server-actions',
+      '/settings/support',
+      '/help',
+    ])
+  })
 
 
 

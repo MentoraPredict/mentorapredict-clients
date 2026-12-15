@@ -3,6 +3,7 @@ import { lazy } from 'react'
 import { NotFoundPage } from '@/pages/StatusPages'
 import AccessMethodsPage from '../access-methods/AccessMethodsPage'
 import InstitutionPage from './InstitutionPage'
+import PeriodsPage from './PeriodsPage'
 
 const RolesPage = lazy(() => import('../roles/RolesPage'))
 const NewRolePage = lazy(() => import('../roles/NewRolePage'))
@@ -19,6 +20,7 @@ export default function SettingsPage() {
   return (
     <Routes>
       <Route index element={<InstitutionPage />} />
+      <Route path="periods" element={<PeriodsPage />} />
       <Route path="roles" element={<RolesPage />} />
       <Route path="roles/new" element={<NewRolePage />} />
       <Route path="roles/:roleId" element={<RoleDetailPage />} />
