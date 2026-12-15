@@ -1,12 +1,12 @@
-import { Ellipsis, LayoutGrid } from 'lucide-react'
+import { Ellipsis } from 'lucide-react'
 import { useId } from 'react'
 import { NavItem } from '@/components/molecules/NavItem'
 import { useDisclosure } from '@/components/molecules/useDisclosure'
 import { messages } from '@/i18n/es-EC'
 import type { AppPage, Section } from '@/navigation/types'
 
-/** Options of the application that fit next to the way back. The rest goes under "Más". */
-const VISIBLE = 3
+/** Options of the application that fit in the bar. The rest goes under "Más". */
+const VISIBLE = 4
 
 /** The side bar of small screens (DOC-UXD-02, section 5.2). */
 interface BottomNavProps {
@@ -53,9 +53,6 @@ export function BottomNav({ app, pages, help }: BottomNavProps) {
           </ul>
         )}
         <ul className="flex">
-          <li className="min-w-0 flex-1">
-            <NavItem to="/" end label={messages.nav.apps} icon={LayoutGrid} layout="bottom" />
-          </li>
           {pages.slice(0, fits).map((page) => (
             <li key={page.path} className="min-w-0 flex-1">
               {item(page, 'bottom')}

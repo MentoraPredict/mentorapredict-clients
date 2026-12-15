@@ -11,7 +11,6 @@ import {
   type HistoryEntry,
 } from '@mentorapredict/core/history'
 import { FAILURE_TEXTS } from '@mentorapredict/core/identity/failures'
-import { PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useApi } from '@/api/apiContext'
 import { useQuery } from '@/api/useQuery'
@@ -160,7 +159,6 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
   const [sending, setSending] = useState(false)
   const [rejected, setRejected] = useState<Failure | null>(null)
   const [filter, setFilter] = useState<keyof typeof FILTERS>('all')
-  const [folded, setFolded] = useState(false)
   const seen = useRef(version)
 
   useEffect(() => {
@@ -181,34 +179,24 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
     reload()
   }
 
+  // A record whose service keeps no history answers like an unknown route: there is nothing to read or to add.
+  const without = result !== null && !result.ok && (result.failure === 'not-found' || result.failure === 'forbidden')
   const entries = result?.ok ? result.data.entries : []
   const shown = entries.filter(FILTERS[filter].matches)
-  const Fold = folded ? PanelRightOpen : PanelRightClose
-  const beside = folded ? 'lg:grid-cols-[minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_25rem]'
 
   const panel = (
     <Card className="min-w-0">
       <section aria-labelledby={`${id}-title`}>
-        <div className={`flex items-center justify-between gap-3 px-4 py-3 ${folded ? 'lg:p-2' : ''}`}>
-          <h2 id={`${id}-title`} className={`text-lg font-bold ${folded ? 'lg:sr-only' : ''}`}>
+        <div className="px-4 py-3">
+          <h2 id={`${id}-title`} className="text-lg font-bold">
             Historial y notas
             {entries.length > 0 && <span className="ml-1.5 text-xs font-normal text-ink-soft">({entries.length})</span>}
           </h2>
-          {children !== undefined && (
-            // On a phone the panel goes below the record and is not folded.
-            <button
-              type="button"
-              className="hidden size-9 shrink-0 items-center justify-center rounded-control border border-line hover:bg-canvas lg:flex"
-              aria-label={folded ? 'Mostrar el historial' : 'Plegar el historial'}
-              aria-expanded={!folded}
-              onClick={() => setFolded(!folded)}
-            >
-              <Fold className="size-5" aria-hidden="true" />
-            </button>
-          )}
         </div>
 
-        <div className={`flex flex-col gap-4 border-t border-line px-4 py-4 ${folded ? 'lg:hidden' : ''}`}>
+        <div className="flex flex-col gap-4 border-t border-line px-4 py-4">
+          {without && <p className="py-4 text-center text-ink-soft">El historial de este registro todavía no está disponible.</p>}
+          {!without && (
           <form onSubmit={(event) => void submit(event)} className="rounded-card border border-control">
             <label htmlFor={`${id}-note`} className="sr-only">
               Nota
@@ -238,6 +226,7 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
               </Button>
             </div>
           </form>
+          )}
           {rejected && (
             <Alert tone="danger" focus title="No se guardó la nota">
               <p>{FAILURE_TEXTS[rejected].body}</p>
@@ -250,7 +239,7 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
               <Skeleton className="h-11 w-full" />
             </div>
           )}
-          {result && !result.ok && (
+          {result && !result.ok && !without && (
             <Alert tone="danger" title="No se pudo cargar el historial">
               <p>{FAILURE_TEXTS[result.failure].body}</p>
               <Button variant="secondary" onClick={reload}>
@@ -301,9 +290,12 @@ export function RecordHistory({ path, version = 0, recovery, children }: RecordH
 
   if (children === undefined) return panel
   return (
-    <div className={`grid items-start gap-6 ${beside}`}>
+    // Only on a very wide screen (more than a normal window at 100 % zoom) the history stays on the right, in
+    // sight while the record is read; otherwise it goes below. It is never folded: a change that nobody sees
+    // is a change that nobody checks.
+    <div className="grid items-start gap-6 min-[2200px]:grid-cols-[minmax(0,1fr)_25rem]">
       <div className="flex min-w-0 flex-col gap-6">{children}</div>
-      {panel}
+      <div className="min-w-0 min-[2200px]:sticky min-[2200px]:top-20 min-[2200px]:max-h-[calc(100dvh-6rem)] min-[2200px]:overflow-y-auto">{panel}</div>
     </div>
   )
 }

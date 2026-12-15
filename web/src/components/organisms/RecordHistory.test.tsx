@@ -49,6 +49,20 @@ describe('history and notes of a record', () => {
     expect(change).toHaveTextContent('Secretocambiado')
   })
 
+  it('goes after the record (below it, or beside it on a very wide screen), with no button to hide it', async () => {
+    const fake = createFakeApi({ [READ]: { status: 200, body: { entries: ENTRIES } } })
+    render(
+      <ApiContext value={fake.api}>
+        <RecordHistory path={PATH}>
+          <p>La ficha</p>
+        </RecordHistory>
+      </ApiContext>,
+    )
+    const title = await screen.findByRole('heading', { name: /Historial y notas/ })
+    expect(screen.getByText('La ficha').compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Plegar el historial|Mostrar el historial/ })).not.toBeInTheDocument()
+  })
+
   it('names today and yesterday', async () => {
     const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString()
     const entries = [0, 1].map((ago) => ({ id: String(ago), at: day(ago), authorId: 'a', changes: [], note: 'x' }))

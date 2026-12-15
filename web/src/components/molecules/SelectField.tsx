@@ -1,6 +1,7 @@
 import { useId, type Ref, type SelectHTMLAttributes } from 'react'
+import { Select } from '@/components/atoms/Select'
 
-interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
+interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
   label: string
   hint?: string
   error?: string
@@ -18,16 +19,16 @@ export function SelectField({ label, hint, error, children, ref, ...props }: Sel
       <label htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
-      <select
+      <Select
         ref={ref}
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={[error && errorId, hint && hintId].filter(Boolean).join(' ') || undefined}
-        className="min-h-11 w-full rounded-control border border-control bg-sheet px-3 py-2 text-ink disabled:cursor-not-allowed disabled:bg-canvas disabled:text-ink-soft aria-invalid:border-danger"
+        className="w-full"
         {...props}
       >
         {children}
-      </select>
+      </Select>
       {error && (
         <p id={errorId} className="text-sm font-semibold text-danger">
           {error}
