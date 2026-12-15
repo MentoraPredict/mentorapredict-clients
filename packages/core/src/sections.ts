@@ -14,10 +14,10 @@ export const SECTION_INFO = {
   help: { path: 'ayuda', label: 'Ayuda', description: 'Manuales y soporte.' },
 
   // Module A
-  users: { path: 'usuarios', label: 'Usuarios y roles', description: 'Cuentas, roles y permisos de la institución.' },
-  'access-methods': { path: 'metodos-de-acceso', label: 'Métodos de acceso', description: 'Formas de ingreso, su orden y el respaldo.' },
-  settings: { path: 'configuracion', label: 'Módulos y configuración', description: 'Módulos contratados y parámetros.' },
-  integrations: { path: 'integraciones', label: 'Integraciones', description: 'Conectores y estado de los envíos.' },
+  users: { path: 'usuarios', label: 'Usuarios', description: 'Cuentas de la institución, sus roles y sus sesiones.' },
+  modules: { path: 'modulos', label: 'Módulos', description: 'Sus módulos y los que puede adquirir.' },
+  settings: { path: 'configuracion', label: 'Configuración', description: 'Datos de la institución, roles, permisos y formas de ingreso.' },
+  integrations: { path: 'integraciones', label: 'Integraciones', description: 'n8n, webhooks y modelos de IA, y el estado de los envíos.' },
   billing: { path: 'cobros', label: 'Cobros', description: 'Cobros y pagos de la institución.', requiresModule: 'MOD-09' },
   audit: { path: 'auditoria', label: 'Auditoría', description: 'Accesos y cambios de la institución.' },
   'fee-concepts': { path: 'conceptos-de-cobro', label: 'Conceptos de cobro', description: 'Matrícula, pensión y otros rubros.', requiresModule: 'MOD-09' },
