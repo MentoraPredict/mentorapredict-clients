@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => {
     loadEnv(mode, fromHere('..'), 'CLASSROOM_').CLASSROOM_PROXY_TARGET || 'http://localhost:8090'
   const tenant = loadEnv(mode, fromHere('..'), 'TENANT_').TENANT_PROXY_TARGET || 'http://localhost:8083'
   const audit = loadEnv(mode, fromHere('..'), 'AUDIT_').AUDIT_PROXY_TARGET || 'http://localhost:8101'
+  // integration-service does not exist yet: the port is a proposal.
+  const integrations = loadEnv(mode, fromHere('..'), 'INTEGRATION_').INTEGRATION_PROXY_TARGET || 'http://localhost:8102'
+  const toIntegrations = { target: integrations, rewrite: (path: string) => path.replace(/^\/api/, '') }
   const toAudit = { target: audit, rewrite: (path: string) => path.replace(/^\/api/, '') }
   const toTenant = { target: tenant, rewrite: (path: string) => path.replace(/^\/api/, '') }
   // The services do not allow other origins (CORS), so in development Vite forwards /api.
@@ -42,6 +45,8 @@ export default defineConfig(({ mode }) => {
     '/api/v1/integrity-checkpoints': toAudit,
     '/api/v1/integrity-verifications': toAudit,
     '/api/v1/anomaly-alerts': toAudit,
+    '/api/v1/integrations': toIntegrations,
+    '/api/v1/integration-deliveries': toIntegrations,
     '/api': { target: identity, rewrite: (path: string) => path.replace(/^\/api/, '') },
   }
 

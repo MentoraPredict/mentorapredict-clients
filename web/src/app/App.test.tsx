@@ -72,6 +72,18 @@ describe('sign-in', () => {
 })
 
 describe('navigation by role', () => {
+  it('shows an administrator the applications of administration, without a side bar', async () => {
+    await signedIn(['ADM'])
+    expect(await tiles()).toEqual([
+      '/users',
+      '/modules',
+      '/settings',
+      '/integrations',
+      '/audit',
+      '/help',
+    ])
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  })
 
   it('shows a teacher the classroom applications and not the administration ones', async () => {
     await signedIn(['DOC'])
@@ -141,6 +153,15 @@ describe('navigation by role', () => {
     ])
   })
 
+  it('has the connections and the deliveries among the options of Integraciones', async () => {
+    await signedIn(['ADM'], '/integrations')
+    const nav = within(sideNav('Integraciones'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/integrations',
+      '/integrations/deliveries',
+      '/help',
+    ])
+  })
 
   it('collapses the side bar, keeps the names and remembers the choice', async () => {
     await signedIn(['ADM'], '/users')

@@ -1,5 +1,6 @@
 import { createAuditDemo } from '@mentorapredict/core/audit/demo'
 import { createIdentityDemo } from '@mentorapredict/core/identity/demo'
+import { createIntegrationsDemo } from '@mentorapredict/core/integrations/demo'
 import { DEMO_USER_ID } from '@mentorapredict/core/identity/demoUser'
 import { createTenantDemo } from '@mentorapredict/core/tenant/demo'
 import { createApiClient } from '@/api/client'
@@ -47,7 +48,7 @@ export function createDemo() {
   }
   // `?demo-audit=tampered` makes the log look as if someone had changed a record, to see the failed check.
   const tampered = new URLSearchParams(globalThis.location?.search).get('demo-audit') === 'tampered'
-  const servers = [createTenantDemo(), createAuditDemo(tampered ? { tamperedAt: 37 } : {}), createIdentityDemo()]
+  const servers = [createTenantDemo(), createAuditDemo(tampered ? { tamperedAt: 37 } : {}), createIntegrationsDemo(), createIdentityDemo()]
   const api = createApiClient('', async () => 'demo', async (input, init) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     const answer = servers.map((server) => server(init?.method ?? 'GET', String(input), body)).find(Boolean)
