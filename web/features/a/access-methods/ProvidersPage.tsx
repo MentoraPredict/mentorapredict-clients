@@ -1,13 +1,14 @@
 import { useCallback } from 'react'
 import { useApi } from '@/api/apiContext'
 import { useQuery } from '@/api/useQuery'
-import { PageHeader } from '@/components/molecules/PageHeader'
+import { HiddenTitle } from '@/components/molecules/HiddenTitle'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { getAccessProviders } from '../identity/api'
-import { FailureNotice } from '../identity/FailureNotice'
-import { LoadingBlock } from '../identity/LoadingBlock'
-import { AccessProviders } from './AccessProviders'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
+import { ProviderList } from './ProviderList'
 
+/** The access methods of the institution, in a table. Each row opens its method. */
 export function ProvidersPage() {
   usePageTitle('Métodos de acceso')
   const api = useApi()
@@ -16,13 +17,10 @@ export function ProvidersPage() {
 
   return (
     <>
-      <PageHeader
-        title="Métodos de acceso"
-        lead="Active los proveedores con los que se ingresa a su institución y fije el orden en que se ofrecen. Siempre debe quedar uno activo. Desactivar un proveedor no elimina cuentas."
-      />
+      {!result?.ok && <HiddenTitle>Métodos de acceso</HiddenTitle>}
       {!result && <LoadingBlock label="Cargando los proveedores de acceso…" />}
       {result && !result.ok && <FailureNotice failure={result.failure} onRetry={reload} />}
-      {result?.ok && <AccessProviders initial={result.data.providers} onReload={reload} />}
+      {result?.ok && <ProviderList providers={result.data.providers} />}
     </>
   )
 }

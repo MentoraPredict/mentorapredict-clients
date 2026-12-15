@@ -1,92 +1,82 @@
-import { ArrowDown, ArrowUp } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import type { SearchConfig } from '@mentorapredict/core/query/tableQuery'
+import { Plus } from 'lucide-react'
+import { Link } from 'react-router'
+import { useWorkspace } from '@/app/workspaceContext'
 import { Badge } from '@/components/atoms/Badge'
-import { Card } from '@/components/atoms/Card'
+import { Button } from '@/components/atoms/Button'
+import { buttonStyles } from '@/components/atoms/buttonStyles'
+import { DataTable, type Column } from '@/components/organisms/DataTable'
 import type { AccessProvider } from '../identity/api'
-import { KINDS } from './providers'
+import { KINDS, MAX_PROVIDERS, PROVIDERS_PATH, providerPath, stateText } from './providers'
 
-type Direction = -1 | 1
-
-interface ProviderListProps {
-  providers: AccessProvider[]
-  disabled: boolean
-  onChange(next: AccessProvider[]): void
+/** A provider and the place where the sign-in offers it. */
+interface ProviderItem extends AccessProvider {
+  position: number
 }
 
-/** The providers in the order the sign-in offers them. The order changes with buttons (WCAG 2.5.7). */
-export function ProviderList({ providers, disabled, onChange }: ProviderListProps) {
-  const [announcement, setAnnouncement] = useState('')
-  const buttons = useRef(new Map<string, HTMLButtonElement>())
-  const moved = useRef<{ id: string; direction: Direction } | null>(null)
+const SEARCH: SearchConfig<ProviderItem> = {
+  fields: [
+    { id: 'name', label: 'Nombre', text: (provider) => provider.name },
+    { id: 'kind', label: 'Tipo', text: (provider) => KINDS[provider.kind] ?? provider.kind },
+  ],
+  filters: [
+    { id: 'active', label: 'Activos', group: 'Estado', test: (provider) => provider.enabled },
+    { id: 'inactive', label: 'Inactivos', group: 'Estado', test: (provider) => !provider.enabled },
+  ],
+  groups: [{ id: 'kind', label: 'Tipo', keys: (provider) => [provider.kind], valueLabel: (key) => KINDS[key as AccessProvider['kind']] ?? key }],
+}
 
-  // Reordering can drop the focus: it goes back to the button used, or to the other one at an end.
-  useEffect(() => {
-    if (!moved.current) return
-    const { id, direction } = moved.current
-    moved.current = null
-    const preferred = buttons.current.get(`${id}${direction}`)
-    const target = preferred && !preferred.disabled ? preferred : buttons.current.get(`${id}${-direction}`)
-    target?.focus()
-  }, [providers])
+const COLUMNS: readonly Column<ProviderItem>[] = [
+  { id: 'name', label: 'Nombre', sort: (provider) => provider.name, cell: (provider) => <span className="font-semibold break-all">{provider.name}</span> },
+  { id: 'kind', label: 'Tipo', sort: (provider) => KINDS[provider.kind] ?? provider.kind, cell: (provider) => <Badge>{KINDS[provider.kind] ?? provider.kind}</Badge> },
+  {
+    id: 'state',
+    label: 'Estado',
+    sort: (provider) => stateText(provider),
+    cell: (provider) => <Badge tone={provider.enabled ? 'brand' : 'neutral'}>{stateText(provider)}</Badge>,
+  },
+  { id: 'position', label: 'Orden', className: 'w-24', sort: (provider) => provider.position, cell: (provider) => provider.position },
+]
 
-  const move = (index: number, direction: Direction) => {
-    const next = [...providers]
-    const [item] = next.splice(index, 1)
-    next.splice(index + direction, 0, item!)
-    moved.current = { id: item!.id, direction }
-    setAnnouncement(`${item!.name}: posición ${index + direction + 1} de ${next.length}.`)
-    onChange(next)
-  }
+const HELP =
+  'Los métodos con los que se ingresa a su institución, en el orden en que se ofrecen. Abra uno para activarlo o desactivarlo, cambiar su posición y, si tiene ajustes propios, configurarlo. Siempre debe quedar uno activo.'
+
+/** The access methods in a table, as every list: the row opens the method, and "Nuevo método" adds one. */
+export function ProviderList({ providers }: { providers: readonly AccessProvider[] }) {
+  const { actionsHost } = useWorkspace()
+  const full = providers.length >= MAX_PROVIDERS
 
   return (
-    <>
-      <ol aria-label="Proveedores de acceso, en el orden en que se ofrecen" className="flex flex-col gap-3">
-        {providers.map(({ id, kind, name, enabled, available }, index) => (
-          <li key={id}>
-            <Card className="flex flex-wrap items-center gap-4 p-4">
-              <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-brand-soft font-bold text-brand">
-                {index + 1}
-              </span>
-              <div className="flex min-w-40 flex-1 flex-col items-start gap-1">
-                <h2 className="font-semibold break-all">{name}</h2>
-                <Badge>{KINDS[kind] ?? kind}</Badge>
-                {!available && <p className="text-sm font-semibold text-warning">Todavía no disponible.</p>}
-              </div>
-              <label className="flex min-h-11 items-center gap-2 font-semibold">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-brand"
-                  checked={enabled}
-                  // An unavailable provider cannot be turned on. One that is on can be turned off.
-                  disabled={disabled || (!available && !enabled)}
-                  onChange={() => onChange(providers.map((item) => (item.id === id ? { ...item, enabled: !enabled } : item)))}
-                />
-                Activo<span className="sr-only">: {name}</span>
-              </label>
-              <div className="flex gap-2">
-                {([-1, 1] as const).map((direction) => (
-                  <button
-                    key={direction}
-                    type="button"
-                    ref={(node) => {
-                      if (node) buttons.current.set(`${id}${direction}`, node)
-                    }}
-                    className="flex size-11 items-center justify-center rounded-control border border-control bg-sheet hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-label={`${direction < 0 ? 'Subir' : 'Bajar'} ${name}`}
-                    disabled={disabled || index + direction < 0 || index + direction >= providers.length}
-                    onClick={() => move(index, direction)}
-                  >
-                    {direction < 0 ? <ArrowUp className="size-5" aria-hidden="true" /> : <ArrowDown className="size-5" aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
-            </Card>
-          </li>
-        ))}
-      </ol>
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
-    </>
+    <DataTable
+      title="Métodos de acceso"
+      help={HELP}
+      searchHost={actionsHost}
+      caption="Métodos de acceso, en el orden en que se ofrecen"
+      columns={COLUMNS}
+      rows={providers.map((provider, index): ProviderItem => ({ ...provider, position: index + 1 }))}
+      rowKey={(provider) => provider.id}
+      rowLabel={(provider) => provider.name}
+      rowHref={(provider) => providerPath(provider.id)}
+      search={SEARCH}
+      searchPlaceholder="Buscar un método de acceso…"
+      emptyText="Aún no hay métodos de acceso."
+      emptyHelp="Pulse «Nuevo método» para añadir el primero."
+      actions={
+        <>
+          {full ? (
+            <Button disabled>
+              <Plus className="size-4" aria-hidden="true" />
+              Nuevo método
+            </Button>
+          ) : (
+            <Link to={`${PROVIDERS_PATH}/new`} className={buttonStyles('primary')}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nuevo método
+            </Link>
+          )}
+          {full && <p className="text-sm font-semibold text-warning">La institución alcanzó el máximo de {MAX_PROVIDERS} métodos.</p>}
+        </>
+      }
+    />
   )
 }

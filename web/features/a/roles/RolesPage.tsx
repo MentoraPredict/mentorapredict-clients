@@ -1,78 +1,83 @@
-import { useCallback, useState } from 'react'
+import type { SearchConfig } from '@mentorapredict/core/query/tableQuery'
+import { Plus } from 'lucide-react'
+import { useCallback } from 'react'
+import { Link } from 'react-router'
 import { useApi } from '@/api/apiContext'
-import type { ApiResult } from '@/api/client'
 import { useQuery } from '@/api/useQuery'
+import { useWorkspace } from '@/app/workspaceContext'
 import { Badge } from '@/components/atoms/Badge'
-import { Card } from '@/components/atoms/Card'
-import { PageHeader } from '@/components/molecules/PageHeader'
+import { buttonStyles } from '@/components/atoms/buttonStyles'
+import { HiddenTitle } from '@/components/molecules/HiddenTitle'
+import { DataTable, type Column } from '@/components/organisms/DataTable'
 import { usePageTitle } from '@/pages/usePageTitle'
-import { listPermissions, listRoles, type Role } from '../identity/api'
-import { FailureNotice } from '../identity/FailureNotice'
-import { LoadingBlock } from '../identity/LoadingBlock'
-import { permissionLabel } from './permissions'
-import { RoleForm } from './RoleForm'
+import { listRoles } from '../identity/api'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
+import { KIND_TEXTS, roleItems, type RoleItem } from './rolesData'
 
-interface RolesData {
-  roles: Role[]
-  catalogue: string[]
+const SEARCH: SearchConfig<RoleItem> = {
+  fields: [{ id: 'name', label: 'Nombre', text: (role) => role.name }],
+  filters: [
+    { id: 'base', label: 'Base', group: 'Tipo', test: (role) => role.kind === 'base' },
+    { id: 'custom', label: 'Personalizados', group: 'Tipo', test: (role) => role.kind === 'custom' },
+  ],
+  groups: [{ id: 'kind', label: 'Tipo', keys: (role) => [role.kind], valueLabel: (key) => (key === 'base' ? 'Base' : 'Personalizado') }],
 }
 
-function RolesContent({ data }: { data: RolesData }) {
-  const [created, setCreated] = useState<Role[]>([])
-  const roles = [...data.roles, ...created].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+const COLUMNS: readonly Column<RoleItem>[] = [
+  {
+    id: 'name',
+    label: 'Rol',
+    sort: (role) => role.name,
+    cell: (role) => <span className="font-semibold">{role.name}</span>,
+  },
+  {
+    id: 'kind',
+    label: 'Tipo',
+    sort: (role) => role.kind,
+    cell: (role) => <Badge tone={role.kind === 'base' ? 'neutral' : 'brand'}>{KIND_TEXTS[role.kind]}</Badge>,
+  },
+  { id: 'permissions', label: 'Permisos', sort: (role) => role.permissions.length, cell: (role) => role.permissions.length },
+]
 
-  return (
-    <>
-      <section aria-labelledby="roles-title" className="flex flex-col gap-3">
-        <h2 id="roles-title" className="text-xl font-bold">
-          Roles definidos en la institución
-        </h2>
-        {roles.length === 0 ? (
-          <Card className="p-6 text-ink-soft">Aún no hay roles personalizados.</Card>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {roles.map((role) => (
-              <li key={role.id}>
-                <Card className="flex flex-col gap-3 p-5">
-                  <h3 className="font-semibold">{role.name}</h3>
-                  <ul aria-label={`Permisos de ${role.name}`} className="flex flex-wrap gap-2">
-                    {role.permissions.map((code) => (
-                      <li key={code}>
-                        <Badge>{permissionLabel(code)}</Badge>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <RoleForm catalogue={data.catalogue} onCreated={(role) => setCreated((list) => [...list, role])} />
-    </>
-  )
-}
+const HELP =
+  'Los roles de la plataforma, que no se pueden cambiar, y los que su institución crea combinando permisos. Abra uno para ver lo que permite.'
 
+/** All the roles in one table: the ones of the platform, which are fixed, and the ones of the institution. */
 export default function RolesPage() {
-  usePageTitle('Roles personalizados')
+  usePageTitle('Roles')
   const api = useApi()
-  const load = useCallback(async (): Promise<ApiResult<RolesData>> => {
-    const [roles, permissions] = await Promise.all([listRoles(api), listPermissions(api)])
-    if (!roles.ok) return roles
-    if (!permissions.ok) return permissions
-    return { ok: true, status: 200, data: { roles: roles.data.roles, catalogue: permissions.data.permissions } }
-  }, [api])
+  const { actionsHost } = useWorkspace()
+  const load = useCallback(() => listRoles(api), [api])
   const { result, reload } = useQuery(load)
+  const roles = result?.ok ? roleItems(result.data.roles) : []
 
   return (
     <>
-      <PageHeader
-        title="Roles personalizados"
-        lead="Combine permisos del catálogo para crear roles propios de su institución."
-      />
+      {(!result || !result.ok) && <HiddenTitle>Roles</HiddenTitle>}
       {!result && <LoadingBlock label="Cargando los roles…" />}
       {result && !result.ok && <FailureNotice failure={result.failure} onRetry={reload} />}
-      {result?.ok && <RolesContent data={result.data} />}
+      {result?.ok && (
+        <DataTable
+          title="Roles"
+          help={HELP}
+          searchHost={actionsHost}
+          caption="Roles de la institución"
+          columns={COLUMNS}
+          rows={roles}
+          rowKey={(role) => role.key}
+          search={SEARCH}
+          searchPlaceholder="Buscar un rol…"
+          rowLabel={(role) => role.name}
+          rowHref={(role) => `/settings/roles/${role.key}`}
+          actions={
+            <Link to="/settings/roles/new" className={buttonStyles('primary')}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nuevo rol
+            </Link>
+          }
+        />
+      )}
     </>
   )
 }
