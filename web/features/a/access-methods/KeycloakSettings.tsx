@@ -1,11 +1,10 @@
 import { addNote, MAX_NOTE } from '@mentorapredict/core/history'
-import { useCallback, useImperativeHandle, useRef, useState, type ChangeEvent, type FormEvent, type Ref } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type FormEvent, type Ref } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult } from '@/api/client'
 import { useQuery } from '@/api/useQuery'
+import { SaveActions } from '@/app/SaveActions'
 import { Button } from '@/components/atoms/Button'
-import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
 import { TextField } from '@/components/molecules/TextField'
 import {
@@ -18,8 +17,8 @@ import {
   type KeycloakConfigurationChange,
   type KeycloakProblem,
 } from '../identity/api'
-import { FailureNotice } from '../identity/FailureNotice'
-import { LoadingBlock } from '../identity/LoadingBlock'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 
 type Action = 'test' | 'save' | 'restore'
 type Field = keyof KeycloakConfiguration | 'secret'
@@ -122,6 +121,7 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
   const [reason, setReason] = useState('')
   const [recovered, setRecovered] = useState<readonly string[]>([])
   const form = useRef<HTMLFormElement>(null)
+  const formId = useId()
 
   useImperativeHandle(ref, () => ({
     recover(values) {
@@ -221,6 +221,14 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
     )
   }
 
+  /** Back to what is saved: the addresses, the realm, the client and no secret. */
+  const discard = () =>
+    edit(() => {
+      setDraft(saved ?? EMPTY)
+      setSecret('')
+      setErrors({})
+    })
+
   const restore = () => {
     setErrors({})
     void run('restore', (confirmed) => restoreKeycloakConfiguration(api, confirmed), onRestored)
@@ -232,7 +240,15 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
   }
 
   return (
-    <form ref={form} noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form id={formId} ref={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <SaveActions
+        dirty={dirty}
+        form={formId}
+        saveLabel="Guardar configuración"
+        sending={sending === 'save'}
+        disabled={!!sending}
+        onDiscard={discard}
+      />
       {showRestored && <Alert tone="success" focus title="Se volvió a la configuración original" />}
       {recovered.length > 0 && (
         <Alert tone="warning" focus title="Valores anteriores en el formulario">
@@ -243,39 +259,42 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
         </Alert>
       )}
       {!saved && <p className="font-semibold">No hay una configuración guardada: se usa la de la instalación.</p>}
-      <TextField
-        label="Dirección interna"
-        hint="La que usa el servidor para conectarse. Se acepta cualquier dirección https; con http, solo las autorizadas al instalar."
-        type="url"
-        {...field('baseUrl')}
-      />
-      <TextField
-        label="Dirección pública"
-        hint="La que abre el navegador al ingresar. Por ejemplo, http://localhost:8180."
-        type="url"
-        {...field('publicUrl')}
-      />
-      <TextField label="Realm" hint="Por ejemplo, mentora." {...field('realm')} />
-      <TextField label="Identificador del cliente" hint="Por ejemplo, identity-service." {...field('clientId')} />
-      <TextField
-        label="Secreto del cliente"
-        name="secret"
-        type="password"
-        hint={
-          !saved
-            ? 'No se volverá a mostrar después de guardarlo.'
-            : moved
-              ? 'Cambió la dirección interna: escriba de nuevo el secreto.'
-              : 'Déjelo vacío para conservar el secreto guardado.'
-        }
-        error={errors.secret}
-        value={secret}
-        onChange={(event) => edit(() => setSecret(event.target.value))}
-        readOnly={!!sending}
-        // So the browser does not fill it with a password it remembers.
-        autoComplete="new-password"
-        required={needsSecret}
-      />
+      {/* Two columns: the five fields fit in three short rows instead of a tall column. */}
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <TextField
+          label="Dirección interna"
+          hint="La que usa el servidor. Cualquier https; con http, solo las autorizadas al instalar."
+          type="url"
+          {...field('baseUrl')}
+        />
+        <TextField
+          label="Dirección pública"
+          hint="La que abre el navegador al ingresar. Ej.: http://localhost:8180."
+          type="url"
+          {...field('publicUrl')}
+        />
+        <TextField label="Realm" hint="Ej.: mentora." {...field('realm')} />
+        <TextField label="Identificador del cliente" hint="Ej.: identity-service." {...field('clientId')} />
+        <TextField
+          label="Secreto del cliente"
+          name="secret"
+          type="password"
+          hint={
+            !saved
+              ? 'No se vuelve a mostrar al guardarlo.'
+              : moved
+                ? 'Cambió la dirección interna: escriba el secreto de nuevo.'
+                : 'Vacío: se conserva el secreto guardado.'
+          }
+          error={errors.secret}
+          value={secret}
+          onChange={(event) => edit(() => setSecret(event.target.value))}
+          readOnly={!!sending}
+          // So the browser does not fill it with a password it remembers.
+          autoComplete="new-password"
+          required={needsSecret}
+        />
+      </div>
 
       {outcome?.result.ok && outcome.action === 'test' && (
         <Alert tone="success" focus title="Conexión comprobada">
@@ -332,9 +351,6 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" busy={sending === 'save'} disabled={!dirty || !!sending}>
-          {sending === 'save' ? 'Guardando…' : 'Guardar configuración'}
-        </Button>
         <Button variant="secondary" onClick={() => send('test')} busy={sending === 'test'} disabled={!!sending}>
           {sending === 'test' ? 'Probando…' : 'Probar conexión'}
         </Button>
@@ -349,6 +365,7 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
 }
 
 interface KeycloakSettingsProps {
+  /** The Keycloak provider whose connection this is. */
   /** After the configuration changed, and after the reason for it was kept. */
   onChanged: () => void
   ref?: Ref<KeycloakSettingsHandle>
@@ -377,37 +394,30 @@ export function KeycloakSettings({ onChanged, ref }: KeycloakSettingsProps) {
   }
 
   return (
-    <Card className="max-w-2xl p-6">
-      <div className="flex flex-col gap-4">
-        <Alert title="Sobre las cuentas existentes">
-          <p>
-            Configurar Keycloak no migra ni vincula las cuentas existentes. Si un cambio deja cuentas sin poder
-            ingresar, antes de guardar se avisa cuántas son. Se enlazan de nuevo en{' '}
-            <Link to="/usuarios/enlazar-keycloak" className="font-semibold text-brand underline">
-              Enlazar con Keycloak
-            </Link>
-            .
-          </p>
-          <p>Cambiar la configuración puede interrumpir los ingresos en curso.</p>
+    <div className="flex flex-col gap-4">
+      <Alert title="Sobre las cuentas existentes">
+        <p>
+          La institución tiene una sola conexión, que comparten todos sus métodos Keycloak. Configurar Keycloak no migra ni vincula las cuentas existentes: si un cambio deja cuentas sin poder ingresar, se avisa cuántas antes de
+          guardar, y se enlazan de nuevo desde cada usuario con «Enlazar con Keycloak». Cambiar la configuración puede interrumpir los ingresos en curso.
+        </p>
+      </Alert>
+      {lostReason && (
+        <Alert tone="warning" title="El cambio se hizo, pero no se guardó el motivo">
+          <p>Añádalo como nota en el historial:</p>
+          <p className="break-words whitespace-pre-line">{lostReason}</p>
         </Alert>
-        {lostReason && (
-          <Alert tone="warning" title="El cambio se hizo, pero no se guardó el motivo">
-            <p>Añádalo como nota en el historial:</p>
-            <p className="break-words whitespace-pre-line">{lostReason}</p>
-          </Alert>
-        )}
-        {!result && <LoadingBlock label="Cargando la configuración de Keycloak…" />}
-        {result && !result.ok && !missing && <FailureNotice failure={result.failure} onRetry={reload} />}
-        {(result?.ok || missing) && (
-          <KeycloakForm
-            initial={result.ok ? result.data : null}
-            restored={restored}
-            onRestored={afterRestore}
-            onSaved={(reason) => void afterChange(reason)}
-            ref={ref}
-          />
-        )}
-      </div>
-    </Card>
+      )}
+      {!result && <LoadingBlock label="Cargando la configuración de Keycloak…" />}
+      {result && !result.ok && !missing && <FailureNotice failure={result.failure} onRetry={reload} />}
+      {(result?.ok || missing) && (
+        <KeycloakForm
+          initial={result.ok ? result.data : null}
+          restored={restored}
+          onRestored={afterRestore}
+          onSaved={(reason) => void afterChange(reason)}
+          ref={ref}
+        />
+      )}
+    </div>
   )
 }

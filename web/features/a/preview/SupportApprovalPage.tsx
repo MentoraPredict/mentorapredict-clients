@@ -3,7 +3,7 @@ import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { PageHeader } from '@/components/molecules/PageHeader'
 import { usePageTitle } from '@/pages/usePageTitle'
-import { PreviewNotice } from './PreviewNotice'
+import { PreviewNotice } from '@/components/molecules/PreviewNotice'
 
 /**
  * MPC-602 (HU-IDN-007). Waits for the contract of MPC-100. Only the side of the institution: support
