@@ -1,5 +1,5 @@
 import { expect, expectAccessible, expectNoSideScroll, test } from '@mentorapredict/e2e/fixtures'
-import { signIn, simulateIdentity } from './support/identity'
+import { openOption, signIn, simulateIdentity } from './support/identity'
 
 // Functional tests with a simulated sign-in and API: they cannot run against a deployed environment.
 test.skip(!!process.env.E2E_BASE_URL, 'needs the simulated sign-in')
@@ -14,6 +14,12 @@ test('an administrator signs in and reaches the access providers', async ({ page
       },
     }),
   )
+  // "Configuración" opens on the data of the institution: without an answer the proxy replies 502 and the console shows it.
+  await page.route('**/api/v1/institution', (route) =>
+    route.fulfill({
+      json: { name: 'Unidad Educativa de Prueba', amie: null, funding: 'FISCAL', regime: 'SIERRA_AMAZONIA', district: null, area: 'URBANA' },
+    }),
+  )
   await signIn(page, ['ADM'])
 
   const applications = page.getByRole('region', { name: 'Aplicaciones' })
@@ -21,8 +27,9 @@ test('an administrator signs in and reaches the access providers', async ({ page
   await expectAccessible(page)
 
   await applications.locator('a[href="/settings"]').click()
-  // "Métodos de acceso" is an option inside "Configuración". The side bar on a wide screen, the bottom one on a phone.
-  await page.locator('a[href="/settings/access-methods"]').filter({ visible: true }).click()
+  // "Métodos de acceso" is an option inside "Configuración".
+  await expect(page.getByRole('heading', { name: 'Datos de la institución', level: 1 })).toBeVisible()
+  await openOption(page, '/settings/access-methods')
 
   await expect(page.getByRole('heading', { name: 'Métodos de acceso', level: 1 })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Cuentas propias', exact: true })).toBeVisible()
