@@ -12,7 +12,6 @@ export const messages = {
     emergency: 'Acceso de emergencia',
     lead: 'Ingrese con su cuenta institucional para acceder a sus aplicaciones.',
     action: 'Iniciar sesión',
-    footer: 'Acceso institucional seguro',
     about: 'Conocer la plataforma',
     loading: 'Consultando los métodos de ingreso…',
     methodsFailed: 'No pudimos consultar los métodos de ingreso',

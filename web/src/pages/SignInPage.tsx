@@ -136,7 +136,6 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
         <Link to="/welcome" className="font-semibold text-brand underline">
           {messages.signIn.about}
         </Link>
-        <p>{messages.signIn.footer}</p>
         {options.emergency && (
           <Link to={EMERGENCY_PATH} className="text-ink-soft underline">
             {messages.signIn.emergency}
