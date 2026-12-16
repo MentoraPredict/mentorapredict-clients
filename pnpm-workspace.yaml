@@ -2,7 +2,6 @@ packages:
   - web
   - mobile
   - desktop
-  - site
   - packages/*
 # Install scripts of dependencies run only when they are listed here as true.
 allowBuilds:
