@@ -87,14 +87,14 @@ mentorapredict-clients/
 ├── mobile/         mobile application (React Native with Expo)
 │   └── features/   feature folders: a/, b/ and c/ (one per module)
 ├── desktop/        desktop application (Electron, packages the web app)
-├── site/           public site (Astro)
+├── docs-site/      reserved for the documentation site (Astro + Contentful)
 ├── packages/       core/ (shared by web and mobile) and e2e/ (end to end tests)
 ├── pnpm-workspace.yaml
 ├── turbo.json
 └── package.json
 ```
 
-The folders `web/`, `mobile/`, `desktop/`, `site/` and `packages/` are created and will be filled by the task of each application. When the web app is created with Vite, the feature folders will move to `web/src/features/`.
+The folders `web/`, `mobile/`, `desktop/` and `packages/` are the workspace, filled by the task of each application. The public page of the platform is part of `web/`. `docs-site/` has no application yet and joins the workspace when it has one. When the web app is created with Vite, the feature folders will move to `web/src/features/`.
 
 Rules:
 
