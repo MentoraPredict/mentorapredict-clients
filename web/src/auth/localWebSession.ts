@@ -34,6 +34,13 @@ export function createLocalWebSession(baseUrl: string) {
     canResume: () => window.localStorage.getItem(HINT) === '1',
     signIn: async (credentials: Omit<SignInRequest, 'client'>) => opened(await local.signIn(credentials)),
     signInWithCode: async (grant: Omit<RedirectSessionRequest, 'client'>) => opened(await local.signInWithCode(grant)),
+    /** The session of the emergency access: it is not resumed after a reload. */
+    adopt(accessToken: string, expiresAt: string) {
+      const claims = readAccessClaims(accessToken)
+      window.localStorage.removeItem(HINT)
+      local.adopt(accessToken, Date.parse(expiresAt))
+      return claims
+    },
     async resume() {
       const result = await local.resume().catch(() => ({ status: 'unavailable' as const }))
       if (result.status === 'success') {
