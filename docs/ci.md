@@ -68,7 +68,8 @@ Jobs 5, 6 and 7 count their own tests from the log of Turborepo and leave the nu
 ## Vulnerable dependencies
 
 Job 2 runs Trivy on `pnpm-lock.yaml`, development dependencies included, and looks for high and
-critical vulnerabilities that already have a fix. For now a finding only adds a warning; a scan that
+critical vulnerabilities that already have a fix. CI passes `--report-only-vulnerabilities`: a
+finding does not block, it adds a warning to the run and is listed in the job summary. A scan that
 cannot finish fails the job. To accept a finding for a limited time, add it with a reason and an
 expiry date to [`exceptions.json`](../.github/trivy/exceptions.json).
 
@@ -87,9 +88,14 @@ Turborepo one `--filter` for each affected package.
 | A package of `packages/` | The package and everything that depends on it |
 | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `ci.yml`, `e2e.yml`, `preparar-node` or the script itself | Everything |
 | Only documentation (any `README.md`, `docs/`) | Nothing but the security scans |
-| A run by hand, or no commit to compare with | Everything |
+| No commit to compare with | Everything |
+| A run by hand | What is chosen: `ALL`, `web`, `mobile` or `desktop` |
 
 A new application takes part as soon as its folder has a `package.json`.
+
+A run by hand of one application also checks what it depends on, and runs its end to end tests if it
+has them: `desktop` carries the web, so it checks `web` too. `mobile` has no end to end tests yet,
+and those of the desktop application run in its installer workflow, not here.
 
 ## No repeated runs
 
