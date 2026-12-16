@@ -125,6 +125,57 @@ export interface AnomalyAlertPage {
   nextCursor?: string
 }
 
+/** One access to a resource. It names nobody: only with which roles, what for and how it ended. */
+export interface ResourceAccess {
+  occurredAt: string
+  /** Empty when no role is known. */
+  roles: string[]
+  purpose: string
+  result: RecordResult
+}
+
+export interface AccessReportPage {
+  items: ResourceAccess[]
+  nextCursor?: string
+}
+
+/** What the person says when registering a breach. The summary holds no personal data. */
+export interface BreachRegistration {
+  /** When the institution learned about it. */
+  knownAt: string
+  summary: string
+  /** The period, from inclusive and until exclusive. */
+  from: string
+  to: string
+  /** The account that was used, if it is known. */
+  actorId?: string
+  resourceType?: string
+}
+
+export interface Breach extends BreachRegistration {
+  id: string
+  registeredAt: string
+  registeredBy: string
+  /** Limit to tell those affected: 24 hours after learning about it. */
+  noticeDeadline: string
+}
+
+export interface BreachPage {
+  items: Breach[]
+  nextCursor?: string
+}
+
+export interface AffectedResource {
+  resourceType: string
+  resourceId: string
+}
+
+/** The breach with what it reached. The list is fixed when it is registered. */
+export interface BreachReport {
+  breach: Breach
+  affected: AffectedResource[]
+}
+
 /** The answer of the service when it rejects a request (RFC 9457). */
 export interface Problem {
   type?: string

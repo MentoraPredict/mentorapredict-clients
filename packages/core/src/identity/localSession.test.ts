@@ -175,3 +175,19 @@ describe('shared web cookie rotation', () => {
     expect(api.renew).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('a temporary token', () => {
+  const api = () => ({ signIn: vi.fn(), redeem: vi.fn(), renew: vi.fn(), close: vi.fn() }) satisfies LocalSessionApi
+
+  it('is used until it expires and is never renewed or closed', async () => {
+    const calls = api()
+    const session = createLocalSession(calls, 'WEB', null)
+    session.adopt('emergency', Date.now() + 10_000)
+    expect(await session.getAccessToken()).toBe('emergency')
+    session.adopt('expired', Date.now() - 1)
+    expect(await session.getAccessToken()).toBeNull()
+    await session.signOut()
+    expect(calls.renew).not.toHaveBeenCalled()
+    expect(calls.close).not.toHaveBeenCalled()
+  })
+})

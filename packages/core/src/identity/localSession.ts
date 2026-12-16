@@ -98,6 +98,8 @@ export function createLocalSession(
   let access: { token: string; expiresAt: number } | null = null
   let pending: Promise<LocalSessionResult> | null = null
   let generation = 0
+  /** The token in memory cannot be renewed: when it expires, the session is over. */
+  let temporary = false
 
   async function keep(session: SessionResponse, started: number): Promise<boolean> {
     if (started !== generation) return false
@@ -112,6 +114,7 @@ export function createLocalSession(
     const expiresAt = Date.parse(session.expiresAt)
     if (!Number.isFinite(expiresAt)) throw new Error('Invalid expiry')
     access = { token: session.accessToken, expiresAt }
+    temporary = false
     return true
   }
 
@@ -168,7 +171,15 @@ export function createLocalSession(
     signIn: (request: Omit<SignInRequest, 'client'>) => open(() => api.signIn(request)),
     signInWithCode: (request: Omit<RedirectSessionRequest, 'client'>) => open(() => api.redeem(request)),
     resume: renew,
+    /** A token that comes with no way to renew it, such as the one of the emergency access. */
+    adopt(token: string, expiresAt: number) {
+      generation += 1
+      temporary = true
+      access = { token, expiresAt }
+    },
     async getAccessToken(): Promise<string | null> {
+      // Renewing would open whatever other session the browser or the phone still keeps.
+      if (temporary) return access && access.expiresAt > Date.now() ? access.token : null
       if (access && access.expiresAt - Date.now() > 30_000) return access.token
       const result = await renew()
       if (result.status === 'success') return access?.token ?? null
@@ -178,6 +189,11 @@ export function createLocalSession(
     async signOut() {
       generation += 1
       access = null
+      // identity-service keeps nothing to close for a temporary token.
+      if (temporary) {
+        temporary = false
+        return
+      }
       await exclusive(async () => {
         const token = client === 'MOBILE' ? await store?.read() : undefined
         await store?.clear()
