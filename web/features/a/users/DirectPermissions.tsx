@@ -6,9 +6,8 @@ import {
   type PermissionEffect,
   type PermissionGrant,
 } from '@mentorapredict/core/identity/api'
-import { PERMISSIONS, type Scope } from '@mentorapredict/core/identity/permissionCatalogue'
-import { ceilingOf, permissionLabel, scopeText } from '@mentorapredict/core/identity/permissionGroups'
-import { SCOPE_LABELS } from '@mentorapredict/core/identity/permissionTexts'
+import type { Scope } from '@mentorapredict/core/identity/permissionCatalogue'
+import { permissionLabel, scopeText } from '@mentorapredict/core/identity/permissionGroups'
 import { useCallback, useState } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult } from '@/api/client'
@@ -18,7 +17,7 @@ import { Button } from '@/components/atoms/Button'
 import { Alert } from '@/components/molecules/Alert'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
-import { SelectField } from '@/components/molecules/SelectField'
+import { PermissionForm, type PermissionDraft } from './PermissionForm'
 
 const FAILURE_TEXTS: Partial<Record<string, { title: string; body: string }>> = {
   unprocessable: {
@@ -36,8 +35,6 @@ const EFFECTS: Record<PermissionEffect, { title: string; empty: string; remove: 
   grants: { title: 'Permisos directos', empty: 'Esta persona no tiene permisos directos.', remove: 'Retirar' },
   denials: { title: 'Denegaciones', empty: 'Esta persona no tiene denegaciones.', remove: 'Quitar la denegación' },
 }
-
-const sorted = [...PERMISSIONS].sort((a, b) => permissionLabel(a.code).localeCompare(permissionLabel(b.code), 'es'))
 
 /** What one change asks for, kept while the person confirms it. */
 interface Change {
@@ -74,18 +71,10 @@ function Editor({ userId, initial, onChanged }: DirectPermissionsProps & { initi
   const { claims } = useWorkspace()
   const own = userId.toLowerCase() === claims.sub.toLowerCase()
   const [data, setData] = useState(initial)
-  const [effect, setEffect] = useState<PermissionEffect>('grants')
-  const [permission, setPermission] = useState('')
-  const [scopes, setScopes] = useState<Scope[]>([])
+  const [draft, setDraft] = useState<PermissionDraft>({ effect: 'grants', permission: '', scopes: [] })
   const [confirming, setConfirming] = useState<Change | null>(null)
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState<{ change: Change; answer: ApiResult<Permissions> & { ok: false } } | null>(null)
-
-  const choices = sorted.filter((item) => effect === 'denials' || item.custom)
-  const ceiling = permission ? ceilingOf(permission) : []
-  const ownDenial = own && effect === 'denials'
-  // A grant names at least one scope; a denial without any takes all of them.
-  const ready = permission !== '' && !ownDenial && (effect === 'denials' || scopes.length > 0)
 
   async function send(change: Change) {
     if (sending) return
@@ -98,8 +87,7 @@ function Editor({ userId, initial, onChanged }: DirectPermissionsProps & { initi
     setConfirming(null)
     if (!answer.ok) return setFailed({ change, answer })
     setData(answer.data)
-    setPermission('')
-    setScopes([])
+    setDraft((current) => ({ ...current, permission: '', scopes: [] }))
     onChanged?.()
   }
 
@@ -167,61 +155,7 @@ function Editor({ userId, initial, onChanged }: DirectPermissionsProps & { initi
           </div>
         </Alert>
       ) : (
-        <fieldset className="flex flex-col items-start gap-3 rounded-card border border-line p-4">
-          <legend className="px-1 font-semibold">Dar o denegar un permiso</legend>
-          <div className="grid w-full gap-3 sm:grid-cols-2">
-            <SelectField
-              label="Qué hacer"
-              value={effect}
-              onChange={(event) => {
-                setEffect(event.target.value as PermissionEffect)
-                setPermission('')
-                setScopes([])
-              }}
-            >
-              <option value="grants">Dar un permiso directo</option>
-              <option value="denials">Denegar un permiso</option>
-            </SelectField>
-            <SelectField
-              label="Permiso"
-              value={permission}
-              onChange={(event) => {
-                setPermission(event.target.value)
-                setScopes([])
-              }}
-            >
-              <option value="">Elija un permiso</option>
-              {choices.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {permissionLabel(item.code)}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          {ownDenial && <p className="text-sm font-semibold text-danger">No puede denegarse permisos a sí mismo.</p>}
-          {ceiling.length > 0 && !ownDenial && (
-            <fieldset className="flex flex-col gap-1">
-              <legend className="text-sm font-semibold">Alcance</legend>
-              {ceiling.map((scope) => (
-                <label key={scope} className="flex min-h-9 items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-brand"
-                    checked={scopes.includes(scope)}
-                    onChange={(event) =>
-                      setScopes((now) => (event.target.checked ? [...now, scope] : now.filter((item) => item !== scope)))
-                    }
-                  />
-                  {SCOPE_LABELS[scope]}
-                </label>
-              ))}
-              {effect === 'denials' && <p className="text-sm text-ink-soft">Sin marcar ninguno se deniegan todos.</p>}
-            </fieldset>
-          )}
-          <Button type="button" busy={sending} disabled={!ready} onClick={() => ask({ effect, permission, scopes })}>
-            {effect === 'grants' ? 'Dar el permiso' : 'Denegar el permiso'}
-          </Button>
-        </fieldset>
+        <PermissionForm draft={draft} onDraft={setDraft} own={own} sending={sending} onSubmit={() => ask({ ...draft })} />
       )}
     </div>
   )

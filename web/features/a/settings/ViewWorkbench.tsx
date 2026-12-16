@@ -14,6 +14,7 @@ import { ViewDiffDialog } from './ViewDiffDialog'
 import { ViewOutline } from './ViewOutline'
 import { ViewPreview } from './ViewPreview'
 import { opsText, reasonText } from './viewsData'
+import { ViewSaveOutcome } from './ViewSaveOutcome'
 
 interface WorkbenchProps {
   /** The view as its module defined it. */
@@ -114,23 +115,7 @@ export function ViewWorkbench({ base, fields, others, own, current }: WorkbenchP
         </Button>
       </div>
 
-      <div role="status" className="min-h-5 text-sm font-semibold">
-        {notice}
-      </div>
-      {applied !== null && (
-        <Alert tone="success" title={applied === 1 ? 'Se aplicó 1 cambio' : `Se aplicaron ${applied} cambios`}>
-          <p>Las pantallas que usan esta vista ya la dibujan así.</p>
-        </Alert>
-      )}
-      {errors.length > 0 && (
-        <Alert tone="danger" title="No se guardó nada: corrija esto primero">
-          <ul className="list-disc pl-5">
-            {errors.map((error) => (
-              <li key={error}>{error}</li>
-            ))}
-          </ul>
-        </Alert>
-      )}
+      <ViewSaveOutcome notice={notice} applied={applied} errors={errors} />
 
       {previewing ? (
         <section aria-label="Vista previa de la vista" className="flex min-w-0 flex-col gap-3">

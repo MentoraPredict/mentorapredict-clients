@@ -1,4 +1,5 @@
 import { messages } from '@/i18n/es-EC'
+import { withoutTrailingSlashes } from '@mentorapredict/core/text'
 import { appPages, currentApp } from './apps'
 import type { Section } from './types'
 
@@ -17,7 +18,7 @@ const OTHERS: Record<string, string> = { '/profile/password': 'Cambiar contraseÃ
  * gives to what it shows, such as one classroom. An empty list means that there is nothing to show.
  */
 export function breadcrumbs(pathname: string, sections: readonly Section[], detail: string | null): Crumb[] {
-  const address = pathname.replace(/\/+$/, '')
+  const address = withoutTrailingSlashes(pathname)
   const alone = ALONE[address]
   if (alone) return [{ label: alone }]
 
@@ -33,10 +34,8 @@ export function breadcrumbs(pathname: string, sections: readonly Section[], deta
 
   // Something inside an option, such as one role inside "Roles": the option is a level of its own.
   const segments = path.split('/')
-  for (let size = segments.length - 1; size >= 1; size -= 1) {
-    const prefix = segments.slice(0, size).join('/')
-    const option = pages.find((page) => page.path === prefix)
-    if (option) return detail ? [parent, { label: option.label, to: `/${app.path}/${prefix}` }, { label: detail }] : [parent, { label: option.label, to: `/${app.path}/${prefix}` }]
-  }
-  return detail ? [parent, { label: detail }] : [parent]
+  const prefixes = segments.slice(1).map((_, at) => segments.slice(0, segments.length - 1 - at).join('/'))
+  const inside = prefixes.map((prefix) => pages.find((page) => page.path === prefix)).find((option) => option !== undefined)
+  const levels = inside ? [parent, { label: inside.label, to: `/${app.path}/${inside.path}` }] : [parent]
+  return detail ? [...levels, { label: detail }] : levels
 }

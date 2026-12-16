@@ -44,38 +44,27 @@ export const OFFER_TYPE_NAMES: Record<OfferType, string> = {
 
 export const AREA_NAMES: Record<Area, string> = { URBANA: 'Urbana', RURAL: 'Rural' }
 
+const TENANT_REJECTIONS = new Map(
+  Object.entries({
+    NOT_ALLOWED_FOR_FUNDING: 'Las pensiones solo se permiten en instituciones particulares o fiscomisionales.',
+    MANDATORY_MODULE: 'Este módulo es obligatorio.',
+    FUNDING_CONFLICTS_WITH_MODULE: 'Desactive primero el módulo de pensiones para cambiar el sostenimiento.',
+    CLASSIFICATION_CONFLICTS_WITH_PERIODS: 'Con ese sostenimiento, modelo y oferta la institución trabaja con 3 periodos, y los vigentes son otros. Los cambios de periodos se programan para un año lectivo próximo.',
+    VALID_FROM_IN_THE_PAST: 'La fecha de inicio no puede ser anterior a hoy.',
+    VALID_FROM_NOT_AFTER_TODAY: 'Los periodos de calificación solo cambian para un año lectivo próximo: la fecha de inicio debe ser posterior a hoy.',
+    VALID_FROM_NOT_AFTER_LATEST: 'La fecha de inicio debe ser posterior a la de la última versión. Si una versión programada es incorrecta, archívela primero.',
+    FUNDING_NOT_REGISTERED: 'Registre primero el sostenimiento de la institución: sin él no se sabe qué periodos le corresponden.',
+    PERIODS_MUST_BE_THREE: 'Una institución fiscal ordinaria trabaja con 3 periodos.',
+    PERIODS_OUT_OF_RANGE: 'Esta institución elige de 2 a 12 periodos.',
+    VERSION_NOT_SCHEDULED: 'Solo se archiva una versión que todavía no rige.',
+  }),
+)
+
 /** `code` of the body of a 409, in words. */
 export function tenantRejection(body: unknown): string {
   const { code, modules } = (body ?? {}) as { code?: unknown; modules?: unknown }
   const names = Array.isArray(modules) ? modules.map((item) => moduleName(String(item))).join(', ') : ''
-  switch (code) {
-    case 'MISSING_DEPENDENCY':
-      return `Primero active: ${names}.`
-    case 'REQUIRED_BY_ACTIVE_MODULE':
-      return `Otro módulo activo lo necesita: ${names}.`
-    case 'NOT_ALLOWED_FOR_FUNDING':
-      return 'Las pensiones solo se permiten en instituciones particulares o fiscomisionales.'
-    case 'MANDATORY_MODULE':
-      return 'Este módulo es obligatorio.'
-    case 'FUNDING_CONFLICTS_WITH_MODULE':
-      return 'Desactive primero el módulo de pensiones para cambiar el sostenimiento.'
-    case 'CLASSIFICATION_CONFLICTS_WITH_PERIODS':
-      return 'Con ese sostenimiento, modelo y oferta la institución trabaja con 3 periodos, y los vigentes son otros. Los cambios de periodos se programan para un año lectivo próximo.'
-    case 'VALID_FROM_IN_THE_PAST':
-      return 'La fecha de inicio no puede ser anterior a hoy.'
-    case 'VALID_FROM_NOT_AFTER_TODAY':
-      return 'Los periodos de calificación solo cambian para un año lectivo próximo: la fecha de inicio debe ser posterior a hoy.'
-    case 'VALID_FROM_NOT_AFTER_LATEST':
-      return 'La fecha de inicio debe ser posterior a la de la última versión. Si una versión programada es incorrecta, archívela primero.'
-    case 'FUNDING_NOT_REGISTERED':
-      return 'Registre primero el sostenimiento de la institución: sin él no se sabe qué periodos le corresponden.'
-    case 'PERIODS_MUST_BE_THREE':
-      return 'Una institución fiscal ordinaria trabaja con 3 periodos.'
-    case 'PERIODS_OUT_OF_RANGE':
-      return 'Esta institución elige de 2 a 12 periodos.'
-    case 'VERSION_NOT_SCHEDULED':
-      return 'Solo se archiva una versión que todavía no rige.'
-    default:
-      return 'El servidor rechazó el cambio.'
-  }
+  if (code === 'MISSING_DEPENDENCY') return `Primero active: ${names}.`
+  if (code === 'REQUIRED_BY_ACTIVE_MODULE') return `Otro módulo activo lo necesita: ${names}.`
+  return TENANT_REJECTIONS.get(String(code)) ?? 'El servidor rechazó el cambio.'
 }

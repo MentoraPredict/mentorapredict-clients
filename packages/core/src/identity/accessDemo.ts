@@ -1,5 +1,6 @@
 import { MAX_ENTRIES, MAX_NOTE, type HistoryChange, type HistoryEntry } from '../history'
 import type { DemoReply } from '../tenant/demo'
+import { withoutTrailingSlashes } from '../text'
 import type { AccessProvider, AccessProviderKind, KeycloakConfiguration, KeycloakConfigurationChange } from './api'
 
 const reply = (status: number, body: unknown = {}): DemoReply => ({ status, body })
@@ -128,17 +129,20 @@ export function createAccessDemo() {
     return list()
   }
 
+  /** Why the institution cannot keep one more provider, or null. */
+  function refusal(kind: AccessProviderKind, name: string): string | null {
+    if (providers.length >= MAX_PROVIDERS) return 'The institution cannot keep more providers'
+    if (kind === 'LOCAL' && providers.some((item) => item.kind === 'LOCAL')) return 'The institution already has local accounts'
+    if (providers.some((item) => item.name.toLowerCase() === name.toLowerCase())) return 'The institution has a provider with that name'
+    return null
+  }
+
   function add(body: { kind?: AccessProviderKind; name?: string } | undefined): DemoReply {
     const kind = body?.kind
     const name = body?.name?.trim() ?? ''
     if (!kind || !KINDS.includes(kind) || !name || name.length > MAX_NAME) return reply(400)
-    if (providers.length >= MAX_PROVIDERS) return reply(409, { detail: 'The institution cannot keep more providers' })
-    if (kind === 'LOCAL' && providers.some((item) => item.kind === 'LOCAL')) {
-      return reply(409, { detail: 'The institution already has local accounts' })
-    }
-    if (providers.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
-      return reply(409, { detail: 'The institution has a provider with that name' })
-    }
+    const detail = refusal(kind, name)
+    if (detail) return reply(409, { detail })
     // Only Keycloak and the local accounts work today; the rest can be listed but not turned on.
     const created = provider(nextProvider, kind, name, false, kind === 'KEYCLOAK' || kind === 'LOCAL')
     nextProvider += 1
@@ -149,23 +153,32 @@ export function createAccessDemo() {
     return reply(201, created)
   }
 
-  /** What the server checks before it tests the connection. `null` is that it all looks right. */
-  function problem(connection: Connection, body: Partial<KeycloakConfigurationChange> | undefined): DemoReply | null {
-    if (!body || !url.test(body.baseUrl ?? '') || !url.test(body.publicUrl ?? '') || !body.realm?.trim() || !body.clientId?.trim()) {
-      return reply(400)
-    }
+  /** Whether something of the connection is missing or is not an address. */
+  function isIncomplete(body: Partial<KeycloakConfigurationChange>): boolean {
+    return !url.test(body.baseUrl ?? '') || !url.test(body.publicUrl ?? '') || !body.realm?.trim() || !body.clientId?.trim()
+  }
+
+  /** Why the test of the connection fails, with the addresses and names that the demo treats as broken. */
+  function failure(connection: Connection, body: Partial<KeycloakConfigurationChange>): string | null {
     const secret = body.secret?.trim()
-    if (!secret && !connection.saved) return reply(422, { reason: 'SECRET_REQUIRED' })
-    if (host(body.baseUrl!) === '169.254.169.254') return reply(422, { reason: 'ADDRESS_NOT_ALLOWED' })
-    if (body.baseUrl!.includes('caido')) return reply(422, { reason: 'UNREACHABLE' })
-    if (body.realm!.trim() === 'no-existe') return reply(422, { reason: 'REALM_NOT_FOUND' })
-    if (secret === 'incorrecto') return reply(422, { reason: 'CLIENT_REJECTED' })
+    if (!secret && !connection.saved) return 'SECRET_REQUIRED'
+    if (host(body.baseUrl!) === '169.254.169.254') return 'ADDRESS_NOT_ALLOWED'
+    if (body.baseUrl!.includes('caido')) return 'UNREACHABLE'
+    if (body.realm!.trim() === 'no-existe') return 'REALM_NOT_FOUND'
+    if (secret === 'incorrecto') return 'CLIENT_REJECTED'
     return null
   }
 
+  /** What the server checks before it tests the connection. `null` is that it all looks right. */
+  function problem(connection: Connection, body: Partial<KeycloakConfigurationChange> | undefined): DemoReply | null {
+    if (!body || isIncomplete(body)) return reply(400)
+    const reason = failure(connection, body)
+    return reason ? reply(422, { reason }) : null
+  }
+
   const clean = (body: Partial<KeycloakConfigurationChange>): KeycloakConfiguration => ({
-    baseUrl: body.baseUrl!.trim().replace(/\/+$/, ''),
-    publicUrl: body.publicUrl!.trim().replace(/\/+$/, ''),
+    baseUrl: withoutTrailingSlashes(body.baseUrl!.trim()),
+    publicUrl: withoutTrailingSlashes(body.publicUrl!.trim()),
     realm: body.realm!.trim(),
     clientId: body.clientId!.trim(),
   })
@@ -205,33 +218,38 @@ export function createAccessDemo() {
     return reply(201)
   }
 
+  function ofProviders(method: string, body: unknown): DemoReply | null {
+    if (method === 'GET') return list()
+    if (method === 'POST') return add(body as Parameters<typeof add>[0])
+    if (method === 'PUT') return configure(body as Parameters<typeof configure>[0])
+    return null
+  }
+
+  function ofKeycloak(method: string, query: string, body: unknown): DemoReply | null {
+    if (method === 'GET') return connection.saved ? reply(200, { ...connection.saved }) : reply(404)
+    if (method === 'PUT') return save(connection, body as Parameters<typeof save>[1])
+    if (method === 'DELETE') return restore(connection, query.includes('confirmAccountsThatStopWorking=true'))
+    return null
+  }
+
+  function ofHistory(method: string, log: HistoryEntry[], body: unknown): DemoReply | null {
+    if (method === 'GET') return reply(200, { entries: log.slice(0, MAX_ENTRIES).map((entry) => ({ ...entry })) })
+    if (method === 'POST') return note(log, body as Parameters<typeof note>[1])
+    return null
+  }
+
   return (method: string, address: string, body?: unknown): DemoReply | null => {
     const [path = '', query = ''] = address.split('?')
-    if (path === '/v1/access-providers') {
-      if (method === 'GET') return list()
-      if (method === 'POST') return add(body as Parameters<typeof add>[0])
-      if (method === 'PUT') return configure(body as Parameters<typeof configure>[0])
-    }
-    if (path === '/v1/keycloak-configuration') {
-      if (method === 'GET') return connection.saved ? reply(200, { ...connection.saved }) : reply(404)
-      if (method === 'PUT') return save(connection, body as Parameters<typeof save>[1])
-      if (method === 'DELETE') return restore(connection, query.includes('confirmAccountsThatStopWorking=true'))
-    }
+    if (path === '/v1/access-providers') return ofProviders(method, body)
+    if (path === '/v1/keycloak-configuration') return ofKeycloak(method, query, body)
     if (path === '/v1/keycloak-configuration/test' && method === 'POST') {
       return problem(connection, body as Parameters<typeof problem>[1]) ?? reply(200)
     }
-    if (path === '/v1/keycloak-configuration/history') {
-      if (method === 'GET') return reply(200, { entries: connection.log.slice(0, MAX_ENTRIES).map((entry) => ({ ...entry })) })
-      if (method === 'POST') return note(connection.log, body as Parameters<typeof note>[1])
-    }
+    if (path === '/v1/keycloak-configuration/history') return ofHistory(method, connection.log, body)
     // Every provider has a history, whatever its type: the changes to it and the notes of the people.
     const history = /^\/v1\/access-providers\/([^/]+)\/history$/.exec(path)
-    if (history) {
-      const log = logs.get(decodeURIComponent(history[1]!))
-      if (!log) return reply(404)
-      if (method === 'GET') return reply(200, { entries: log.slice(0, MAX_ENTRIES).map((entry) => ({ ...entry })) })
-      if (method === 'POST') return note(log, body as Parameters<typeof note>[1])
-    }
-    return null
+    if (!history) return null
+    const log = logs.get(decodeURIComponent(history[1]!))
+    return log ? ofHistory(method, log, body) : reply(404)
   }
 }

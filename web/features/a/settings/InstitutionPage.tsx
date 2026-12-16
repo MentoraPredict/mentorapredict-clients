@@ -15,7 +15,7 @@ import {
 } from '@mentorapredict/core/tenant/modules'
 import { missingForRegistration } from '@mentorapredict/core/tenant/registration'
 import { ImagePlus, Pencil } from 'lucide-react'
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult } from '@/api/client'
 import { useQuery } from '@/api/useQuery'
@@ -102,6 +102,49 @@ const LEAD =
 
 type ListField = 'funding' | 'regime' | 'educationModel' | 'offerType' | 'area'
 
+function LogoSlot({ logo, onChange }: { logo: string; onChange: () => void }) {
+  const action = logo ? 'Cambiar el logo' : 'Agregar un logo'
+  const Icon = logo ? Pencil : ImagePlus
+  return (
+    <div className="relative shrink-0">
+      <LogoMark logo={logo || undefined} />
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={action}
+        title={action}
+        onClick={onChange}
+        className="absolute -right-2 -bottom-2 flex size-8 items-center justify-center rounded-full border-2 border-sheet bg-brand text-on-brand hover:bg-brand/90 after:absolute after:-inset-2"
+      >
+        <Icon className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+type CheckedInputProps = ComponentProps<typeof Input> & { id: string; invalid: boolean; complaint: string }
+
+/** A text of the record with the complaint that goes with it, once the person tried to save. */
+function CheckedInput({ id, invalid, complaint, ...props }: CheckedInputProps) {
+  return (
+    <RecordValue>
+      <Input id={id} {...props} {...(invalid ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})} />
+      {invalid && (
+        <p id={`${id}-error`} className="w-full text-sm font-semibold text-danger">
+          {complaint}
+        </p>
+      )}
+    </RecordValue>
+  )
+}
+
+/** Why the last save did not happen. */
+function SaveFailure({ result }: { result: ApiResult<Institution> | null }) {
+  if (!result || result.ok) return null
+  const conflict = result.failure === 'conflict' && { title: 'No se guardaron los datos', body: tenantRejection(result.body) }
+  return <FailureNotice failure={result.failure} {...conflict} />
+}
+
 function InstitutionForm({ initial }: { initial: Institution }) {
   const api = useApi()
   const toast = useToast()
@@ -153,11 +196,6 @@ function InstitutionForm({ initial }: { initial: Institution }) {
     reloadModules()
   }
 
-  const error = (message: string, id: string): ReactNode => (
-    <p id={id} className="w-full text-sm font-semibold text-danger">
-      {message}
-    </p>
-  )
   const hint = (text: string): ReactNode => <p className="w-full text-sm text-ink-soft">{text}</p>
   const select = (id: string, field: ListField, names: Record<string, string>) => (
     <Select id={id} value={draft[field]} onChange={set(field)} className="w-full max-w-72">
@@ -169,12 +207,7 @@ function InstitutionForm({ initial }: { initial: Institution }) {
     <>
       <SaveActions dirty={dirty} sending={sending} onSave={() => void save()} onDiscard={discard} />
 
-      {result && !result.ok && (
-        <FailureNotice
-          failure={result.failure}
-          {...(result.failure === 'conflict' && { title: 'No se guardaron los datos', body: tenantRejection(result.body) })}
-        />
-      )}
+      <SaveFailure result={result} />
       <RecordHistory path={INSTITUTION_HISTORY_PATH} version={saves}>
         <form noValidate onSubmit={(event) => void save(event)} className="flex flex-col gap-4">
           <RecordSheet
@@ -182,34 +215,20 @@ function InstitutionForm({ initial }: { initial: Institution }) {
             lead={LEAD}
             intro={
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                <div className="relative shrink-0">
-                  <LogoMark logo={draft.logo || undefined} />
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-label={draft.logo ? 'Cambiar el logo' : 'Agregar un logo'}
-                    title={draft.logo ? 'Cambiar el logo' : 'Agregar un logo'}
-                    onClick={() => setChangingLogo(true)}
-                    className="absolute -right-2 -bottom-2 flex size-8 items-center justify-center rounded-full border-2 border-sheet bg-brand text-on-brand hover:bg-brand/90 after:absolute after:-inset-2"
-                  >
-                    {draft.logo ? <Pencil className="size-4" aria-hidden="true" /> : <ImagePlus className="size-4" aria-hidden="true" />}
-                  </button>
-                </div>
+                <LogoSlot logo={draft.logo} onChange={() => setChangingLogo(true)} />
                 {/* The name goes beside the logo, so that the logo does not leave an empty space. */}
                 <div className="min-w-0 flex-1 basis-80">
                   <FieldGroup>
                     <Field label="Nombre de la institución" htmlFor="institution-name">
-                      <RecordValue>
-                        <Input
-                          id="institution-name"
-                          value={draft.name}
-                          onChange={set('name')}
-                          maxLength={200}
-                          required
-                          {...(asked && missingName ? { 'aria-invalid': true, 'aria-describedby': 'institution-name-error' } : {})}
-                        />
-                        {asked && missingName && error('Escriba el nombre.', 'institution-name-error')}
-                      </RecordValue>
+                      <CheckedInput
+                        id="institution-name"
+                        value={draft.name}
+                        onChange={set('name')}
+                        maxLength={200}
+                        required
+                        invalid={asked && missingName}
+                        complaint="Escriba el nombre."
+                      />
                     </Field>
                   </FieldGroup>
                 </div>
@@ -218,30 +237,26 @@ function InstitutionForm({ initial }: { initial: Institution }) {
             fields={
               <>
                 <Field label="Código AMIE" htmlFor="institution-amie">
-                  <RecordValue>
-                    <Input
-                      id="institution-amie"
-                      value={draft.amie}
-                      onChange={set('amie')}
-                      maxLength={20}
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      {...(asked && missingAmie ? { 'aria-invalid': true, 'aria-describedby': 'institution-amie-error' } : {})}
-                    />
-                    {asked && missingAmie && error('El código ya registrado no se puede borrar.', 'institution-amie-error')}
-                  </RecordValue>
+                  <CheckedInput
+                    id="institution-amie"
+                    value={draft.amie}
+                    onChange={set('amie')}
+                    maxLength={20}
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    invalid={asked && missingAmie}
+                    complaint="El código ya registrado no se puede borrar."
+                  />
                 </Field>
                 <Field label="Distrito" htmlFor="institution-district">
-                  <RecordValue>
-                    <Input
-                      id="institution-district"
-                      value={draft.district}
-                      onChange={set('district')}
-                      maxLength={40}
-                      {...(asked && missingDistrict ? { 'aria-invalid': true, 'aria-describedby': 'institution-district-error' } : {})}
-                    />
-                    {asked && missingDistrict && error('El distrito ya registrado no se puede borrar.', 'institution-district-error')}
-                  </RecordValue>
+                  <CheckedInput
+                    id="institution-district"
+                    value={draft.district}
+                    onChange={set('district')}
+                    maxLength={40}
+                    invalid={asked && missingDistrict}
+                    complaint="El distrito ya registrado no se puede borrar."
+                  />
                 </Field>
                 <Field label="Zona" htmlFor="institution-area">
                   <RecordValue>{select('institution-area', 'area', AREA_NAMES)}</RecordValue>

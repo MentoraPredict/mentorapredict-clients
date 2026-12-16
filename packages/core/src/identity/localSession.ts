@@ -11,6 +11,26 @@ export type LocalSessionResult =
   | { status: 'success'; session: SessionResponse }
   | { status: 'invalid' | 'rejected' | 'temporary-password' | 'invalid-password' | 'rate-limited' | 'unavailable' | 'unexpected' }
 
+type FailedStatus = Exclude<LocalSessionResult, { status: 'success' }>['status']
+
+const FAILED: Partial<Record<number, FailedStatus>> = {
+  400: 'invalid',
+  401: 'rejected',
+  403: 'temporary-password',
+  422: 'invalid-password',
+  429: 'rate-limited',
+  503: 'unavailable',
+}
+
+/** A session with everything this client needs: the phone keeps the token that renews it. */
+function isSession(value: unknown, client: 'WEB' | 'MOBILE'): value is SessionResponse {
+  if (typeof value !== 'object' || value === null) return false
+  const data = value as Partial<SessionResponse>
+  const required: unknown[] = [data.accessToken, data.tokenType, data.expiresAt, data.refreshExpiresAt]
+  if (client === 'MOBILE') required.push(data.refreshToken)
+  return required.every((field) => typeof field === 'string')
+}
+
 /** Public identity routes never send the access token. Web uses the server's HttpOnly cookie. */
 export function createLocalSessionApi(baseUrl: string, client: 'WEB' | 'MOBILE', fetcher: typeof fetch = fetch) {
   async function post(path: string, body?: unknown): Promise<Response> {
@@ -34,24 +54,9 @@ export function createLocalSessionApi(baseUrl: string, client: 'WEB' | 'MOBILE',
   }
 
   async function readSession(response: Response): Promise<LocalSessionResult> {
-    switch (response.status) {
-      case 200: {
-        const session: unknown = await response.json().catch(() => null)
-        if (typeof session !== 'object' || session === null) return { status: 'unexpected' }
-        const data = session as Partial<SessionResponse>
-        if (typeof data.accessToken !== 'string' || typeof data.tokenType !== 'string' ||
-          typeof data.expiresAt !== 'string' || typeof data.refreshExpiresAt !== 'string' ||
-          (client === 'MOBILE' && typeof data.refreshToken !== 'string')) return { status: 'unexpected' }
-        return { status: 'success', session: data as SessionResponse }
-      }
-      case 400: return { status: 'invalid' }
-      case 401: return { status: 'rejected' }
-      case 403: return { status: 'temporary-password' }
-      case 422: return { status: 'invalid-password' }
-      case 429: return { status: 'rate-limited' }
-      case 503: return { status: 'unavailable' }
-      default: return { status: 'unexpected' }
-    }
+    if (response.status !== 200) return { status: FAILED[response.status] ?? 'unexpected' }
+    const session: unknown = await response.json().catch(() => null)
+    return isSession(session, client) ? { status: 'success', session } : { status: 'unexpected' }
   }
 
   return {

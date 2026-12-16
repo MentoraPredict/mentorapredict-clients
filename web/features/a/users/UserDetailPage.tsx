@@ -8,7 +8,6 @@ import {
   type UserItem,
 } from '@mentorapredict/core/identity/api'
 import { USER_FORM_VIEW, USER_MODEL } from '@mentorapredict/core/identity/userViews'
-import { Archive, ArchiveRestore, Braces, Copy, KeyRound, Link2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useId, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useApi } from '@/api/apiContext'
@@ -17,19 +16,15 @@ import { useQuery } from '@/api/useQuery'
 import { PageActions } from '@/app/PageActions'
 import { useDetailCrumb, useWorkspace } from '@/app/workspaceContext'
 import { Card } from '@/components/atoms/Card'
-import { InitialsAvatar } from '@/components/atoms/InitialsAvatar'
 import { ActionsMenu } from '@/components/molecules/ActionsMenu'
 import { Alert } from '@/components/molecules/Alert'
 import { Dialog } from '@/components/molecules/Dialog'
-import { Field, FieldGroup } from '@/components/molecules/Field'
+import { FieldGroup } from '@/components/molecules/Field'
 import { Ribbon } from '@/components/molecules/Ribbon'
 import { SaveButtons } from '@/components/molecules/SaveButtons'
-import { SmartButtons } from '@/components/molecules/SmartButtons'
-import { StatusBar } from '@/components/molecules/StatusBar'
 import { Tabs } from '@/components/molecules/Tabs'
 import { FormFields, viewTabs, type Slot } from '@/components/organisms/FormFields'
 import { RecordHistory } from '@/components/organisms/RecordHistory'
-import { ViewMetadata } from '@/components/organisms/ViewMetadata'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { registeredSlots, registeredWidgets } from '@/views/registries'
 import { useFormView } from '@/views/ViewsContext'
@@ -43,6 +38,7 @@ import { useRoleChanges } from '../user-roles/useRoleChanges'
 import { PhotoDialog } from './PhotoDialog'
 import { editableFields, type UserField } from './userFields'
 import { useProfileChanges } from './useProfileChanges'
+import { userActions, UserMetadataDialog, UserPhoto, UserStateBar } from './UserDetailParts'
 import { UserPermissions } from './UserPermissions'
 import { BasicUser } from './BasicUser'
 import { listingUnavailable } from './userListing'
@@ -53,14 +49,19 @@ interface Data {
   custom: Role[]
 }
 
-const UNAVAILABLE = 'Aún no disponible: el servicio de identidad no tiene esta operación.'
-
 const PROFILE_FAILURES: Partial<Record<string, { title: string; body: string }>> = {
   invalid: { title: 'Revise los datos', body: 'El servicio no aceptó el nombre ni la foto. Corríjalos e intente de nuevo.' },
   'not-found': {
     title: 'No se pudieron guardar los datos',
     body: 'El usuario ya no existe, o el servicio todavía no permite cambiar estos datos.',
   },
+}
+
+/** What the counter of Keycloak says while and after the service is asked. */
+function linkStateText(link: Awaited<ReturnType<typeof getUserKeycloakAccount>> | null | undefined): string {
+  if (!link) return 'Consultando…'
+  if (link.ok) return link.data.found ? 'Enlazada' : 'Cuenta perdida'
+  return link.failure === 'not-found' ? 'Sin enlazar' : 'No disponible'
 }
 
 /**
@@ -96,15 +97,7 @@ function Detail({ user, assigned, custom }: Data) {
 
   const loadLink = useCallback(() => getUserKeycloakAccount(api, person.userId), [api, person.userId])
   const { result: link } = useQuery(loadLink)
-  const linkState = !link
-    ? 'Consultando…'
-    : link.ok
-      ? link.data.found
-        ? 'Enlazada'
-        : 'Cuenta perdida'
-      : link.failure === 'not-found'
-        ? 'Sin enlazar'
-        : 'No disponible'
+  const linkState = linkStateText(link)
 
   const dirty = editor.changed || profile.dirty
   const saveAll = async () => {
@@ -164,24 +157,16 @@ function Detail({ user, assigned, custom }: Data) {
           }}
         />
         <ActionsMenu
-          items={[
-            { id: 'link', label: 'Enlazar con Keycloak', icon: Link2, onSelect: () => setLinking(true) },
-            {
-              id: 'revoke',
-              label: 'Revocar todas las sesiones',
-              icon: KeyRound,
-              onSelect: () => {
-                setTab('sessions')
-                setRevoking(true)
-              },
+          items={userActions({
+            archived,
+            debug,
+            onLink: () => setLinking(true),
+            onRevoke: () => {
+              setTab('sessions')
+              setRevoking(true)
             },
-            archived
-              ? { id: 'archive', label: 'Restaurar usuario', icon: ArchiveRestore, unavailable: UNAVAILABLE }
-              : { id: 'archive', label: 'Archivar usuario', icon: Archive, unavailable: UNAVAILABLE },
-            { id: 'duplicate', label: 'Duplicar', icon: Copy, unavailable: UNAVAILABLE },
-            ...(debug ? [{ id: 'metadata', label: 'Metadatos', icon: Braces, onSelect: () => setMetadata(true) }] : []),
-            { id: 'delete', label: 'Eliminar', icon: Trash2, danger: true, unavailable: UNAVAILABLE },
-          ]}
+            onMetadata: () => setMetadata(true),
+          })}
         />
       </PageActions>
 
@@ -198,43 +183,11 @@ function Detail({ user, assigned, custom }: Data) {
 
         <Card className="relative overflow-hidden">
           {archived && <Ribbon>Archivado</Ribbon>}
-          <div className="flex flex-wrap items-stretch justify-between border-b border-line bg-canvas/60">
-            <SmartButtons
-              label="Resumen de la persona"
-              buttons={[
-                { id: 'keycloak', label: 'Cuenta de Keycloak', status: linkState, icon: Link2, onClick: () => setLinking(true) },
-              ]}
-            />
-            {/* The ribbon covers the corner, so the state leaves it room. */}
-            <div className={`flex items-center px-4 py-2 ${archived ? 'sm:mr-20' : ''}`}>
-              <StatusBar
-                label="Estado de la cuenta"
-                steps={[
-                  { id: 'active', label: 'Activo' },
-                  { id: 'archived', label: 'Archivado' },
-                ]}
-                current={archived ? 'archived' : 'active'}
-              />
-            </div>
-          </div>
+          <UserStateBar linkState={linkState} archived={archived} onLink={() => setLinking(true)} />
 
           <div className="flex flex-col gap-6 p-6">
             <div className="flex min-w-0 items-center gap-4">
-              <div className="relative shrink-0">
-                <InitialsAvatar name={person.name} picture={profile.draft.picture || undefined} />
-                {canEdit.has('picture') && (
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-label={profile.draft.picture ? 'Cambiar la foto' : 'Agregar una foto'}
-                    title={profile.draft.picture ? 'Cambiar la foto' : 'Agregar una foto'}
-                    onClick={() => setPhoto(true)}
-                    className="absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border-2 border-sheet bg-brand text-on-brand hover:bg-brand/90 after:absolute after:-inset-2"
-                  >
-                    {profile.draft.picture ? <Pencil className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
-                  </button>
-                )}
-              </div>
+              <UserPhoto name={person.name} picture={profile.draft.picture} editable={canEdit.has('picture')} onEdit={() => setPhoto(true)} />
               <h1 className="min-w-0 text-2xl font-bold break-words">{person.name}</h1>
             </div>
             <div className="grid gap-x-12 lg:grid-cols-2">
@@ -265,28 +218,7 @@ function Detail({ user, assigned, custom }: Data) {
         />
       )}
 
-      {metadata && (
-        <Dialog title="Metadatos" onClose={() => setMetadata(false)}>
-          <FieldGroup>
-            <Field label="Identificador">
-              <span className="font-mono text-sm break-all">{person.userId}</span>
-            </Field>
-            <Field label="Usuario">
-              <span className="font-mono text-sm">{person.username}</span>
-            </Field>
-            <Field label="Forma de ingreso">
-              <span className="font-mono text-sm">{person.method}</span>
-            </Field>
-            <Field label="Activo">
-              <span className="font-mono text-sm">{String(person.active)}</span>
-            </Field>
-            <Field label="Roles" empty="Ninguno">
-              {roles.length > 0 ? <span className="font-mono text-sm break-all">{roles.join(', ')}</span> : undefined}
-            </Field>
-            <ViewMetadata viewId={USER_FORM_VIEW.id} />
-          </FieldGroup>
-        </Dialog>
-      )}
+      {metadata && <UserMetadataDialog person={person} roles={roles} onClose={() => setMetadata(false)} />}
 
       {linking && (
         <Dialog title="Enlazar con Keycloak" size="lg" onClose={() => setLinking(false)}>

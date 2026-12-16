@@ -77,67 +77,81 @@ export function parseXml(source: string): XmlElement {
     return found[0]
   }
 
+  /** One `name="value"` of a tag. `start` is where the tag opens. */
+  function readAttribute(element: XmlElement, start: number) {
+    const { tag } = element
+    if (at >= text.length) fail(`la etiqueta «<${tag}>» no termina.`, start)
+    const name = readName(`un atributo de «<${tag}>» o «>»`)
+    skipSpace()
+    if (text.charAt(at) !== '=') fail(`al atributo «${name}» le falta «=» y su valor entre comillas.`)
+    at += 1
+    skipSpace()
+    const quote = text.charAt(at)
+    if (quote !== '"' && quote !== "'") fail(`el valor de «${name}» debe ir entre comillas.`)
+    const end = text.indexOf(quote, at + 1)
+    if (end < 0) fail(`el valor de «${name}» no se cierra con comillas.`)
+    if (name in element.attrs) fail(`el atributo «${name}» está repetido en «<${tag}>».`)
+    const raw = text.slice(at + 1, end)
+    if (raw.includes('<')) fail(`el valor de «${name}» no puede tener «<»: escríbalo como «&lt;».`, at)
+    element.attrs[name] = decode(raw, at)
+    at = end + 1
+  }
+
+  /** The attributes, up to the end of the opening tag. `false` when the tag closes itself. */
+  function readAttributes(element: XmlElement, start: number): boolean {
+    for (;;) {
+      skipSpace()
+      if (text.startsWith('/>', at)) {
+        at += 2
+        return false
+      }
+      if (text.charAt(at) === '>') {
+        at += 1
+        return true
+      }
+      readAttribute(element, start)
+    }
+  }
+
+  function readClosing(tag: string, start: number) {
+    const closing = at
+    at += 2
+    const name = readName('el nombre de la etiqueta que se cierra')
+    skipSpace()
+    if (text.charAt(at) !== '>') fail(`«</${name}» debe terminar con «>».`)
+    at += 1
+    if (name !== tag) fail(`se cierra «</${name}>», pero lo abierto es «<${tag}>» (línea ${lineOf(start)}).`, closing)
+  }
+
+  function readText(pieces: string[]) {
+    const next = text.indexOf('<', at)
+    const end = next < 0 ? text.length : next
+    pieces.push(decode(text.slice(at, end), at))
+    at = end
+  }
+
+  /** What an element holds, up to its closing tag. */
+  function readContent(element: XmlElement, start: number, depth: number) {
+    const pieces: string[] = []
+    while (!text.startsWith('</', at)) {
+      if (at >= text.length) fail(`falta cerrar «<${element.tag}>», que se abrió aquí.`, start)
+      if (text.startsWith('<!--', at)) skipMisc()
+      else if (text.startsWith('<![CDATA[', at)) fail('no se admite CDATA: escriba el texto con «&lt;» y «&amp;».')
+      else if (text.startsWith('<', at)) element.children.push(readElement(depth + 1))
+      else readText(pieces)
+    }
+    readClosing(element.tag, start)
+    element.text = pieces.join('').trim()
+  }
+
   function readElement(depth: number): XmlElement {
     if (depth > MAX_DEPTH) fail('hay demasiados niveles uno dentro de otro.')
     const start = at
     at += 1 // <
     const tag = readName('el nombre de la etiqueta')
     const element: XmlElement = { tag, attrs: {}, children: [], text: '', line: lineOf(start) }
-
-    for (;;) {
-      skipSpace()
-      if (text.startsWith('/>', at)) {
-        at += 2
-        return element
-      }
-      if (text.charAt(at) === '>') {
-        at += 1
-        break
-      }
-      if (at >= text.length) fail(`la etiqueta «<${tag}>» no termina.`, start)
-      const name = readName(`un atributo de «<${tag}>» o «>»`)
-      skipSpace()
-      if (text.charAt(at) !== '=') fail(`al atributo «${name}» le falta «=» y su valor entre comillas.`)
-      at += 1
-      skipSpace()
-      const quote = text.charAt(at)
-      if (quote !== '"' && quote !== "'") fail(`el valor de «${name}» debe ir entre comillas.`)
-      const end = text.indexOf(quote, at + 1)
-      if (end < 0) fail(`el valor de «${name}» no se cierra con comillas.`)
-      if (name in element.attrs) fail(`el atributo «${name}» está repetido en «<${tag}>».`)
-      const raw = text.slice(at + 1, end)
-      if (raw.includes('<')) fail(`el valor de «${name}» no puede tener «<»: escríbalo como «&lt;».`, at)
-      element.attrs[name] = decode(raw, at)
-      at = end + 1
-    }
-
-    const pieces: string[] = []
-    for (;;) {
-      if (at >= text.length) fail(`falta cerrar «<${tag}>», que se abrió aquí.`, start)
-      if (text.startsWith('</', at)) {
-        const closing = at
-        at += 2
-        const name = readName('el nombre de la etiqueta que se cierra')
-        skipSpace()
-        if (text.charAt(at) !== '>') fail(`«</${name}» debe terminar con «>».`)
-        at += 1
-        if (name !== tag) fail(`se cierra «</${name}>», pero lo abierto es «<${tag}>» (línea ${lineOf(start)}).`, closing)
-        element.text = pieces.join('').trim()
-        return element
-      }
-      if (text.startsWith('<!--', at)) {
-        skipMisc()
-      } else if (text.startsWith('<![CDATA[', at)) {
-        fail('no se admite CDATA: escriba el texto con «&lt;» y «&amp;».')
-      } else if (text.startsWith('<', at)) {
-        element.children.push(readElement(depth + 1))
-      } else {
-        const next = text.indexOf('<', at)
-        const end = next < 0 ? text.length : next
-        pieces.push(decode(text.slice(at, end), at))
-        at = end
-      }
-    }
+    if (readAttributes(element, start)) readContent(element, start, depth)
+    return element
   }
 
   skipMisc()
