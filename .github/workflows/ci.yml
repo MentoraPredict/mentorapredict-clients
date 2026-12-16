@@ -13,7 +13,14 @@ on:
     branches: [dev, qa, main]
   push:
     branches: [dev]
+  # By hand: everything, or one application with what it needs and its end to end tests.
   workflow_dispatch:
+    inputs:
+      alcance:
+        description: Aplicación que se revisa, junto con lo que necesita.
+        type: choice
+        options: [ALL, web, mobile, desktop]
+        default: ALL
   # Reusable: another workflow can run these checks for one package.
   workflow_call:
     inputs:
