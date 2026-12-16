@@ -119,8 +119,12 @@ are simulated. The data lives in memory; nothing talks to a server. A production
 ## Scope on a phone
 
 Consultations, approvals and urgent actions (ADR-0041, MPC-614). Creating accounts, defining roles and
-their permissions, denying permissions and configuring access providers stay on the web. Of the settings, the phone only
-has the approval of support.
+their permissions, denying permissions, correcting the data of the institution, turning modules on or off,
+registering breaches and configuring access providers stay on the web. Of the settings, the phone only reads
+the data of the institution and has the approval of support.
+
+The consultations of modules, institution and audit log came after that decision: ADR-0041 and MPC-614 do
+not list them yet.
 
 | Screen | Path | Task | Server contract |
 | --- | --- | --- | --- |
@@ -128,6 +132,15 @@ has the approval of support.
 | Revoke sessions | `/usuarios/sesiones` | MPC-632 | `POST /v1/users/{userId}/session-revocations` |
 | Support access | `/configuracion/soporte` | MPC-634 | **None yet**: preview with disabled controls |
 | Change email | `/perfil/correo` | MPC-635 | **None yet**: preview with disabled controls |
+| People (consultation) | `/usuarios/personas` | MPC-736 | `GET /v1/users` |
+| Modules (consultation) | `/modulos` | MPC-736 | `GET /v1/module-settings` |
+| Data of the institution (consultation) | `/configuracion/institucion` | MPC-736 | `GET /v1/institution`, `GET /v1/parameters` |
+| Audit alerts | `/auditoria/alertas` | MPC-736 | `GET /v1/anomaly-alerts` |
+| Breaches and what they reached | `/auditoria/brechas` | MPC-736 | `GET /v1/breaches`, `GET /v1/breaches/{breachId}` |
+| Audit records | `/auditoria/registros` | MPC-736 | `GET /v1/audit-records` |
+
+The names of who did something come from `GET /v1/users`; without it the screens show the start of the
+identifier. The emergency access is not offered on the phone.
 
 The applications of teachers, students and families say "Próximamente": their screens belong to
 modules B and C.

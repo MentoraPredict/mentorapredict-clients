@@ -10,7 +10,7 @@ export const colors = {
   brandSoft: '#eff4ff',
   onBrand: '#ffffff',
   success: '#15803d',
-  successSoft: '#e8f6ed',
+  successSoft: '#e9f7ee',
   warning: '#b45309',
   warningSoft: '#fef3e2',
   danger: '#b91c1c',
@@ -18,6 +18,7 @@ export const colors = {
   info: '#0369a1',
   infoSoft: '#e7f4fb',
   logoNavy: '#103961',
+  logoTeal: '#02adb0',
 } as const
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const

@@ -1,59 +1,52 @@
 import type { PasswordSignIn } from '@mentorapredict/core/identity/signIn'
 import { INSTITUTION_ROLES, type BaseRole } from '@mentorapredict/core/roles'
+import { StatusBar } from 'expo-status-bar'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLoginMethods } from '@/auth/useLoginMethods'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
+import { SignInBrand } from '@/components/organisms/SignInBrand'
 import { SignInMethods } from '@/components/organisms/SignInMethods'
 import { INSTITUTION_NAME } from '@/config'
-import { colors, font, space } from '@/theme/tokens'
+import { colors, font, radius, space } from '@/theme/tokens'
 import { useSessionContext } from '@/workspace/SessionContext'
 
 const PROFILES: readonly BaseRole[][] = [['ADM'], ['DOC'], ['REP'], ['EST'], ['ADM', 'DOC']]
 const profileName = (roles: readonly BaseRole[]) => roles.map((role) => INSTITUTION_ROLES[role]).join(' y ')
 
 export function SignInScreen() {
-  const { top, bottom } = useSafeAreaInsets()
+  const { bottom } = useSafeAreaInsets()
   const { services } = useSessionContext()
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: top + space.xl, paddingBottom: bottom + space.xl }]}>
-      <View>
-        <Text style={styles.brand} accessibilityRole="header">
-          MentoraPredict
-        </Text>
-        <Text style={styles.institution}>{INSTITUTION_NAME}</Text>
+    // With "handled", the button works with the first touch while the keyboard is open.
+    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: bottom + space.xl }} keyboardShouldPersistTaps="handled">
+      <StatusBar style="light" />
+      <SignInBrand institution={INSTITUTION_NAME} />
+      <View style={styles.content}>
+        {services.demo ? (
+          <TestSignIn demo={services.demo} />
+        ) : (
+          <View style={styles.panel}>{services.auth ? <RealSignIn /> : <Unconfigured />}</View>
+        )}
       </View>
-      {services.demo ? (
-        <TestSignIn demo={services.demo} />
-      ) : services.auth ? (
-        <RealSignIn />
-      ) : (
-        <Alert tone="info" title="El ingreso todavía no está disponible" body="Esta versión no tiene configurado el servidor. Use la aplicación web mientras tanto.">
-          {__DEV__ && <Text style={styles.note}>Desarrollo: configure mobile/.env como indica mobile/README.md.</Text>}
-        </Alert>
-      )}
     </ScrollView>
   )
 }
 
-function RealSignIn() {
-  const { services, busy, problem, signIn, passwordSignIn, resume, signOut } = useSessionContext()
-  const { loading, failed, methods, retry } = useLoginMethods(services.loadMethods)
-  // Only local accounts take a user name and a password today (MPC-657).
-  const localIds = methods?.filter((method) => method.kind === 'LOCAL').map((method) => method.id) ?? []
-  const password: PasswordSignIn = async (credentials) => (localIds.includes(credentials.methodId) ? passwordSignIn(credentials) : 'unavailable')
+function Unconfigured() {
+  return (
+    <Alert tone="info" title="El ingreso todavía no está disponible" body="Esta versión no tiene configurado el servidor. Use la aplicación web mientras tanto.">
+      {__DEV__ && <Text style={styles.note}>Desarrollo: configure mobile/.env como indica mobile/README.md.</Text>}
+    </Alert>
+  )
+}
 
-  if (busy === 'resuming') {
-    return (
-      <View style={styles.waiting} accessibilityLiveRegion="polite">
-        <ActivityIndicator color={colors.brand} />
-        <Text style={styles.note}>Recuperando su sesión…</Text>
-      </View>
-    )
-  }
+/** Why nobody is signed in, and what can be done about it. */
+function SessionProblem() {
+  const { problem, resume, signOut } = useSessionContext()
 
   return (
     <>
@@ -72,6 +65,29 @@ function RealSignIn() {
           <Button variant="secondary" label="Cerrar sesión" onPress={() => void signOut()} />
         </Alert>
       )}
+    </>
+  )
+}
+
+function RealSignIn() {
+  const { services, busy, signIn, passwordSignIn } = useSessionContext()
+  const { loading, failed, methods, retry } = useLoginMethods(services.loadMethods)
+  // Only local accounts take a user name and a password today (MPC-657).
+  const localIds = methods?.filter((method) => method.kind === 'LOCAL').map((method) => method.id) ?? []
+  const password: PasswordSignIn = async (credentials) => (localIds.includes(credentials.methodId) ? passwordSignIn(credentials) : 'unavailable')
+
+  if (busy === 'resuming') {
+    return (
+      <View style={styles.waiting} accessibilityLiveRegion="polite">
+        <ActivityIndicator color={colors.brand} />
+        <Text style={styles.note}>Recuperando su sesión…</Text>
+      </View>
+    )
+  }
+
+  return (
+    <>
+      <SessionProblem />
       {failed && (
         <Alert tone="warning" title="No pudimos consultar las formas de ingreso" body="El servidor no responde. Revise su conexión.">
           <Button variant="secondary" label="Volver a consultar" onPress={retry} />
@@ -127,9 +143,9 @@ function TestSignIn({ demo }: { demo: NonNullable<ReturnType<typeof useSessionCo
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
-  content: { paddingHorizontal: space.lg, gap: space.xl },
-  brand: { color: colors.logoNavy, fontSize: font.title, fontWeight: '800' },
-  institution: { color: colors.inkSoft, fontSize: font.body },
+  // It rises over the brand, as a card that starts the way in.
+  content: { paddingHorizontal: space.lg, marginTop: -space.xl, gap: space.lg },
+  panel: { backgroundColor: colors.sheet, borderColor: colors.line, borderWidth: 1, borderTopColor: colors.logoTeal, borderTopWidth: 4, borderRadius: radius.dialog, padding: space.lg, gap: space.lg },
   section: { color: colors.ink, fontSize: font.subtitle, fontWeight: '700' },
   waiting: { alignItems: 'center', gap: space.md },
   note: { color: colors.inkSoft, fontSize: font.small },
