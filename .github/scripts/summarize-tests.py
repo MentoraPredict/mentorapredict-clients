@@ -31,7 +31,8 @@ NOT_HERE = [("E2E de la aplicación de escritorio", "⚪ No corre aquí: antes d
             ("E2E en un teléfono (Maestro)", "⚪ Todavía no existe")]
 JOBS = [("CAMBIOS", "1 · Detectar cambios"), ("SECRETOS", "2 · Secretos y dependencias"),
         ("LINT", "3 · ESLint"), ("TIPOS", "4 · Tipos y compilación"), ("UNITARIAS", "5 · Pruebas unitarias"),
-        ("COMPONENTES", "6 · Pruebas funcionales"), ("E2E", "7 · Pruebas E2E")]
+        ("COMPONENTES", "6 · Pruebas funcionales"), ("E2E", "7 · Pruebas E2E"),
+        ("SAST", "9 · Análisis SAST")]
 # The thresholds of packages/core/vitest.config.ts. Vitest is the one that fails below them.
 MINIMUM_COVERAGE = 80.0
 SHOWN_FAILURES = 20
@@ -159,6 +160,10 @@ def read_results(root: Path) -> tuple:
 
 def state(job: str, env: dict) -> str:
     result = env.get(job, "")
+    if job == "SAST" and result == "skipped":
+        return "⚪ Omitido: solo en PR a qa o main"
+    if job == "SAST" and result == "success" and not env.get("SAST_LAB"):
+        return "⚪ Sin análisis: ningún ambiente tiene SONAR_ENABLED"
     if result != "skipped":
         return STATES.get(result, "⚪ Sin resultado")
     if env.get("CAMBIOS") != "success":
@@ -239,10 +244,12 @@ def report(results: Path, env: dict) -> str:
             lines.append(f"- y {len(failures) - SHOWN_FAILURES} más, en el registro del trabajo.")
 
     lines += ["", "### Trabajos", "", "| Trabajo | Resultado |", "| --- | --- |"]
-    lines += [f"| {label} | {state(job, env)} |" for job, label in JOBS]
+    rows = [f"| {label} | {state(job, env)} |" for job, label in JOBS]
     apk = "⚪ No bloquea: se revisa en su trabajo" if env.get("APK") == "true" else \
         "⚪ Omitido: solo en PR a qa o main"
-    lines.append(f"| 8 · APK de prueba (móvil) | {apk} |")
+    # Its number goes before the analysis, which is the last of the list.
+    rows.insert(-1, f"| 8 · APK de prueba (móvil) | {apk} |")
+    lines += rows
     lines += ["", f"Paquetes afectados: `{env.get('PAQUETES') or 'no disponibles'}`."]
     return "\n".join(lines) + "\n"
 
