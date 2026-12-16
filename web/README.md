@@ -164,7 +164,10 @@ it is for, the downloads, the frequent questions, a closing call to sign in and 
 `web/features/a/welcome`. A download
 is offered only when its address is set when the application is built (`VITE_ANDROID_APK_URL`,
 `VITE_ANDROID_VERSION`, `VITE_ANDROID_SHA256`, `VITE_DESKTOP_URL`, `VITE_DESKTOP_VERSION` and `VITE_DESKTOP_SHA256`, in the environment or in `.env.local`); otherwise the card says there is no
-link yet. The web needs no address: it is this application, so its card is always available and leads to the sign-in, as
+link yet. In QA and production nobody writes these variables: before building the web,
+[`cd.yml`](../.github/workflows/cd.yml) reads what is published in the releases `descargas-qa` or `descargas-prod` and sets
+the ones of the files that exist, with the installer of the laboratory of that web
+([public downloads](../docs/ci.md#public-downloads)). The web needs no address: it is this application, so its card is always available and leads to the sign-in, as
 do the "Iniciar sesión" buttons of the page (`/login`: the sign-in for someone without a session, the start page
 for someone who has one). The three applications work the same (same account, same screens). The desktop
 application is for Windows only. While developing (`pnpm dev`), a bar at the top simulates the page with every link

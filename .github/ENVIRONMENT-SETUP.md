@@ -37,6 +37,10 @@ with a warning; turn off (`false`) the ones nobody is using. Each one in use get
 own web, at `<address of the API>/web/`, and its own installer, the file
 `mentorapredict-escritorio-preproduccion-<lab>-<number>` of the run.
 
+The [public downloads](../docs/ci.md#public-downloads) need nothing here: the CD creates the releases
+`descargas-qa` and `descargas-prod` with the token of the run. A rule of the repository that restricts
+who creates tags, or releases that cannot be modified (immutable releases), would stop it.
+
 ## 3. For production: `MOD-A-PROD`
 
 Only the laboratory of production (`PRODUCTION_LAB`), with the same four secrets and
@@ -87,4 +91,4 @@ A domain also needs changes in `mentorapredict-services` (MPC-553).
 - Values are read when the workflow builds: open the run in **Actions** and use **Re-run all jobs**.
 - With a new laboratory session, update the three credentials here and in `mentorapredict-services`.
 - The button **Run workflow** appears only once the workflow is also in `main`.
-- The version is tagged only when the web, the installer and the APK were published.
+- The version is tagged only when the web, the installer, the APK and the public downloads were published.

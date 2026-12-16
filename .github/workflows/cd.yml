@@ -1,10 +1,12 @@
 name: CD
 
 # Delivery of the applications (docs/ci.md): pre-production from qa, production from main.
-#   Aprobación (main) -> 1 Web · 2 Escritorio · 3 Móvil -> 4 Versión
+#   Aprobación (main) -> 1 Escritorio · 2 Móvil -> 3 Descargas -> 4 Web -> 5 Versión
+# The web waits for the applications because its page of downloads is built with what is published. A
+# failed build of an application does not stop the web: it offers the previous publication.
 # The tests are not repeated here: the CI of the pull request runs them, and the rules of qa and main
 # require the branch to be up to date, so what was tested is what gets merged (CONTRIBUTING.md).
-# The tag and the GitHub Release are created only when the three publications ended well.
+# The tag and the GitHub Release are created only when all the publications ended well.
 # The bucket of the web is not created here: all the Terraform lives in mentorapredict-services.
 
 on:
@@ -18,6 +20,7 @@ on:
       - .github/actions/**
       - .github/scripts/app-version.sh
       - .github/scripts/lab_address.py
+      - .github/scripts/publish-downloads.py
       - .github/scripts/publish-web.py
       - .github/scripts/release-tag.sh
       - web/**
@@ -65,11 +68,83 @@ jobs:
             exit 1
           fi
 
-  web:
-    name: 1 · Web en el laboratorio ${{ matrix.lab }}
+  escritorio:
+    name: 1 · Escritorio
     needs: aprobacion
-    # aprobacion is skipped on qa.
     if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
+    uses: ./.github/workflows/desktop-installer.yml
+    # Without this the secrets of the environments reach the called workflow empty.
+    secrets: inherit
+
+  movil:
+    name: 2 · Móvil
+    needs: aprobacion
+    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
+    uses: ./.github/workflows/mobile-apk.yml
+    with:
+      firmado: true
+    secrets: inherit
+
+  # The public download of the applications: the releases descargas-qa and descargas-prod.
+  descargas:
+    name: 3 · Descargas
+    needs: [aprobacion, escritorio, movil]
+    # Runs when an application failed too: the ones that were built are published.
+    if: >-
+      !cancelled() && (needs.aprobacion.result == 'success' || needs.aprobacion.result == 'skipped') &&
+      (needs.escritorio.result != 'skipped' || needs.movil.result != 'skipped') &&
+      (github.ref_name == 'qa' || github.ref_name == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # One folder for each artifact: with a single one, download-artifact does not create it.
+      - name: Recuperar el APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mentorapredict-${{ github.ref_name == 'main' && 'produccion' || 'preproduccion' }}-*
+          path: ${{ runner.temp }}/descargas/android
+      - name: Recuperar el instalador de preproducción del laboratorio A
+        if: github.ref_name == 'qa'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mentorapredict-escritorio-preproduccion-A-*
+          path: ${{ runner.temp }}/descargas/escritorio-A
+      - name: Recuperar el instalador de preproducción del laboratorio B
+        if: github.ref_name == 'qa'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mentorapredict-escritorio-preproduccion-B-*
+          path: ${{ runner.temp }}/descargas/escritorio-B
+      - name: Recuperar el instalador de preproducción del laboratorio C
+        if: github.ref_name == 'qa'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mentorapredict-escritorio-preproduccion-C-*
+          path: ${{ runner.temp }}/descargas/escritorio-C
+      - name: Recuperar el instalador de producción
+        if: github.ref_name == 'main'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mentorapredict-escritorio-produccion-*
+          path: ${{ runner.temp }}/descargas/escritorio-${{ vars.PRODUCTION_LAB || 'A' }}
+      - name: Publicar las descargas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: python3 .github/scripts/publish-downloads.py publish "$RUNNER_TEMP/descargas"
+
+  web:
+    name: 4 · Web en el laboratorio ${{ matrix.lab }}
+    needs: [aprobacion, descargas]
+    # Not failure(): a failed application must not stop the web. aprobacion is skipped on qa.
+    if: >-
+      !cancelled() && (needs.aprobacion.result == 'success' || needs.aprobacion.result == 'skipped') &&
+      (github.ref_name == 'qa' || github.ref_name == 'main')
     strategy:
       fail-fast: false
       matrix:
@@ -100,6 +175,13 @@ jobs:
         run: python3 .github/scripts/publish-web.py check
       - uses: ./.github/actions/preparar-node
         if: steps.laboratorio.outputs.ready == 'true'
+      # The page of downloads is built with the applications that are published (web/README.md).
+      - name: Buscar las descargas publicadas
+        if: steps.laboratorio.outputs.ready == 'true'
+        env:
+          BRANCH: ${{ github.ref_name }}
+          LAB: ${{ matrix.lab }}
+        run: python3 .github/scripts/publish-downloads.py settings
       # Built for each laboratory: Vite writes its API address into the files.
       - name: Compilar la web
         if: steps.laboratorio.outputs.ready == 'true'
@@ -120,30 +202,13 @@ jobs:
           WEB_BASE_PATH: ${{ steps.laboratorio.outputs.base_path }}
         run: python3 .github/scripts/publish-web.py verify
 
-  escritorio:
-    name: 2 · Escritorio
-    needs: aprobacion
-    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
-    uses: ./.github/workflows/desktop-installer.yml
-    # Without this the secrets of the environments reach the called workflow empty.
-    secrets: inherit
-
-  movil:
-    name: 3 · Móvil
-    needs: aprobacion
-    if: ${{ !cancelled() && !failure() && (github.ref_name == 'qa' || github.ref_name == 'main') }}
-    uses: ./.github/workflows/mobile-apk.yml
-    with:
-      firmado: true
-    secrets: inherit
-
   # The candidate of qa, or the version of main (release-tags.yml).
   version:
-    name: 4 · Versión
-    needs: [web, escritorio, movil]
+    name: 5 · Versión
+    needs: [web, escritorio, movil, descargas]
     if: >-
       !cancelled() && needs.web.result == 'success' && needs.escritorio.result == 'success' &&
-      needs.movil.result == 'success'
+      needs.movil.result == 'success' && needs.descargas.result == 'success'
     permissions:
       contents: write
     uses: ./.github/workflows/release-tags.yml
