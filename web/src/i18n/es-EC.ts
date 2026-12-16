@@ -5,6 +5,11 @@ export const messages = {
   offline: 'Sin conexión. Algunas acciones no estarán disponibles hasta que vuelva la red.',
   signIn: {
     title: 'Portal de gestión escolar',
+    panel: {
+      headline: 'La gestión de su institución, en un solo lugar.',
+      points: ['Usuarios, roles y permisos de cada persona', 'Módulos que se activan cuando los necesita', 'Cada acceso y cada cambio queda registrado'],
+    },
+    emergency: 'Acceso de emergencia',
     lead: 'Ingrese con su cuenta institucional para acceder a sus aplicaciones.',
     action: 'Iniciar sesión',
     footer: 'Acceso institucional seguro',

@@ -3,7 +3,7 @@ import { appPath } from '@/config/basePath'
 import type { AuthClient } from './authClient'
 import { AuthContext, type AuthState } from './authContext'
 
-const PUBLIC_RETURN_PATHS = ['/callback', '/signed-out']
+const PUBLIC_RETURN_PATHS = ['/callback', '/signed-out', '/emergency']
 
 const shouldResume = (client: AuthClient) =>
   !PUBLIC_RETURN_PATHS.includes(appPath(window.location.pathname)) && client.canResume()

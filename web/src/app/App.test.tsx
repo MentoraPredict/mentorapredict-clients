@@ -149,6 +149,8 @@ describe('navigation by role', () => {
       '/audit',
       '/audit/integrity',
       '/audit/alerts',
+      '/audit/access-report',
+      '/audit/breaches',
       '/help',
     ])
   })
