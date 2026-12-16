@@ -4,14 +4,18 @@ import { DEMO_USER_ID } from '../identity/demoUser'
 import {
   listAnomalyAlerts,
   listAuditRecords,
+  listBreaches,
   listIntegrityCheckpoints,
+  readAccessReport,
   readAuditRecord,
+  readBreach,
+  registerBreach,
   verifyIntegrity,
   type AuditRecord,
   type RecordFilter,
 } from './api'
 import { createAuditDemo, simulatedHash, type AuditDemoOptions } from './demo'
-import { anomalyText, fieldText, purposeText, producerText, shortId, verificationText } from './texts'
+import { anomalyText, fieldText, noticeText, purposeText, producerText, rolesText, shortId, verificationText } from './texts'
 
 function demoApi(options: AuditDemoOptions = {}) {
   const handle = createAuditDemo(options)
@@ -222,5 +226,81 @@ describe('texts', () => {
     expect(verificationText({ intact: false, checkedFrom: 1, checkedTo: 61, checkpointsChecked: 3, firstBrokenRecordNumber: 37, reason: 'RECORD_HASH_MISMATCH' })).toContain(
       'La cadena se rompe en el registro 37.',
     )
+  })
+})
+
+const STUDENT = '20000000-0000-4000-8000-000000000001'
+
+describe('access report', () => {
+  it('says with which roles a resource was reached, and names nobody', async () => {
+    const answer = await readAccessReport(demoApi(), 'STUDENT', STUDENT)
+    if (!answer.ok) throw new Error('the demo answers the report')
+    expect(answer.data.items.length).toBeGreaterThan(0)
+    for (const access of answer.data.items) {
+      expect(Object.keys(access).sort()).toEqual(['occurredAt', 'purpose', 'result', 'roles'])
+    }
+    expect(answer.data.items.some((access) => access.roles.includes('AUT'))).toBe(true)
+  })
+
+  it('pages the accesses and records the query of the report', async () => {
+    const api = demoApi()
+    const first = await readAccessReport(api, 'STUDENT', STUDENT, { limit: 1 })
+    if (!first.ok || !first.data.nextCursor) throw new Error('there is more than one access')
+    const next = await readAccessReport(api, 'STUDENT', STUDENT, { limit: 1, cursor: first.data.nextCursor })
+    expect(next.ok && next.data.items).toHaveLength(1)
+    const log = await listAuditRecords(api, { resourceType: 'AUDIT_LOG' }, { limit: 200 })
+    expect(log.ok && log.data.items.length).toBeGreaterThan(4)
+  })
+
+  it('refuses a resource that is not an identifier', async () => {
+    const answer = await readAccessReport(demoApi(), 'STUDENT', 'nobody')
+    expect(!answer.ok && answer.failure).toBe('invalid')
+  })
+})
+
+describe('breaches', () => {
+  const period = () => ({
+    knownAt: new Date(Date.now() - 3_600_000).toISOString(),
+    summary: 'Una sesión quedó abierta en un equipo compartido.',
+    from: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    to: new Date().toISOString(),
+  })
+
+  it('registers one, works out what it reached and gives 24 hours to notify', async () => {
+    const api = demoApi()
+    const body = { ...period(), resourceType: 'STUDENT' }
+    const answer = await registerBreach(api, body)
+    if (!answer.ok) throw new Error('the demo registers the breach')
+    const { breach, affected } = answer.data
+    expect(Date.parse(breach.noticeDeadline) - Date.parse(breach.knownAt)).toBe(24 * 3_600_000)
+    expect(affected.length).toBeGreaterThan(0)
+    expect(new Set(affected.map((item) => item.resourceId)).size).toBe(affected.length)
+    expect(affected.every((item) => item.resourceType === 'STUDENT')).toBe(true)
+
+    const listed = await listBreaches(api)
+    expect(listed.ok && listed.data.items[0]?.id).toBe(breach.id)
+    const read = await readBreach(api, breach.id)
+    expect(read.ok && read.data.affected).toEqual(affected)
+  })
+
+  it('refuses a period that ends before it starts and a moment that has not come', async () => {
+    const api = demoApi()
+    const backwards = await registerBreach(api, { ...period(), from: period().to, to: period().from })
+    const future = await registerBreach(api, { ...period(), knownAt: new Date(Date.now() + 86_400_000).toISOString() })
+    expect([backwards.ok, future.ok]).toEqual([false, false])
+  })
+
+  it('does not find a breach that does not exist', async () => {
+    const answer = await readBreach(demoApi(), '70000000-0000-4000-8000-000000000999')
+    expect(!answer.ok && answer.failure).toBe('not-found')
+  })
+
+  it('says in words the roles and the time left to notify', () => {
+    expect(rolesText([])).toBe('Sin rol registrado')
+    expect(rolesText(['DOC', 'CUSTOM:x'])).toBe('Docente, Rol personalizado')
+    const now = Date.parse('2026-12-14T12:00:00Z')
+    expect(noticeText('2026-12-14T11:00:00Z', now)).toBe('El plazo de 24 horas para avisar ya venció.')
+    expect(noticeText('2026-12-14T12:30:00Z', now)).toBe('Quedan 30 min para avisar a los afectados.')
+    expect(noticeText('2026-12-15T06:00:00Z', now)).toBe('Quedan 18 h para avisar a los afectados.')
   })
 })

@@ -1,3 +1,5 @@
+import { withoutTrailingSlashes } from '@mentorapredict/core/text'
+
 export interface AppConfig {
   /** Address of the REST API of module A, without a final slash. Null while it is not configured. */
   apiBaseUrl: string | null
@@ -14,7 +16,7 @@ export type Settings = Partial<Record<Name, string>>
  * only accepts HTTPS: plain HTTP is for the server of your own computer.
  */
 export function readAddress(value: string | undefined, development: boolean): string | null {
-  const address = value?.trim().replace(/\/+$/, '') ?? ''
+  const address = withoutTrailingSlashes(value?.trim() ?? '')
   const accepted = development ? /^https?:\/\/[^/\s]/i : /^https:\/\/[^/\s]/i
   return accepted.test(address) ? address : null
 }
