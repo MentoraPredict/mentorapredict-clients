@@ -68,7 +68,8 @@ Jobs 5, 6 and 7 count their own tests from the log of Turborepo and leave the nu
 ## Vulnerable dependencies
 
 Job 2 runs Trivy on `pnpm-lock.yaml`, development dependencies included, and looks for high and
-critical vulnerabilities that already have a fix. For now a finding only adds a warning; a scan that
+critical vulnerabilities that already have a fix. CI passes `--report-only-vulnerabilities`: a
+finding does not block, it adds a warning to the run and is listed in the job summary. A scan that
 cannot finish fails the job. To accept a finding for a limited time, add it with a reason and an
 expiry date to [`exceptions.json`](../.github/trivy/exceptions.json).
 

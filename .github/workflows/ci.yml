@@ -73,17 +73,12 @@ jobs:
         run: python3 .github/scripts/scan-security.py selftest
       - name: Buscar secretos en el repositorio
         run: python3 .github/scripts/scan-security.py repo --reports "$RUNNER_TEMP/reportes-seguridad"
-      # Informative while the team gets used to it: findings only warn. A scan that cannot finish
-      # fails. To block the merge too, leave only the command.
+      # Informative: findings are listed in the summary of the run and do not block. A scan that
+      # cannot finish fails. To block the merge too, remove --report-only-vulnerabilities.
       - name: Buscar dependencias con vulnerabilidades (informativo)
         run: |
-          estado=0
-          python3 .github/scripts/scan-security.py dependencies --reports "$RUNNER_TEMP/reportes-seguridad" || estado=$?
-          if [ "$estado" = 1 ]; then
-            echo "::warning::Hay dependencias con vulnerabilidades altas o críticas. Revise este paso y su reporte."
-          else
-            exit "$estado"
-          fi
+          python3 .github/scripts/scan-security.py dependencies \
+            --reports "$RUNNER_TEMP/reportes-seguridad" --report-only-vulnerabilities
       - name: Guardar los reportes de seguridad
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
