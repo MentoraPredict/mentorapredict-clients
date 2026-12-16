@@ -76,6 +76,22 @@ function TypedSignIn({ method, alone, submit, onOtherMethod }: TypedSignInProps)
   )
 }
 
+/** What is under the ways to sign in: the presentation and, where it exists, the emergency access. */
+function SignInLinks({ emergency }: { emergency: boolean }) {
+  return (
+    <div className="flex w-full flex-col items-center gap-2 border-t border-line pt-4 text-center text-xs text-ink-soft">
+      <Link to="/welcome" className="font-semibold text-brand underline">
+        {messages.signIn.about}
+      </Link>
+      {emergency && (
+        <Link to={EMERGENCY_PATH} className="text-ink-soft underline">
+          {messages.signIn.emergency}
+        </Link>
+      )}
+    </div>
+  )
+}
+
 interface SignInPageProps {
   returnTo: string
   institutionName: string | null
@@ -160,16 +176,7 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
           )}
         </>
       )}
-      <div className="flex w-full flex-col items-center gap-2 border-t border-line pt-4 text-center text-xs text-ink-soft">
-        <Link to="/welcome" className="font-semibold text-brand underline">
-          {messages.signIn.about}
-        </Link>
-        {options.emergency && (
-          <Link to={EMERGENCY_PATH} className="text-ink-soft underline">
-            {messages.signIn.emergency}
-          </Link>
-        )}
-      </div>
+      <SignInLinks emergency={!!options.emergency} />
     </SignInTemplate>
   )
 }
