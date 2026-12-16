@@ -168,7 +168,7 @@ SAST_STATES = {"": "⚪ Sin análisis: ningún ambiente tiene SONAR_ENABLED",
 def state(job: str, env: dict) -> str:
     result = env.get(job, "")
     if job == "SAST" and result == "skipped":
-        return "⚪ Omitido: solo en PR a qa o main"
+        return "⚪ Omitido: solo en PR a qa o main y con CI_SONARQUBE"
     if job == "SAST" and result == "success":
         return SAST_STATES.get(env.get("SAST_ESTADO", ""), STATES["success"])
     if result != "skipped":

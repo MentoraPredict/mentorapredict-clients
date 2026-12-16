@@ -58,8 +58,9 @@ the APK fails.
 
 ## 6. Static security analysis (SonarQube)
 
-The analysis uses the SonarQube of the course. Each member of the team configures one environment
-with their own account; [`docs/sonarqube.md`](../docs/sonarqube.md) explains how.
+The analysis is optional: it runs only with the repository variable `CI_SONARQUBE` set to `true`. It uses
+the SonarQube of the course, and each member of the team configures one environment with their own
+account; [`docs/sonarqube.md`](../docs/sonarqube.md) explains how.
 
 ## Only with a domain
 

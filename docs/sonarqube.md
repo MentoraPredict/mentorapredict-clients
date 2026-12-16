@@ -36,6 +36,7 @@ Hace falta permiso de administración del repositorio.
 
 | Nombre | Valor |
 | --- | --- |
+| `CI_SONARQUBE` | `true` para que el CI haga el análisis. **Sin ella, el análisis no corre**: el check *9 · Análisis SAST* queda omitido |
 | `SONAR_HOST_URL` | La dirección `https` que publica el curso. Si cambia, solo se cambia aquí |
 | `SONAR_BLOCKING` | No la crees todavía. Con `true`, el análisis bloquea el merge |
 
@@ -61,8 +62,9 @@ de este repositorio puede llegar a los demás secretos de ese ambiente.
 
 ## 3. Qué hace el CI
 
-El workflow *Análisis SAST* corre en los **pull requests a `qa` y a `main`**, y a mano cuando ya está
-en `main`. No corre en los PR a `dev`. La edición del servidor guarda un solo historial por proyecto,
+El workflow *Análisis SAST* es **opcional**: corre solo si la variable `CI_SONARQUBE` del repositorio es
+`true`. Con ella, corre en los **pull requests a `qa` y a `main`**, y a mano cuando ya está en `main`.
+No corre en los PR a `dev`. La edición del servidor guarda un solo historial por proyecto,
 así que el dashboard muestra el último análisis, venga de `qa` o de `main`: toma las capturas de la
 entrega después del PR a `main`.
 
