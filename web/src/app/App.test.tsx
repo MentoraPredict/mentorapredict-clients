@@ -72,6 +72,18 @@ describe('sign-in', () => {
 })
 
 describe('navigation by role', () => {
+  it('shows an administrator the applications of administration, without a side bar', async () => {
+    await signedIn(['ADM'])
+    expect(await tiles()).toEqual([
+      '/users',
+      '/modules',
+      '/settings',
+      '/integrations',
+      '/audit',
+      '/help',
+    ])
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  })
 
   it('shows a teacher the classroom applications and not the administration ones', async () => {
     await signedIn(['DOC'])
@@ -114,8 +126,42 @@ describe('navigation by role', () => {
     expect(within(bottom!).getByRole('link', { name: 'Ayuda' })).toHaveAttribute('href', '/help')
   })
 
+  it('has the roles, the permissions, the views, the server actions and the access of support among the options of Configuración', async () => {
+    await signedIn(['ADM'], '/settings')
+    const nav = within(sideNav('Configuración'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings',
+      '/settings/periods',
+      '/settings/roles',
+      '/settings/permissions',
+      '/settings/access-methods',
+      '/settings/views',
+      '/settings/server-actions',
+      '/settings/support',
+      '/help',
+    ])
+  })
 
+  it('has the records, the integrity and the alerts among the options of Auditoría', async () => {
+    await signedIn(['ADM'], '/audit')
+    const nav = within(sideNav('Auditoría'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/audit',
+      '/audit/integrity',
+      '/audit/alerts',
+      '/help',
+    ])
+  })
 
+  it('has the connections and the deliveries among the options of Integraciones', async () => {
+    await signedIn(['ADM'], '/integrations')
+    const nav = within(sideNav('Integraciones'))
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/integrations',
+      '/integrations/deliveries',
+      '/help',
+    ])
+  })
 
   it('collapses the side bar, keeps the names and remembers the choice', async () => {
     await signedIn(['ADM'], '/users')
