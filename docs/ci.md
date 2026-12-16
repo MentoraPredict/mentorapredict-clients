@@ -30,7 +30,7 @@ Shared steps live in `.github/actions/`: `preparar-node` (Node, pnpm and depende
 | 6 · Pruebas funcionales | A package is affected | Yes |
 | 7 · Pruebas E2E | Pull request to `qa` or `main`, a change in the tests, or by hand | Yes |
 | 8 · APK de prueba (móvil) | Pull request to `qa` or `main` that changes the native side of the application | No |
-| 9 · Análisis SAST | Pull request to `qa` or `main`. Without an environment that has `SONAR_ENABLED` it passes without analyzing | Yes, when enabled |
+| 9 · Análisis SAST | Only with the repository variable `CI_SONARQUBE`: pull request to `qa` or `main`. Without an environment that has `SONAR_ENABLED` it passes without analyzing | No, unless `SONAR_BLOCKING` is `true` |
 | Resultado de CI | Always | **Required by the branch rules**, with `commitlint` |
 
 Do not rename `Resultado de CI` or `commitlint` without changing the branch rules in GitHub.

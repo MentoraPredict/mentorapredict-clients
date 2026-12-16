@@ -58,18 +58,9 @@ the APK fails.
 
 ## 6. Static security analysis (SonarQube)
 
-Only to analyze pull requests to `qa` and `main`; the server and its use are in
-[SonarQube](../docs/sonarqube.md). In `MOD-A-QA`, `MOD-B-QA` or `MOD-C-QA`:
-
-| Name | Kind | Value |
-| --- | --- | --- |
-| `SONAR_ENABLED` | Variable | `true`. Without it, CI does not use this environment |
-| `SONAR_HOST_URL` | Variable | The `https` address of the server |
-| `SONAR_TOKEN` | Secret | The token of the server, the same as in `mentorapredict-services` |
-
-The analysis runs on the pull request, not on `qa`: if the environment is limited to the branch `qa`
-(section 5), add `refs/pull/*/merge` to its branches. A pull request of this repository can then
-reach the other secrets of that environment.
+The analysis is optional: it runs only with the repository variable `CI_SONARQUBE` set to `true`. It uses
+the SonarQube of the course, and each member of the team configures one environment with their own
+account; [`docs/sonarqube.md`](../docs/sonarqube.md) explains how.
 
 ## Only with a domain
 

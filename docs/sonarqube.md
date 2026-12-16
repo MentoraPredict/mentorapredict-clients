@@ -1,60 +1,116 @@
-# Static analysis with SonarQube
+# Análisis con SonarQube (SAST)
 
-This repository is analyzed by the SonarQube of the **analysis laboratory**, a laboratory apart from
-the ones of QA and production. The server is defined and loaded from `mentorapredict-services`:
-[its guide](https://github.com/MentoraPredict/mentorapredict-services/blob/dev/infra/sonarqube/README.md)
-says how to create it. Nothing is deployed from this repository.
+El repositorio se analiza con el **SonarQube de la materia** y su Quality Gate `QA-26-27-Gate`. No hay
+un servidor propio: la dirección del servidor es la misma para todo el equipo y **la cuenta es de cada
+integrante**, con su proyecto y su token.
 
-## Configure it here
-
-1. **Have the server running.** Whoever loads it gets the address and one token. The same token
-   serves both repositories.
-2. **In GitHub**, in this repository, under **Settings > Environments**, open `MOD-A-QA`,
-   `MOD-B-QA` or `MOD-C-QA` and add:
-
-   | Name | Kind | Value |
-   | --- | --- | --- |
-   | `SONAR_ENABLED` | Environment variable | `true`. Without it, CI does not use this environment |
-   | `SONAR_HOST_URL` | Environment variable | The address, such as `https://3.220.0.10.sslip.io` |
-   | `SONAR_TOKEN` | Environment secret | The token of the server |
-
-   No AWS credentials are needed: CI only talks to SonarQube over HTTPS.
-
-One environment is enough. With more than one, CI analyzes with the first of A, B and C whose server
-answers.
-
-## What runs
-
-Job **9 · Análisis SAST** of a pull request to `qa` or `main`, or the workflow *Análisis SAST* by
-hand, once it is in `main`. It measures the coverage of `packages/core`, analyzes `packages`, `web`,
-`mobile` and `desktop` and waits for the quality gate.
-
-It fails when the gate is not met, or when an environment is enabled and no server answers, which
-includes a laboratory that is off. With none enabled it passes without analyzing.
-
-## The quality gate
-
-It is the same as for the services, and judges the new code: what changed in the last 30 days.
-
-| Condition | Limit |
+| Se comparte | Es de cada integrante |
 | --- | --- |
-| Coverage | At least 80 % |
-| Duplicated lines | At most 3 % |
-| Vulnerabilities | None |
-| Blocker findings, among them a function with cyclomatic complexity over 10 | None |
-| Reliability and maintainability | A |
+| La dirección del servidor | Usuario y contraseña |
+| El workflow y `sonar-project.properties` | Project key y nombre del proyecto |
+| El Quality Gate | Token |
 
-The summary of the run shows each condition, the open vulnerabilities and the findings of the new
-code with their file and line. The repository is public, so anyone can read them.
+## 1. En SonarQube (cada integrante)
 
-## See it in the server
+1. Entra con tu usuario `nombre.apellido` y cambia la contraseña temporal.
+2. **Projects > Create Project > Local project**, con la rama principal `main`:
 
-The address of the server, with the project **MentoraPredict clients**. How to sign in and how to
-create an account for each person is in the guide of the server, under *Sign in*.
+   | Campo | Valor |
+   | --- | --- |
+   | Project display name | `QA2627 - Apellido - Proyecto clients` |
+   | Project key | `qa2627-apellido-proyecto-clients` |
 
-## Limits
+   El Quality Gate se asigna solo.
+3. **My Account > Security > Generate Tokens**, tipo **Global Analysis Token**. Se muestra una sola vez.
+   No lo escribas en ningún archivo del repositorio ni lo compartas.
 
-- SonarQube keeps one history per project: it does not analyze branches or comment pull requests.
-- The free edition does not follow data from where it comes in to where it is used, so it does not
-  find most injections.
-- The unit, functional and end-to-end tests are run by CI, not by SonarQube.
+Cada repositorio necesita **su propio proyecto**: `services` usa `qa2627-apellido-proyecto` y `clients`
+usa `qa2627-apellido-proyecto-clients`. Con la misma clave, el análisis de uno reemplaza al del otro.
+El mismo token sirve para los dos.
+
+## 2. En GitHub (en cada repositorio)
+
+Hace falta permiso de administración del repositorio.
+
+**Una vez para todo el equipo**, en *Settings > Secrets and variables > Actions > Variables*:
+
+| Nombre | Valor |
+| --- | --- |
+| `CI_SONARQUBE` | `true` para que el CI haga el análisis. **Sin ella, el análisis no corre**: el check *9 · Análisis SAST* queda omitido |
+| `SONAR_HOST_URL` | La dirección `https` que publica el curso. Si cambia, solo se cambia aquí |
+| `SONAR_BLOCKING` | No la crees todavía. Con `true`, el análisis bloquea el merge |
+
+**Cada integrante**, en *Settings > Environments*, usa un ambiente y solo uno:
+
+| Ambiente | Integrante |
+| --- | --- |
+| `MOD-A-QA` | |
+| `MOD-B-QA` | |
+| `MOD-C-QA` | |
+
+| Nombre | Tipo | Valor |
+| --- | --- | --- |
+| `SONAR_ENABLED` | Variable | `true`. Sin ella, no se analiza con tu cuenta |
+| `SONAR_PROJECT_KEY` | Variable | Tu Project key de este repositorio |
+| `SONAR_PROJECT_NAME` | Variable | Opcional: el nombre del proyecto |
+| `SONAR_TOKEN` | Secreto | Tu token |
+| `SONAR_READ_TOKEN` | Secreto | Opcional: un *User Token*, si el resumen dice que no pudo leer el detalle |
+
+No crees `SONAR_HOST_URL` en el ambiente: taparía la del repositorio. Si el ambiente limita las ramas
+de despliegue, agrega `refs/pull/*/merge`; si no, GitHub rechaza el trabajo en un PR. Con eso, un PR
+de este repositorio puede llegar a los demás secretos de ese ambiente.
+
+## 3. Qué hace el CI
+
+El workflow *Análisis SAST* es **opcional**: corre solo si la variable `CI_SONARQUBE` del repositorio es
+`true`. Con ella, corre en los **pull requests a `qa` y a `main`**, y a mano cuando ya está en `main`.
+No corre en los PR a `dev`. La edición del servidor guarda un solo historial por proyecto,
+así que el dashboard muestra el último análisis, venga de `qa` o de `main`: toma las capturas de la
+entrega después del PR a `main`.
+
+Analiza una vez por cada integrante activado: si lo activó uno, se hace un análisis; si lo activaron
+dos, dos. En el PR aparece un check *SonarQube MOD-X* por cada uno.
+Antes de analizar corre las pruebas de `packages/core`, que generan la cobertura.
+
+**No bloquea el merge.** Si el gate no se cumple o el servidor no responde, el check deja una
+advertencia y *Resultado de CI* lo anota. La decisión de bloquear está pendiente; para activarlo basta
+crear `SONAR_BLOCKING` con `true`. Un fallo al compilar o en las pruebas sí falla el CI, como siempre.
+
+El resumen de la ejecución tiene la tabla del informe de la materia, las condiciones del gate
+separadas en código nuevo y todo el código, y los hallazgos con archivo, línea y regla. **El
+repositorio es público: cualquiera puede leer ese resumen.**
+
+## 4. El Quality Gate
+
+| Código | Falla si |
+| --- | --- |
+| Nuevo | Hay algún issue; quedan hotspots sin revisar; cobertura menor de 80 %; duplicación mayor de 3 % |
+| Todo | Hay issues Blocker o High; cobertura menor de 60 %; duplicación mayor de 5 %; algún rating (Maintainability, Reliability o Security) peor que B |
+
+El código nuevo se mide desde la versión anterior: sube `sonar.projectVersion` en cada entrega
+(1.0, 1.1, 2.0). Los hotspots se revisan en la web, en la pestaña *Security Hotspots*.
+
+**Alcance de la cobertura.** Solo se mide la cobertura de la lógica compartida de `packages/core`; `web`, `mobile`, `desktop` y `.github` se analizan, pero no cuentan. El instructivo pide la cobertura de todo el código: conviene
+confirmar estas exclusiones con la docente antes de entregar.
+
+## 5. Desde tu computadora
+
+En la raíz del repositorio y en la rama `main`, con tus datos:
+
+Primero la cobertura y después el escáner, en PowerShell:
+
+```powershell
+pnpm install
+pnpm --filter @mentorapredict/core test:unit
+docker run --rm -e SONAR_HOST_URL=<URL> -e SONAR_TOKEN=<TU_TOKEN> -v "${PWD}:/usr/src" sonarsource/sonar-scanner-cli "-Dsonar.projectKey=<TU_CLAVE>" "-Dsonar.projectName=<TU_NOMBRE>"
+```
+
+## 6. Problemas frecuentes
+
+| Síntoma | Causa y solución |
+| --- | --- |
+| `403` con `ERR_NGROK_725` | El túnel del servidor agotó su ancho de banda. Avisa al grupo del curso |
+| `401` o *Not authorized* | Token mal copiado o revocado. Genera otro |
+| *You're not authorized to analyze this project* | La clave no es la del proyecto que creaste |
+| El check dice que falta configuración | Revisa el paso *Sondear SonarQube* del ambiente |
+| La cobertura sale 0 % | No se generó el reporte de las pruebas antes de analizar |
