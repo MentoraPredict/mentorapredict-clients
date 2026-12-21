@@ -87,6 +87,11 @@ async function start() {
   window = await application.firstWindow()
 }
 
+/** Without a session the base address shows the public page, which leads to the sign-in. */
+async function openSignIn() {
+  await window.getByRole('link', { name: 'Iniciar sesión' }).first().click()
+}
+
 test.beforeEach(async () => {
   seen = []
   server = simulateIdentity()
@@ -103,6 +108,7 @@ test.afterEach(async () => {
 })
 
 test('a local account keeps its session after closing the application, and signs out', async () => {
+  await openSignIn()
   await window.getByRole('button', { name: 'Ingresar con usuario y contraseña' }).click()
   await window.getByLabel('Usuario').fill('docente')
   await window.getByLabel('Contraseña', { exact: true }).fill('una clave de prueba')
@@ -126,6 +132,7 @@ test('a local account keeps its session after closing the application, and signs
 })
 
 test('Keycloak opens in the browser of the computer and comes back to the application', async () => {
+  await openSignIn()
   await window.getByRole('button', { name: 'Ingresar con Keycloak' }).click()
   await expect(window.getByText('Continúe en el navegador')).toBeVisible()
 
