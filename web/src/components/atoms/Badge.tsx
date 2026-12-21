@@ -3,6 +3,9 @@ import type { ReactNode } from 'react'
 const tones = {
   brand: 'bg-brand-soft text-brand',
   neutral: 'border border-line bg-sheet text-ink-soft',
+  success: 'bg-success-soft text-success',
+  warning: 'bg-warning-soft text-warning',
+  danger: 'bg-danger-soft text-danger',
 }
 
 export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof tones; children: ReactNode }) {

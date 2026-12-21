@@ -15,6 +15,19 @@ export interface components {
     SessionResponse: { accessToken: string; tokenType: string; expiresAt: string; refreshExpiresAt: string; refreshToken?: string }
     PasswordChangeRequest: { currentPassword: string; newPassword: string }
     CreateLocalAccountRequest: { personId: string; firstName: string; secondName?: string; surname: string }
+    CreateAdministrativeAccountRequest: { username: string }
+    PermissionGrant: { permission: string; scopes: string[] }
+    PermissionScopesRequest: { scopes?: string[] }
+    DirectPermissionsResponse: {
+      userId: string
+      grants: components['schemas']['PermissionGrant'][]
+      denials: components['schemas']['PermissionGrant'][]
+    }
+    EffectivePermissionsResponse: {
+      version: string
+      grants: components['schemas']['PermissionGrant'][]
+      denials: components['schemas']['PermissionGrant'][]
+    }
     LocalAccountResponse: { userId: string; username: string; temporaryPassword: string }
     CreateAccountRequest: { personId: string; email: string }
     AccountResponse: { accountId: string }
@@ -55,6 +68,25 @@ export interface components {
     }
     KeycloakConfirmationResponse: { accountsThatStopWorking: number }
     UserReference: { userId: string }
+    // GET /v1/users without `username` lists the users of the institution. `name` is the first, second and surname
+    // joined; an account without a kept name comes with its user name, and without the parts.
+    UserItem: {
+      userId: string
+      username: string
+      name: string
+      firstName?: string
+      secondName?: string
+      surname?: string
+      /** An https address or a small image as `data:image/…;base64,` (see `picture.ts`). */
+      picture?: string
+      email?: string
+      roles: string[]
+      method: AccessProviderKind
+      active: boolean
+    }
+    // PATCH /v1/users/{userId}. An empty `picture` removes it, and without the field it stays. The server decides who may change what.
+    UserProfileChange: { firstName: string; secondName?: string; surname: string; picture?: string }
+    UsersResponse: { users: components['schemas']['UserItem'][] }
     UserKeycloakAccount: { subject: string; found: boolean; username?: string; email?: string }
     KeycloakAccountItem: { subject: string; username: string; email?: string; firstName?: string; lastName?: string; linkedUserId?: string }
     KeycloakAccountsResponse: { accounts: components['schemas']['KeycloakAccountItem'][] }
