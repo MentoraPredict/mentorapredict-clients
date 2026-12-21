@@ -57,7 +57,7 @@ describe('sign-in', () => {
     fake.client.completeSignIn.mockRejectedValue(new Error('invalid_grant'))
     renderApp(fake, { path: '/callback' })
 
-    expect(await screen.findByRole('heading', { name: 'No pudimos iniciar su sesión' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'No pudimos iniciar su sesión' })).toBeInTheDocument())
     expect(screen.queryByText(/invalid_grant/)).not.toBeInTheDocument()
   })
 
@@ -105,7 +105,7 @@ describe('navigation by role', () => {
     // The way back is the button of the header, named after the application.
     expect(nav.queryByRole('link', { name: 'Aplicaciones' })).not.toBeInTheDocument()
     await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: /^Usuarios/ }))
-    expect(await screen.findByRole('heading', { name: GREETING })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: GREETING })).toBeInTheDocument())
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
@@ -259,12 +259,12 @@ describe('navigation by role', () => {
 
   it('changes the applications when the role changes, and goes to the home page', async () => {
     await signedIn(['ADM', 'DOC'], '/users')
-    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Usuarios' })).toBeInTheDocument())
 
     await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
     await userEvent.click(screen.getByRole('radio', { name: 'Docente' }))
 
-    expect(await screen.findByRole('heading', { name: GREETING })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: GREETING })).toBeInTheDocument())
     expect(await tiles()).toContain('/classrooms')
     expect(await tiles()).not.toContain('/users')
   })
@@ -272,7 +272,7 @@ describe('navigation by role', () => {
   it('opens the home page with the greeting, the name and the role', async () => {
     await signedIn(['ADM'], '/', { name: 'María López' })
 
-    expect(await screen.findByRole('heading', { name: /^Buen.*, María López$/ })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: /^Buen.*, María López$/ })).toBeInTheDocument())
     expect(within(screen.getByRole('main')).getByText('Administrador de la institución')).toBeInTheDocument()
   })
 
@@ -332,7 +332,7 @@ describe('navigation by role', () => {
 
     await userEvent.click(bell())
 
-    expect(await screen.findByRole('heading', { name: 'Notificaciones' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Notificaciones' })).toBeInTheDocument())
     expect(bell()).toHaveAttribute('aria-current', 'page')
   })
 
@@ -351,30 +351,30 @@ describe('navigation by role', () => {
 describe('guards', () => {
   it('denies a section that the role does not have, without revealing data', async () => {
     await signedIn(['DOC'], '/users')
-    expect(await screen.findByRole('heading', { name: 'No tiene permiso para esta sección' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'No tiene permiso para esta sección' })).toBeInTheDocument())
     expect(screen.queryByText(/otros de sus roles|cambia a otro/i)).not.toBeInTheDocument()
   })
 
   it('suggests changing role when another role of the person has the section', async () => {
     // The active role is the first one (ADM), and only DOC has the classrooms.
     await signedIn(['DOC', 'ADM'], '/classrooms')
-    expect(await screen.findByText(/cambia a otro de sus roles/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText(/cambia a otro de sus roles/)).toBeInTheDocument())
   })
 
   it('does not show a section of an optional module that is not active', async () => {
     await signedIn(['ADM'], '/billing')
-    expect(await screen.findByRole('heading', { name: 'No tiene permiso para esta sección' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'No tiene permiso para esta sección' })).toBeInTheDocument())
   })
 
   it('shows "not found" for an unknown path', async () => {
     await signedIn(['DOC'], '/no-existe')
-    expect(await screen.findByRole('heading', { name: 'No encontramos esta página' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'No encontramos esta página' })).toBeInTheDocument())
   })
 
   it('does not open the shell for a platform account', async () => {
     const fake = createFakeAuthClient({ session: session(['PLT_ADMIN']), returnTo: '/' })
     renderApp(fake, { path: '/callback' })
-    expect(await screen.findByRole('heading', { name: 'Su cuenta es de la plataforma' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Su cuenta es de la plataforma' })).toBeInTheDocument())
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
@@ -384,7 +384,7 @@ describe('guards', () => {
       returnTo: '/',
     })
     renderApp(fake, { path: '/callback' })
-    expect(await screen.findByRole('heading', { name: 'Su cuenta no tiene acceso' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Su cuenta no tiene acceso' })).toBeInTheDocument())
   })
 })
 
@@ -393,7 +393,7 @@ describe('session', () => {
     const fake = await signedIn(['ADM'], '/users')
     act(() => fake.expire())
 
-    expect(await screen.findByRole('heading', { name: 'Su sesión ha vencido' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Su sesión ha vencido' })).toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión de nuevo' }))
     expect(fake.client.signIn).toHaveBeenCalledWith('/users', undefined)
   })
@@ -418,7 +418,7 @@ describe('session', () => {
 
   it('shows what the session knows in the profile, and no personal data', async () => {
     await signedIn(['DOC', 'REP'], '/profile')
-    expect(await screen.findByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument())
     expect(screen.getByText('user-1')).toBeInTheDocument()
     expect(screen.getByText('Cuenta propia de la institución')).toBeInTheDocument()
   })
@@ -446,6 +446,6 @@ describe('configuration', () => {
         apiBaseUrl: '/api',
       },
     })
-    expect(await screen.findByRole('heading', { name: 'Cobros' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Cobros' })).toBeInTheDocument())
   })
 })
