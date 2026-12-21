@@ -1,3 +1,4 @@
+import { createIdentityDemo } from '@mentorapredict/core/identity/demo'
 import { DEMO_USER_ID } from '@mentorapredict/core/identity/demoUser'
 import { createTenantDemo } from '@mentorapredict/core/tenant/demo'
 import { createApiClient } from '@/api/client'
@@ -43,7 +44,7 @@ export function createDemo() {
       }
     },
   }
-  const servers = [createTenantDemo()]
+  const servers = [createTenantDemo(), createIdentityDemo()]
   const api = createApiClient('', async () => 'demo', async (input, init) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     const answer = servers.map((server) => server(init?.method ?? 'GET', String(input), body)).find(Boolean)

@@ -5,6 +5,7 @@ import { Card } from '@/components/atoms/Card'
 import { RoleLabel } from '@/components/atoms/RoleLabel'
 import { PageHeader } from '@/components/molecules/PageHeader'
 import { messages } from '@/i18n/es-EC'
+import { MyPermissions } from './MyPermissions'
 import { usePageTitle } from './usePageTitle'
 
 /** The token has no name or email, so the profile only shows what the session knows. */
@@ -38,6 +39,7 @@ export function ProfilePage() {
           </div>
         </dl>
       </Card>
+      <MyPermissions />
       <div className="flex flex-wrap gap-3">
         {claims.idp === 'propio' && <Link to="/profile/password" className={buttonStyles('secondary')}>{messages.changePassword.title}</Link>}
         <Link to="/profile/email" className={buttonStyles('secondary')}>
