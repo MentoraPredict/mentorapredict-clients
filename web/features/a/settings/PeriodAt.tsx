@@ -10,6 +10,27 @@ import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { TextField } from '@/components/molecules/TextField'
 import { formatDay, periodsText } from './format'
 
+/** What the service answered about the day that was asked. */
+function Answer({ day, result }: { day: string; result: ApiResult<ParameterVersion> }) {
+  if (!result.ok) {
+    if (result.failure !== 'not-found') return <FailureNotice failure={result.failure} />
+    return (
+      <Alert tone="warning" focus title="No había periodos definidos en esa fecha">
+        <p>La fecha es anterior a la primera versión que guardó la institución.</p>
+      </Alert>
+    )
+  }
+  const { value, validFrom, validUntil } = result.data
+  return (
+    <Alert tone="info" focus title={`El ${formatDay(day)} regían ${periodsText(value.count)} · ${PERIOD_TYPE_NAMES[value.type]}`}>
+      <p>
+        La versión empezó el {formatDay(validFrom)}
+        {validUntil ? ` y terminó el ${formatDay(validUntil)}` : ' y sigue vigente'}.
+      </p>
+    </Alert>
+  )
+}
+
 /** What the periods were on a day: the grades of a past year are read with the rules of that year. */
 export function PeriodAt() {
   const api = useApi()
@@ -51,20 +72,7 @@ export function PeriodAt() {
           </div>
         </form>
       </Card>
-      {result?.ok && asked && (
-        <Alert tone="info" focus title={`El ${formatDay(asked)} regían ${periodsText(result.data.value.count)} · ${PERIOD_TYPE_NAMES[result.data.value.type]}`}>
-          <p>
-            La versión empezó el {formatDay(result.data.validFrom)}
-            {result.data.validUntil ? ` y terminó el ${formatDay(result.data.validUntil)}` : ' y sigue vigente'}.
-          </p>
-        </Alert>
-      )}
-      {result && !result.ok && result.failure === 'not-found' && asked && (
-        <Alert tone="warning" focus title="No había periodos definidos en esa fecha">
-          <p>La fecha es anterior a la primera versión que guardó la institución.</p>
-        </Alert>
-      )}
-      {result && !result.ok && result.failure !== 'not-found' && <FailureNotice failure={result.failure} />}
+      {result && asked && <Answer day={asked} result={result} />}
     </section>
   )
 }

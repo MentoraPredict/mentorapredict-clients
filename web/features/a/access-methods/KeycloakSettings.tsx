@@ -1,4 +1,5 @@
 import { addNote, MAX_NOTE } from '@mentorapredict/core/history'
+import { withoutTrailingSlashes } from '@mentorapredict/core/text'
 import { useCallback, useId, useImperativeHandle, useRef, useState, type ChangeEvent, type FormEvent, type Ref } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult } from '@/api/client'
@@ -58,10 +59,10 @@ const QUESTIONS = {
 }
 
 /** The server ignores the final slash of an address. */
-const address = (value: string) => value.trim().replace(/\/+$/, '')
+const address = (value: string) => withoutTrailingSlashes(value.trim())
 
 /** Only to catch typing mistakes. The server validates. */
-const isHttpUrl = (value: string) => /^https?:\/\/[^\s/?#]+[^\s?#]*$/i.test(value)
+const isHttpUrl = (value: string) => /^https?:\/\/[^\s/?#][^\s?#]*$/i.test(value)
 
 function validate(values: KeycloakConfiguration, secret: string, needsSecret: boolean) {
   const url = (value: string) =>
@@ -97,6 +98,140 @@ function failureTexts(action: Action, result: Extract<ApiResult<void>, { ok: fal
     return { title: 'No se comprobó la conexión', body: `${text}${kept}` }
   }
   return {}
+}
+
+/** What the field of the secret says, according to whether there is one kept. */
+function secretHint(saved: boolean, moved: boolean) {
+  if (!saved) return 'No se vuelve a mostrar al guardarlo.'
+  return moved ? 'Cambió la dirección interna: escriba el secreto de nuevo.' : 'Vacío: se conserva el secreto guardado.'
+}
+
+interface FormNoticesProps {
+  restored: boolean
+  recovered: boolean
+  saved: boolean
+}
+
+function FormNotices({ restored, recovered, saved }: FormNoticesProps) {
+  return (
+    <>
+      {restored && <Alert tone="success" focus title="Se volvió a la configuración original" />}
+      {recovered && (
+        <Alert tone="warning" focus title="Valores anteriores en el formulario">
+          <p>
+            Todavía no se guardó nada. Pruebe la conexión y guarde; si cambió la dirección interna, escriba de nuevo el
+            secreto.
+          </p>
+        </Alert>
+      )}
+      {!saved && <p className="font-semibold">No hay una configuración guardada: se usa la de la instalación.</p>}
+    </>
+  )
+}
+
+interface AtRiskProps {
+  accounts: number
+  question: (typeof QUESTIONS)[keyof typeof QUESTIONS]
+  reason: string
+  onReason: (value: string) => void
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+/** The server changed nothing: it says how many accounts would stop working and waits for a yes. */
+function AccountsAtRisk({ accounts, question, reason, onReason, onConfirm, onCancel }: AtRiskProps) {
+  return (
+    <Alert
+      tone="warning"
+      focus
+      title={
+        accounts === 1
+          ? '1 cuenta dejará de poder ingresar con Keycloak.'
+          : `${accounts} cuentas dejarán de poder ingresar con Keycloak.`
+      }
+    >
+      <p>{question.question}</p>
+      <label className="flex w-full flex-col gap-1 text-sm font-semibold">
+        Motivo (opcional, queda en el historial)
+        <textarea
+          className="min-h-20 rounded-control border border-control bg-sheet px-3 py-2 font-normal text-ink"
+          value={reason}
+          onChange={(event) => onReason(event.target.value)}
+          maxLength={MAX_NOTE}
+        />
+      </label>
+      <div className="flex flex-wrap gap-3">
+        <Button variant="danger" onClick={onConfirm}>
+          {question.accept}
+        </Button>
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+    </Alert>
+  )
+}
+
+/** A change that the server accepted. Going back to the original says it on the form itself. */
+function Accepted({ action }: { action: Action }) {
+  if (action === 'test') {
+    return (
+      <Alert tone="success" focus title="Conexión comprobada">
+        <p>Los datos funcionan. Todavía no se guardaron.</p>
+      </Alert>
+    )
+  }
+  return action === 'save' ? <Alert tone="success" focus title="Configuración de Keycloak guardada" /> : null
+}
+
+interface OutcomeProps {
+  outcome: Outcome | null
+  reason: string
+  onReason: (value: string) => void
+  onCancel: () => void
+}
+
+/** How the last thing asked of the server ended. */
+function KeycloakOutcome({ outcome, reason, onReason, onCancel }: OutcomeProps) {
+  if (!outcome) return null
+  const { action, result, retry, confirm } = outcome
+  if (result.ok) return <Accepted action={action} />
+  const accounts = accountsAtRisk(result)
+  if (accounts !== null && action !== 'test') {
+    return (
+      <AccountsAtRisk
+        accounts={accounts}
+        question={QUESTIONS[action]}
+        reason={reason}
+        onReason={onReason}
+        onConfirm={() => confirm(reason.trim())}
+        onCancel={onCancel}
+      />
+    )
+  }
+  return <FailureNotice failure={result.failure} {...failureTexts(action, result)} onRetry={retry} />
+}
+
+interface ConnectionButtonsProps {
+  sending: Action | null
+  restorable: boolean
+  onTest: () => void
+  onRestore: () => void
+}
+
+function ConnectionButtons({ sending, restorable, onTest, onRestore }: ConnectionButtonsProps) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Button variant="secondary" onClick={onTest} busy={sending === 'test'} disabled={!!sending}>
+        {sending === 'test' ? 'Probando…' : 'Probar conexión'}
+      </Button>
+      {restorable && (
+        <Button variant="secondary" onClick={onRestore} busy={sending === 'restore'} disabled={!!sending}>
+          {sending === 'restore' ? 'Volviendo…' : 'Volver a la configuración original'}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 interface KeycloakFormProps {
@@ -139,8 +274,6 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
   // The saved secret is only used with the internal address it was saved for.
   const moved = !!saved && address(draft.baseUrl) !== address(saved.baseUrl)
   const needsSecret = !saved || moved
-  const atRisk = outcome && accountsAtRisk(outcome.result)
-  const question = outcome && outcome.action !== 'test' ? QUESTIONS[outcome.action] : null
 
   const edit = (change: () => void) => {
     change()
@@ -249,16 +382,7 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
         disabled={!!sending}
         onDiscard={discard}
       />
-      {showRestored && <Alert tone="success" focus title="Se volvió a la configuración original" />}
-      {recovered.length > 0 && (
-        <Alert tone="warning" focus title="Valores anteriores en el formulario">
-          <p>
-            Todavía no se guardó nada. Pruebe la conexión y guarde; si cambió la dirección interna, escriba de nuevo el
-            secreto.
-          </p>
-        </Alert>
-      )}
-      {!saved && <p className="font-semibold">No hay una configuración guardada: se usa la de la instalación.</p>}
+      <FormNotices restored={showRestored} recovered={recovered.length > 0} saved={!!saved} />
       {/* Two columns: the five fields fit in three short rows instead of a tall column. */}
       <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         <TextField
@@ -279,13 +403,7 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
           label="Secreto del cliente"
           name="secret"
           type="password"
-          hint={
-            !saved
-              ? 'No se vuelve a mostrar al guardarlo.'
-              : moved
-                ? 'Cambió la dirección interna: escriba el secreto de nuevo.'
-                : 'Vacío: se conserva el secreto guardado.'
-          }
+          hint={secretHint(!!saved, moved)}
           error={errors.secret}
           value={secret}
           onChange={(event) => edit(() => setSecret(event.target.value))}
@@ -296,71 +414,29 @@ function KeycloakForm({ initial, restored, onRestored, onSaved, ref }: KeycloakF
         />
       </div>
 
-      {outcome?.result.ok && outcome.action === 'test' && (
-        <Alert tone="success" focus title="Conexión comprobada">
-          <p>Los datos funcionan. Todavía no se guardaron.</p>
-        </Alert>
-      )}
-      {outcome?.result.ok && outcome.action === 'save' && (
-        <Alert tone="success" focus title="Configuración de Keycloak guardada" />
-      )}
-      {atRisk !== null && atRisk !== undefined && question ? (
-        <Alert
-          tone="warning"
-          focus
-          title={
-            atRisk === 1
-              ? '1 cuenta dejará de poder ingresar con Keycloak.'
-              : `${atRisk} cuentas dejarán de poder ingresar con Keycloak.`
-          }
-        >
-          <p>{question.question}</p>
-          <label className="flex w-full flex-col gap-1 text-sm font-semibold">
-            Motivo (opcional, queda en el historial)
-            <textarea
-              className="min-h-20 rounded-control border border-control bg-sheet px-3 py-2 font-normal text-ink"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={MAX_NOTE}
-            />
-          </label>
-          <div className="flex flex-wrap gap-3">
-            <Button variant="danger" onClick={() => outcome?.confirm(reason.trim())}>
-              {question.accept}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setOutcome(null)
-                setReason('')
-              }}
-            >
-              Cancelar
-            </Button>
-          </div>
-        </Alert>
-      ) : (
-        outcome &&
-        !outcome.result.ok && (
-          <FailureNotice
-            failure={outcome.result.failure}
-            {...failureTexts(outcome.action, outcome.result)}
-            onRetry={outcome.retry}
-          />
-        )
-      )}
+      <KeycloakOutcome
+        outcome={outcome}
+        reason={reason}
+        onReason={setReason}
+        onCancel={() => {
+          setOutcome(null)
+          setReason('')
+        }}
+      />
 
-      <div className="flex flex-wrap gap-3">
-        <Button variant="secondary" onClick={() => send('test')} busy={sending === 'test'} disabled={!!sending}>
-          {sending === 'test' ? 'Probando…' : 'Probar conexión'}
-        </Button>
-        {saved && (
-          <Button variant="secondary" onClick={restore} busy={sending === 'restore'} disabled={!!sending}>
-            {sending === 'restore' ? 'Volviendo…' : 'Volver a la configuración original'}
-          </Button>
-        )}
-      </div>
+      <ConnectionButtons sending={sending} restorable={!!saved} onTest={() => send('test')} onRestore={restore} />
     </form>
+  )
+}
+
+/** A reason that the server did not keep, so the person does not lose it. */
+function LostReason({ reason }: { reason: string }) {
+  if (!reason) return null
+  return (
+    <Alert tone="warning" title="El cambio se hizo, pero no se guardó el motivo">
+      <p>Añádalo como nota en el historial:</p>
+      <p className="break-words whitespace-pre-line">{reason}</p>
+    </Alert>
   )
 }
 
@@ -378,7 +454,6 @@ export function KeycloakSettings({ onChanged, ref }: KeycloakSettingsProps) {
   const { result, reload } = useQuery(load)
   const [restored, setRestored] = useState(false)
   const missing = result && !result.ok && result.failure === 'not-found'
-  /** A reason that the server did not keep, so the person does not lose it. */
   const [lostReason, setLostReason] = useState('')
 
   const afterChange = async (reason: string) => {
@@ -401,12 +476,7 @@ export function KeycloakSettings({ onChanged, ref }: KeycloakSettingsProps) {
           guardar, y se enlazan de nuevo desde cada usuario con «Enlazar con Keycloak». Cambiar la configuración puede interrumpir los ingresos en curso.
         </p>
       </Alert>
-      {lostReason && (
-        <Alert tone="warning" title="El cambio se hizo, pero no se guardó el motivo">
-          <p>Añádalo como nota en el historial:</p>
-          <p className="break-words whitespace-pre-line">{lostReason}</p>
-        </Alert>
-      )}
+      <LostReason reason={lostReason} />
       {!result && <LoadingBlock label="Cargando la configuración de Keycloak…" />}
       {result && !result.ok && !missing && <FailureNotice failure={result.failure} onRetry={reload} />}
       {(result?.ok || missing) && (

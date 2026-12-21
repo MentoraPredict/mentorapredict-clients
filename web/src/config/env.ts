@@ -1,3 +1,5 @@
+import { withoutTrailingSlashes } from '@mentorapredict/core/text'
+
 export interface AppConfig {
   /** One installation serves one institution (DOC-UXD-02, section 3). The token has no name. */
   institutionName: string | null
@@ -18,7 +20,7 @@ const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]']
  * `/api`: it needs the address of the API, with HTTPS.
  */
 function readApiBaseUrl(value: string | undefined, local: boolean): string | null {
-  const address = (value?.trim() || (local ? '/api' : '')).replace(/\/+$/, '')
+  const address = withoutTrailingSlashes(value?.trim() || (local ? '/api' : ''))
   return local || /^https:\/\/[^/\s]/i.test(address) ? address : null
 }
 

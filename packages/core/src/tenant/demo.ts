@@ -116,28 +116,37 @@ export function createTenantDemo() {
     requires: REQUIRES[code] ?? [],
   })
 
-  function change(code: string, on: boolean): DemoReply {
-    if (!CODES.includes(code)) return reply(404)
-    const current = setting(code)
-    if (!current.contracted) return reply(403)
-    if (current.mandatory) return reply(409, { code: 'MANDATORY_MODULE' })
-    if (on) {
-      const missing = current.requires.filter((item) => !enabled.has(item))
-      if (missing.length > 0) return reply(409, { code: 'MISSING_DEPENDENCY', modules: missing })
-      if (code === 'MOD-09' && !MAY_CHARGE.includes(institution.funding ?? '')) {
-        return reply(409, { code: 'NOT_ALLOWED_FOR_FUNDING' })
-      }
-      enabled.add(code)
-    } else {
-      enabled.delete(code)
+  /** Why a module cannot be turned on, or null when it can. */
+  function refusal(code: string): DemoReply | null {
+    const missing = setting(code).requires.filter((item) => !enabled.has(item))
+    if (missing.length > 0) return reply(409, { code: 'MISSING_DEPENDENCY', modules: missing })
+    if (code === 'MOD-09' && !MAY_CHARGE.includes(institution.funding ?? '')) {
+      return reply(409, { code: 'NOT_ALLOWED_FOR_FUNDING' })
     }
-    moduleLogs.get(code)!.unshift({
-      id: `h${moduleLogs.get(code)!.length + 1}`,
+    return null
+  }
+
+  function recordSwitch(code: string, on: boolean) {
+    const entries = moduleLogs.get(code)!
+    entries.unshift({
+      id: `h${entries.length + 1}`,
       at: new Date().toISOString(),
       ...AUTHOR,
       action: 'MODULE_UPDATED',
       changes: [{ field: 'enabled', before: on ? 'Desactivado' : 'Activo', after: on ? 'Activo' : 'Desactivado' }],
     })
+  }
+
+  function change(code: string, on: boolean): DemoReply {
+    if (!CODES.includes(code)) return reply(404)
+    const current = setting(code)
+    if (!current.contracted) return reply(403)
+    if (current.mandatory) return reply(409, { code: 'MANDATORY_MODULE' })
+    const refused = on ? refusal(code) : null
+    if (refused) return refused
+    if (on) enabled.add(code)
+    else enabled.delete(code)
+    recordSwitch(code, on)
     return reply(200, setting(code))
   }
 
@@ -157,11 +166,8 @@ export function createTenantDemo() {
     return active().filter((item) => item.validFrom <= day).at(-1)?.value.count
   }
 
-  function update(body: InstitutionCorrection): DemoReply {
-    if (!validCorrection(body)) return reply(400)
-    const defined = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined))
-    const next: Institution = { ...institution, ...defined }
-    if (next.logo === '') delete next.logo
+  /** What a correction would break, or null when it can be applied. */
+  function conflict(next: Institution): DemoReply | null {
     if (enabled.has('MOD-09') && !MAY_CHARGE.includes(next.funding ?? '')) {
       return reply(409, { code: 'FUNDING_CONFLICTS_WITH_MODULE' })
     }
@@ -169,12 +175,25 @@ export function createTenantDemo() {
     if (isOrdinaryFiscal(next) && !isOrdinaryFiscal(institution) && currentCount() !== 3) {
       return reply(409, { code: 'CLASSIFICATION_CONFLICTS_WITH_PERIODS' })
     }
-    // An image is not written in the history: it only says that the logo changed.
-    const changes: HistoryChange[] = FIELDS.filter((field) => (institution[field] ?? '') !== (next[field] ?? '')).map((field) => ({
+    return null
+  }
+
+  // An image is not written in the history: it only says that the logo changed.
+  const changesTo = (next: Institution): HistoryChange[] =>
+    FIELDS.filter((field) => (institution[field] ?? '') !== (next[field] ?? '')).map((field) => ({
       field,
       ...(field !== 'logo' && institution[field] ? { before: institution[field] } : {}),
       ...(field !== 'logo' && next[field] ? { after: next[field] } : {}),
     }))
+
+  function update(body: InstitutionCorrection): DemoReply {
+    if (!validCorrection(body)) return reply(400)
+    const defined = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined))
+    const next: Institution = { ...institution, ...defined }
+    if (next.logo === '') delete next.logo
+    const refused = conflict(next)
+    if (refused) return refused
+    const changes = changesTo(next)
     if (changes.length > 0) log.unshift({ id: `h${log.length + 1}`, at: new Date().toISOString(), ...AUTHOR, action: 'INSTITUTION_UPDATED', changes })
     // The first correction that leaves the data complete registers the institution, only once.
     institution = missingForRegistration(next).length === 0 && !next.registeredAt ? { ...next, registeredAt: new Date().toISOString() } : next
@@ -246,39 +265,56 @@ export function createTenantDemo() {
     })
   }
 
-  return (method: string, path: string, body?: unknown): DemoReply | null => {
+  /** Reading a history and writing a note in it. */
+  function historyRoute(entries: HistoryEntry[] | undefined, method: string, body: unknown): DemoReply | null {
+    if (!entries) return reply(404)
+    if (method === 'GET') return reply(200, { entries: entries.slice(0, MAX_ENTRIES).map((entry) => ({ ...entry })) })
+    return method === 'POST' ? addNote(entries, body) : null
+  }
+
+  function moduleRoutes(method: string, path: string, body: unknown): DemoReply | null {
     if (path === '/v1/modules' && method === 'GET') {
-      return reply(200, { institutionName: institution.name, activeModules: [...enabled].sort() })
+      const activeModules = [...enabled].sort((a, b) => a.localeCompare(b))
+      return reply(200, { institutionName: institution.name, activeModules })
     }
     if (path === '/v1/module-settings' && method === 'GET') return reply(200, { modules: CODES.map(setting) })
     const moduleHistory = /^\/v1\/modules\/([^/]+)\/history$/.exec(path)
-    if (moduleHistory) {
-      const entries = moduleLogs.get(decodeURIComponent(moduleHistory[1]!))
-      if (!entries) return reply(404)
-      if (method === 'GET') return reply(200, { entries: entries.slice(0, MAX_ENTRIES).map((entry) => ({ ...entry })) })
-      if (method === 'POST') return addNote(entries, body)
-    }
+    if (moduleHistory) return historyRoute(moduleLogs.get(decodeURIComponent(moduleHistory[1]!)), method, body)
     const module = /^\/v1\/modules\/([^/]+)$/.exec(path)
     if (module && method === 'PUT') return change(module[1]!, (body as { enabled?: unknown } | null)?.enabled === true)
-    if (path === '/v1/institution' && method === 'GET') return reply(200, institution)
-    if (path === '/v1/institution' && method === 'PATCH') return update((body ?? {}) as InstitutionCorrection)
-    if (path === '/v1/institution/history') {
-      if (method === 'GET') return reply(200, { entries: log.slice(0, MAX_ENTRIES).map((entry) => ({ ...entry })) })
-      if (method === 'POST') return addNote(log, body)
-    }
-    if (path === '/v1/parameters' && method === 'GET') return parameters()
-    const history = /^\/v1\/parameters\/([^/]+)\/history$/.exec(path)
-    if (history && method === 'GET') {
-      if (history[1] !== 'GRADING_PERIODS') return reply(404)
-      const sorted = [...versions].sort((a, b) => a.validFrom.localeCompare(b.validFrom) || a.createdAt.localeCompare(b.createdAt))
-      return reply(200, { code: 'GRADING_PERIODS', versions: sorted.map((item) => shown(item, true)) })
-    }
-    const parameter = /^\/v1\/parameters\/([^/?]+)$/.exec(path)
-    if (parameter && method === 'PUT') return changeParameter(parameter[1]!, body)
-    const parameterAt = /^\/v1\/parameters\/([^/?]+)(?:\?(.*))?$/.exec(path)
-    if (parameterAt && method === 'GET') return readAt(parameterAt[1]!, new URLSearchParams(parameterAt[2]).get('at'))
-    const archived = /^\/v1\/parameters\/([^/]+)\/versions\/([^/]+)\/archive$/.exec(path)
-    if (archived && method === 'POST') return archive(archived[1]!, archived[2]!)
     return null
   }
+
+  function institutionRoutes(method: string, path: string, body: unknown): DemoReply | null {
+    if (path === '/v1/institution' && method === 'GET') return reply(200, institution)
+    if (path === '/v1/institution' && method === 'PATCH') return update((body ?? {}) as InstitutionCorrection)
+    return path === '/v1/institution/history' ? historyRoute(log, method, body) : null
+  }
+
+  function versionsOf(code: string): DemoReply {
+    if (code !== 'GRADING_PERIODS') return reply(404)
+    const sorted = [...versions].sort((a, b) => a.validFrom.localeCompare(b.validFrom) || a.createdAt.localeCompare(b.createdAt))
+    return reply(200, { code, versions: sorted.map((item) => shown(item, true)) })
+  }
+
+  function parameterReads(path: string): DemoReply | null {
+    if (path === '/v1/parameters') return parameters()
+    const history = /^\/v1\/parameters\/([^/]+)\/history$/.exec(path)
+    if (history) return versionsOf(history[1]!)
+    const parameterAt = /^\/v1\/parameters\/([^/?]+)(?:\?(.*))?$/.exec(path)
+    return parameterAt ? readAt(parameterAt[1]!, new URLSearchParams(parameterAt[2]).get('at')) : null
+  }
+
+  function parameterWrites(method: string, path: string, body: unknown): DemoReply | null {
+    const parameter = /^\/v1\/parameters\/([^/?]+)$/.exec(path)
+    if (parameter && method === 'PUT') return changeParameter(parameter[1]!, body)
+    const archived = /^\/v1\/parameters\/([^/]+)\/versions\/([^/]+)\/archive$/.exec(path)
+    return archived && method === 'POST' ? archive(archived[1]!, archived[2]!) : null
+  }
+
+  const parameterRoutes = (method: string, path: string, body: unknown) =>
+    method === 'GET' ? parameterReads(path) : parameterWrites(method, path, body)
+
+  return (method: string, path: string, body?: unknown): DemoReply | null =>
+    moduleRoutes(method, path, body) ?? institutionRoutes(method, path, body) ?? parameterRoutes(method, path, body)
 }

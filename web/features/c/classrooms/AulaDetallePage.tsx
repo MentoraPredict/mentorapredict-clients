@@ -144,12 +144,9 @@ function CloseClassroom({ aula, onClosed }: { aula: Aula; onClosed: (aula: Aula)
   )
 }
 
-export function AulaDetallePage() {
-  const { aulaId = '' } = useParams()
+/** The classroom and its members as they are now: with what was closed or enrolled on this screen. */
+function useClassroom(aulaId: string, valid: boolean) {
   const api = useApi()
-  const { activeRole } = useWorkspace()
-  const canManage = activeRole === 'DOC' || activeRole === 'ADM'
-  const valid = isUuid(aulaId)
   const load = useCallback(async (): Promise<ApiResult<Data>> => {
     if (!valid) return { ok: false, failure: 'not-found', body: null }
     const [aula, miembros] = await Promise.all([
@@ -166,6 +163,59 @@ export function AulaDetallePage() {
   const base = result?.ok ? result.data : null
   const aula = closed ?? base?.aula ?? null
   const list = members ?? base?.miembros ?? null
+  return { result, reload, aula, list, setClosed, setMembers }
+}
+
+interface ClassroomViewProps {
+  aula: Aula
+  list: MiembroAula[]
+  canManage: boolean
+  onMembers: (change: (current: MiembroAula[] | null) => MiembroAula[]) => void
+  onClosed: (aula: Aula) => void
+}
+
+function ClassroomView({ aula, list, canManage, onMembers, onClosed }: ClassroomViewProps) {
+  const open = aula.estado === 'ACTIVA'
+  return (
+    <>
+      <PageHeader title={aula.nombre} meta={`${aula.codigo} · Año lectivo ${aula.anioLectivo}`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone={open ? 'brand' : 'neutral'}>{open ? 'Activa' : 'Cerrada'}</Badge>
+          <Link to="/classrooms" className={buttonStyles('secondary')}>
+            Volver a mis aulas
+          </Link>
+        </div>
+      </PageHeader>
+      <AulaDetails aula={aula} />
+      <AnunciosAula aula={aula} canManage={canManage} />
+      <MiembrosAula
+        aula={aula}
+        miembros={list}
+        canManage={canManage}
+        onEnrolled={(miembro) =>
+          onMembers((current) => {
+            const actuales = current ?? list
+            const exists = actuales.some((item) => item.usuarioId === miembro.usuarioId)
+            return exists
+              ? actuales.map((item) => (item.usuarioId === miembro.usuarioId ? miembro : item))
+              : [...actuales, miembro]
+          })
+        }
+        onWithdrawn={(estudianteId) =>
+          onMembers((current) => (current ?? list).filter((item) => item.usuarioId !== estudianteId))
+        }
+      />
+      {canManage && <CloseClassroom aula={aula} onClosed={onClosed} />}
+    </>
+  )
+}
+
+export function AulaDetallePage() {
+  const { aulaId = '' } = useParams()
+  const { activeRole } = useWorkspace()
+  const canManage = activeRole === 'DOC' || activeRole === 'ADM'
+  const valid = isUuid(aulaId)
+  const { result, reload, aula, list, setClosed, setMembers } = useClassroom(aulaId, valid)
 
   usePageTitle(aula?.nombre ?? 'Aula')
   useDetailCrumb(aula?.nombre)
@@ -185,40 +235,7 @@ export function AulaDetallePage() {
           onRetry={reload}
         />
       )}
-      {aula && list && (
-        <>
-          <PageHeader title={aula.nombre} meta={`${aula.codigo} · Año lectivo ${aula.anioLectivo}`}>
-            <div className="flex flex-wrap items-center gap-3">
-              <Badge tone={aula.estado === 'ACTIVA' ? 'brand' : 'neutral'}>
-                {aula.estado === 'ACTIVA' ? 'Activa' : 'Cerrada'}
-              </Badge>
-              <Link to="/classrooms" className={buttonStyles('secondary')}>
-                Volver a mis aulas
-              </Link>
-            </div>
-          </PageHeader>
-          <AulaDetails aula={aula} />
-          <AnunciosAula aula={aula} canManage={canManage} />
-          <MiembrosAula
-            aula={aula}
-            miembros={list}
-            canManage={canManage}
-            onEnrolled={(miembro) =>
-              setMembers((current) => {
-                const actuales = current ?? list
-                const exists = actuales.some((item) => item.usuarioId === miembro.usuarioId)
-                return exists
-                  ? actuales.map((item) => (item.usuarioId === miembro.usuarioId ? miembro : item))
-                  : [...actuales, miembro]
-              })
-            }
-            onWithdrawn={(estudianteId) =>
-              setMembers((current) => (current ?? list).filter((item) => item.usuarioId !== estudianteId))
-            }
-          />
-          {canManage && <CloseClassroom aula={aula} onClosed={setClosed} />}
-        </>
-      )}
+      {aula && list && <ClassroomView aula={aula} list={list} canManage={canManage} onMembers={setMembers} onClosed={setClosed} />}
     </>
   )
 }

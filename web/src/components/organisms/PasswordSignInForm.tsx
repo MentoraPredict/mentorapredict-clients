@@ -16,6 +16,28 @@ interface PasswordSignInFormProps {
 
 type Failed = Exclude<PasswordSignInOutcome, 'signed-in'>
 
+interface NewPasswordProps {
+  value: string
+  onChange: (value: string) => void
+  confirmation: string
+  onConfirm: (value: string) => void
+  onCancel: () => void
+}
+
+/** The two fields that replace a temporary password. */
+function NewPassword({ value, onChange, confirmation, onConfirm, onCancel }: NewPasswordProps) {
+  return (
+    <>
+      <TextField label="Nueva contraseña" hint="De 8 a 128 caracteres y sin su nombre de usuario." type="password" autoComplete="new-password" value={value} onChange={(event) => onChange(event.target.value)} maxLength={128} />
+      <TextField label="Confirme la nueva contraseña" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => onConfirm(event.target.value)} maxLength={128} />
+      <Button type="button" variant="secondary" onClick={onCancel}>Cancelar</Button>
+    </>
+  )
+}
+
+/** The complaint of a required field, once the person tried to send it empty. */
+const missing = (asked: boolean, value: string, complaint: string) => (asked && !value ? complaint : undefined)
+
 export function PasswordSignInForm({ method, focus, submit }: PasswordSignInFormProps) {
   const text = messages.signIn
   const form = useRef<HTMLFormElement>(null)
@@ -33,22 +55,16 @@ export function PasswordSignInForm({ method, focus, submit }: PasswordSignInForm
     if (focus) form.current?.querySelector('input')?.focus()
   }, [focus])
 
-  async function send(event: FormEvent) {
-    event.preventDefault()
-    if (!submit || busy) return
-    setAsked(true)
-    setFailure(null)
-    if (!username.trim() || (!temporary && !password)) return
-    if (temporary && !validateNewPassword(username.trim(), temporary, newPassword, confirmation)) {
-      setFailure('invalid-password')
-      return
-    }
-    setBusy(true)
-    const submitted = temporary ?? password
-    setPassword('')
-    const outcome = await submit({ methodId: method.id, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch(
-      (): PasswordSignInOutcome => 'unavailable',
-    )
+  /** Whether what was typed can be sent. A new password that breaks the rules says so. */
+  function ready() {
+    if (!username.trim() || (!temporary && !password)) return false
+    if (!temporary || validateNewPassword(username.trim(), temporary, newPassword, confirmation)) return true
+    setFailure('invalid-password')
+    return false
+  }
+
+  /** A temporary password is kept while the new one is refused. */
+  function settle(outcome: PasswordSignInOutcome, submitted: string) {
     setNewPassword('')
     setConfirmation('')
     setVisible(false)
@@ -57,6 +73,26 @@ export function PasswordSignInForm({ method, focus, submit }: PasswordSignInForm
     if (outcome === 'temporary-password' && !temporary) setTemporary(submitted)
     else if (outcome !== 'invalid-password') setTemporary(null)
     if (outcome !== 'signed-in') setFailure(outcome)
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault()
+    if (!submit || busy) return
+    setAsked(true)
+    setFailure(null)
+    if (!ready()) return
+    setBusy(true)
+    const submitted = temporary ?? password
+    setPassword('')
+    const request = { methodId: method.id, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }
+    settle(await submit(request).catch((): PasswordSignInOutcome => 'unavailable'), submitted)
+  }
+
+  function cancel() {
+    setTemporary(null)
+    setNewPassword('')
+    setConfirmation('')
+    setFailure(null)
   }
 
   return (
@@ -72,38 +108,39 @@ export function PasswordSignInForm({ method, focus, submit }: PasswordSignInForm
           <p>{text[failure].body}</p>
         </Alert>
       )}
-      {!temporary && <TextField
-        label={text.username}
-        name="username"
-        autoComplete="username"
-        autoCapitalize="none"
-        spellCheck={false}
-        value={username}
-        onChange={(event) => setUsername(event.target.value)}
-        error={asked && !username.trim() ? text.usernameRequired : undefined}
-        disabled={!submit}
-      />}
-      {!temporary && <TextField
-        label={text.password}
-        name="password"
-        type={visible ? 'text' : 'password'}
-        autoComplete="current-password"
-        autoCapitalize="none"
-        spellCheck={false}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        error={asked && !password ? text.passwordRequired : undefined}
-        disabled={!submit}
-      />}
-      {temporary && <>
-        <TextField label="Nueva contraseña" hint="De 8 a 128 caracteres y sin su nombre de usuario." type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} maxLength={128} />
-        <TextField label="Confirme la nueva contraseña" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} maxLength={128} />
-        <Button type="button" variant="secondary" onClick={() => { setTemporary(null); setNewPassword(''); setConfirmation(''); setFailure(null) }}>Cancelar</Button>
-      </>}
-      {!temporary && <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} disabled={!submit} />
-        {text.reveal}
-      </label>}
+      {temporary ? (
+        <NewPassword value={newPassword} onChange={setNewPassword} confirmation={confirmation} onConfirm={setConfirmation} onCancel={cancel} />
+      ) : (
+        <>
+          <TextField
+            label={text.username}
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            error={missing(asked, username.trim(), text.usernameRequired)}
+            disabled={!submit}
+          />
+          <TextField
+            label={text.password}
+            name="password"
+            type={visible ? 'text' : 'password'}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            error={missing(asked, password, text.passwordRequired)}
+            disabled={!submit}
+          />
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} disabled={!submit} />
+            {text.reveal}
+          </label>
+        </>
+      )}
       <Button type="submit" className="w-full" busy={busy} disabled={!submit}>
         {text.submit}
       </Button>

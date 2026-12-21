@@ -18,6 +18,14 @@ interface PeriodFormProps {
 
 const EMPTY = { count: '', type: 'TRIMESTRAL', validFrom: '', supportingDocument: '' }
 
+/** What is wrong with the number of periods as written, if anything. */
+function countProblem(text: string, institution: Institution): string | undefined {
+  const count = Number(text)
+  if (!text.trim() || !Number.isInteger(count)) return 'Escriba cuántos periodos tiene el año lectivo.'
+  const issue = periodsIssue(count, institution)
+  return issue ? tenantRejection({ code: issue }) : undefined
+}
+
 /** Programs the periods of a coming school year: a version that starts after today. */
 export function PeriodForm({ institution, onAdded }: PeriodFormProps) {
   const api = useApi()
@@ -27,9 +35,7 @@ export function PeriodForm({ institution, onAdded }: PeriodFormProps) {
   const [failed, setFailed] = useState<Extract<ApiResult<unknown>, { ok: false }> | null>(null)
 
   const earliest = addDays(today(), 1)
-  const count = Number(draft.count)
-  const countIssue = draft.count.trim() && Number.isInteger(count) ? periodsIssue(count, institution) : null
-  const countError = !draft.count.trim() || !Number.isInteger(count) ? 'Escriba cuántos periodos tiene el año lectivo.' : countIssue && tenantRejection({ code: countIssue })
+  const countError = countProblem(draft.count, institution)
   const dateError = draft.validFrom < earliest ? 'Elija una fecha posterior a hoy.' : undefined
 
   const set = (field: keyof typeof EMPTY) => (event: { target: { value: string } }) => {
@@ -46,7 +52,7 @@ export function PeriodForm({ institution, onAdded }: PeriodFormProps) {
     setFailed(null)
     const document = draft.supportingDocument.trim()
     const answer = await changeParameter(api, 'GRADING_PERIODS', {
-      value: { count, type: draft.type as keyof typeof PERIOD_TYPE_NAMES },
+      value: { count: Number(draft.count), type: draft.type as keyof typeof PERIOD_TYPE_NAMES },
       validFrom: draft.validFrom,
       ...(document && { supportingDocument: document }),
     })
@@ -82,7 +88,7 @@ export function PeriodForm({ institution, onAdded }: PeriodFormProps) {
             value={draft.count}
             onChange={set('count')}
             hint={isOrdinaryFiscal(institution) ? 'Su institución es fiscal ordinaria: trabaja con 3 periodos.' : 'Puede elegir de 2 a 12 periodos.'}
-            error={asked && countError ? countError : undefined}
+            error={asked ? countError : undefined}
           />
           <SelectField label="Tipo de periodo" value={draft.type} onChange={set('type')}>
             {Object.entries(PERIOD_TYPE_NAMES).map(([value, label]) => (

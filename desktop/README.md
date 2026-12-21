@@ -52,8 +52,9 @@ address as the mobile application. The local `compose.yml` of mentorapredict-ser
 
 `.github/workflows/desktop-installer.yml` builds the installers after a merge into `qa` or `main`
 (called by `cd.yml`), or by hand, and leaves them as downloadable files of the run: in `qa` one for each laboratory in use, with
-the address of its API; in `main`, the one of production. Without the address the run fails. What
-GitHub needs is in
+the address of its API; in `main`, the one of production. Without the address the run fails. After a
+merge, `cd.yml` also uploads them to the [public downloads](../docs/ci.md#public-downloads), as
+`MentoraPredict-Setup-<lab>.exe`. What GitHub needs is in
 [settings of GitHub](../.github/ENVIRONMENT-SETUP.md).
 
 ## Not yet

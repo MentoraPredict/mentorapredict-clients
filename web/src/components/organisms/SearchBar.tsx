@@ -17,7 +17,7 @@ interface SearchBarProps<T> {
   config: SearchConfig<T>
   state: QueryState
   onChange: (next: QueryState) => void
-  placeholder?: string
+  placeholder?: string | undefined
 }
 
 /** The filter options by group, in the order of the list. */
@@ -46,6 +46,7 @@ export function SearchBar<T>({ config, state, onChange, placeholder = 'Buscar…
   // The first suggestion looks in every field, the next ones in one field.
   const suggestions = [{ fieldId: null as string | null, label: 'Todo' }, ...config.fields.map(({ id: fieldId, label }) => ({ fieldId, label }))]
   const suggesting = text.trim() !== ''
+  const highlightedField = () => suggestions[highlighted]?.fieldId ?? null
 
   const accept = (fieldId: string | null) => {
     onChange(addSearch(state, fieldId, text))
@@ -58,31 +59,38 @@ export function SearchBar<T>({ config, state, onChange, placeholder = 'Buscar…
   const edit = (fieldId: string | null, value: string) => {
     const next = withoutSearch(state, fieldId, value)
     // A text that was being written is not lost: it becomes a chip, as if Enter had been pressed.
-    onChange(addSearch(next, suggestions[highlighted]?.fieldId ?? null, text))
+    onChange(addSearch(next, highlightedField(), text))
     setText(value)
     setEditing({ fieldId, text: value })
     setHighlighted(Math.max(0, suggestions.findIndex((suggestion) => suggestion.fieldId === fieldId)))
     inputRef.current?.focus()
   }
 
+  const move = (step: number) => setHighlighted((current) => (current + step + suggestions.length) % suggestions.length)
+
+  /** Leaving a correction with Escape keeps what there was. */
+  const cancel = () => {
+    if (editing) onChange(addSearch(state, editing.fieldId, editing.text))
+    setEditing(null)
+    setText('')
+  }
+
+  const dropLast = () => {
+    const last = facets.at(-1)
+    if (last) onChange(last.without(state))
+  }
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      if (suggesting) accept(suggestions[highlighted]?.fieldId ?? null)
-    } else if (event.key === 'ArrowDown' && suggesting) {
+      if (suggesting) accept(highlightedField())
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggesting) {
       event.preventDefault()
-      setHighlighted((current) => (current + 1) % suggestions.length)
-    } else if (event.key === 'ArrowUp' && suggesting) {
-      event.preventDefault()
-      setHighlighted((current) => (current - 1 + suggestions.length) % suggestions.length)
+      move(event.key === 'ArrowDown' ? 1 : -1)
     } else if (event.key === 'Escape') {
-      // Leaving a correction with Escape keeps what there was.
-      if (editing) onChange(addSearch(state, editing.fieldId, editing.text))
-      setEditing(null)
-      setText('')
+      cancel()
     } else if (event.key === 'Backspace' && text === '') {
-      const last = facets.at(-1)
-      if (last) onChange(last.without(state))
+      dropLast()
     }
   }
 

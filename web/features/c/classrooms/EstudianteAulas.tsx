@@ -8,7 +8,7 @@ import { Alert } from '@/components/molecules/Alert'
 import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { usePageTitle } from '@/pages/usePageTitle'
-import { listarAulas } from './api'
+import { listarAulas, type Aula } from './api'
 import { AulaCard } from './AulaCard'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
@@ -58,6 +58,30 @@ function OpenByLink() {
   )
 }
 
+function Enrolled({ aulas }: { aulas: Aula[] }) {
+  return (
+    <section aria-labelledby="estudiante-aulas-title" className="flex flex-col gap-3">
+      <h2 id="estudiante-aulas-title" className="text-xl font-bold">
+        Aulas en las que está matriculado
+      </h2>
+      {aulas.length === 0 ? (
+        <Card className="p-6 text-ink-soft">
+          Aún no está matriculado en ninguna aula. Si su docente le compartió un enlace, ábralo
+          directamente.
+        </Card>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {[...aulas]
+            .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+            .map((aula) => (
+              <AulaCard key={aula.id} aula={aula} />
+            ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 /** A student only sees the classrooms where the service says they are a member. */
 export function EstudianteAulas() {
   usePageTitle('Mis aulas')
@@ -86,27 +110,7 @@ export function EstudianteAulas() {
           <p>Mientras tanto, abra el aula con el enlace que le compartió su docente.</p>
         </Alert>
       )}
-      {result?.ok && (
-        <section aria-labelledby="estudiante-aulas-title" className="flex flex-col gap-3">
-          <h2 id="estudiante-aulas-title" className="text-xl font-bold">
-            Aulas en las que está matriculado
-          </h2>
-          {result.data.length === 0 ? (
-            <Card className="p-6 text-ink-soft">
-              Aún no está matriculado en ninguna aula. Si su docente le compartió un enlace, ábralo
-              directamente.
-            </Card>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {[...result.data]
-                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-                .map((aula) => (
-                  <AulaCard key={aula.id} aula={aula} />
-                ))}
-            </ul>
-          )}
-        </section>
-      )}
+      {result?.ok && <Enrolled aulas={result.data} />}
       {forbidden && <OpenByLink />}
     </>
   )

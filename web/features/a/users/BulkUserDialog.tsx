@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ApiResult } from '@/api/client'
-import { Button } from '@/components/atoms/Button'
-import { Alert } from '@/components/molecules/Alert'
 import { Dialog } from '@/components/molecules/Dialog'
-import { FAILURE_TEXTS } from '@mentorapredict/core/identity/failures'
 import type { UserItem } from '@mentorapredict/core/identity/api'
+import { Footer, Progress, Results, type Outcome, type Stage } from './BulkUserProgress'
 
 interface BulkUserDialogProps {
   title: string
@@ -23,8 +21,6 @@ interface BulkUserDialogProps {
   onFinished: () => void
 }
 
-type Outcome = 'ok' | { failure: keyof typeof FAILURE_TEXTS }
-
 const SHOWN = 5
 
 /**
@@ -32,7 +28,7 @@ const SHOWN = 5
  * only the ones that failed are repeated. It does not close while it is working.
  */
 export function BulkUserDialog({ title, users, children, confirmLabel, danger = false, blocked = false, run, onClose, onFinished }: BulkUserDialogProps) {
-  const [stage, setStage] = useState<'confirm' | 'running' | 'done'>('confirm')
+  const [stage, setStage] = useState<Stage>('confirm')
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({})
   const alive = useRef(true)
   useEffect(() => {
@@ -77,54 +73,20 @@ export function BulkUserDialog({ title, users, children, confirmLabel, danger = 
 
         {stage === 'confirm' && children}
 
-        {stage === 'running' && (
-          <div role="status" className="flex flex-col gap-2">
-            <p className="font-semibold">
-              {finished} de {users.length}
-            </p>
-            <div className="h-2 overflow-hidden rounded-full bg-canvas">
-              <div className="h-full bg-brand transition-[width]" style={{ width: `${(finished / users.length) * 100}%` }} />
-            </div>
-          </div>
-        )}
+        {stage === 'running' && <Progress done={finished} total={users.length} />}
 
-        {stage === 'done' && failed.length === 0 && (
-          <Alert tone="success" focus title={`Listo: ${users.length} de ${users.length}`} />
-        )}
-        {stage === 'done' && failed.length > 0 && (
-          <Alert tone="warning" focus title={`${finished} de ${users.length} listas; ${failed.length} no se pudieron`}>
-            <ul className="list-disc pl-5 text-sm">
-              {failed.map((user) => {
-                const outcome = outcomes[user.userId]
-                return (
-                  <li key={user.userId}>
-                    {user.name}: {outcome && outcome !== 'ok' ? FAILURE_TEXTS[outcome.failure].title : ''}
-                  </li>
-                )
-              })}
-            </ul>
-            <p className="text-sm">Repetirlo solo toca a esas personas: es seguro.</p>
-          </Alert>
-        )}
+        {stage === 'done' && <Results total={users.length} done={finished} failed={failed} outcomes={outcomes} />}
 
         <div className="flex flex-wrap justify-end gap-3">
-          {stage === 'confirm' && (
-            <>
-              <Button variant="secondary" onClick={onClose}>
-                Cancelar
-              </Button>
-              <Button variant={danger ? 'danger' : 'primary'} disabled={blocked} onClick={() => void start()}>
-                {confirmLabel}
-              </Button>
-            </>
-          )}
-          {stage === 'running' && <Button busy>Trabajando…</Button>}
-          {stage === 'done' && failed.length > 0 && (
-            <Button variant="secondary" onClick={() => void start()}>
-              Repetir las que fallaron
-            </Button>
-          )}
-          {stage === 'done' && <Button onClick={onClose}>Cerrar</Button>}
+          <Footer
+            stage={stage}
+            failures={failed.length}
+            confirmLabel={confirmLabel}
+            danger={danger}
+            blocked={blocked}
+            onStart={() => void start()}
+            onClose={onClose}
+          />
         </div>
       </div>
     </Dialog>

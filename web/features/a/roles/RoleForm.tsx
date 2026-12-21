@@ -5,13 +5,12 @@ import { SaveActions } from '@/app/SaveActions'
 import type { ApiResult } from '@/api/client'
 import type { components } from '@/api/contract/identity'
 import { Badge } from '@/components/atoms/Badge'
-import { Input } from '@/components/atoms/Input'
 import { Alert } from '@/components/molecules/Alert'
 import { Field } from '@/components/molecules/Field'
 import { RecordSheet, RecordValue } from '@/components/templates/RecordSheet'
 import { createRole, updateRole, type Role } from '../identity/api'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
-import { PermissionEditor } from './PermissionEditor'
+import { RoleNameField, RolePermissions } from './RoleFields'
 
 const unknownPermissions = (body: unknown) =>
   (body as Partial<components['schemas']['UnknownPermissionsResponse']> | null)?.unknownPermissions ?? []
@@ -54,16 +53,23 @@ interface RoleFormProps {
 const LEAD =
   'Combine permisos del catálogo para crear un rol propio de su institución. El nombre puede tener hasta 80 caracteres y no distingue mayúsculas dentro de la institución.'
 
+/** What the form starts with: the role being edited, the one being duplicated, or nothing. */
+function startOf(role: RoleFormProps['role'], copy: RoleFormProps['copy'], catalogue: string[]) {
+  const source = role ?? copy
+  return {
+    name: role?.name ?? (copy ? `Copia de ${copy.name}`.slice(0, 80) : ''),
+    selected: new Set(source ? source.permissions.filter((code) => catalogue.includes(code)) : []),
+  }
+}
+
 export function RoleForm({ catalogue, onCreated, copy, role, onCancel }: RoleFormProps) {
   const api = useApi()
   const nameId = useId()
   const formId = useId()
   const navigate = useNavigate()
-  const [name, setName] = useState(role?.name ?? (copy ? `Copia de ${copy.name}`.slice(0, 80) : ''))
-  const start = role ?? copy
-  const [selected, setSelected] = useState<ReadonlySet<string>>(
-    new Set(start ? start.permissions.filter((code) => catalogue.includes(code)) : []),
-  )
+  const [start] = useState(() => startOf(role, copy, catalogue))
+  const [name, setName] = useState(start.name)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(start.selected)
   const [errors, setErrors] = useState<{ name?: string; permissions?: string }>({})
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<ApiResult<Role> | null>(null)
@@ -103,27 +109,7 @@ export function RoleForm({ catalogue, onCreated, copy, role, onCancel }: RoleFor
       <RecordSheet
         title={role ? `Editar “${role.name}”` : 'Nuevo rol'}
         lead={role ? EDIT_LEAD : LEAD}
-        fields={
-          <Field label="Nombre del rol" htmlFor={nameId}>
-            <Input
-              ref={nameRef}
-              id={nameId}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              readOnly={sending}
-              maxLength={80}
-              autoComplete="off"
-              required
-              aria-invalid={errors.name ? true : undefined}
-              aria-describedby={errors.name ? `${nameId}-error` : undefined}
-            />
-            {errors.name && (
-              <p id={`${nameId}-error`} className="mt-1 text-sm font-semibold text-danger">
-                {errors.name}
-              </p>
-            )}
-          </Field>
-        }
+        fields={<RoleNameField id={nameId} inputRef={nameRef} value={name} onChange={setName} readOnly={sending} error={errors.name} />}
         secondary={
           <>
             <Field label="Tipo">
@@ -142,20 +128,7 @@ export function RoleForm({ catalogue, onCreated, copy, role, onCancel }: RoleFor
             id: 'permissions',
             label: 'Permisos',
             content: (
-              <fieldset className="flex min-w-0 flex-col gap-3" aria-describedby={errors.permissions ? 'permissions-error' : undefined}>
-                <legend className="mb-1 text-sm font-semibold">Permisos del catálogo</legend>
-                <p className="text-sm text-ink-soft" aria-live="polite">
-                  {selected.size === 0 ? 'Aún no eligió ningún permiso.' : `${selected.size} ${selected.size === 1 ? 'permiso elegido' : 'permisos elegidos'}.`} Marque lo que el
-                  rol puede hacer con cada recurso. El título de una columna y los botones de cada servicio marcan varios a la vez. El rol
-                  nunca llega más lejos que los roles base.
-                </p>
-                <PermissionEditor catalogue={catalogue} selected={selected} onChange={setSelected} disabled={sending} />
-                {errors.permissions && (
-                  <p id="permissions-error" role="alert" className="text-sm font-semibold text-danger">
-                    {errors.permissions}
-                  </p>
-                )}
-              </fieldset>
+              <RolePermissions catalogue={catalogue} selected={selected} onChange={setSelected} disabled={sending} error={errors.permissions} />
             ),
           },
         ]}

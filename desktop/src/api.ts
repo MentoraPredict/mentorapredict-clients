@@ -24,19 +24,33 @@ function keepSession(cookies: string[], store: TokenStore) {
   }
 }
 
+/** What goes to the server: without what is of the browser, and with the cookie this process keeps. */
+function forwardedHeaders(request: Request, path: string, store: TokenStore): Headers {
+  const headers = new Headers(request.headers)
+  for (const name of [...headers.keys()]) {
+    if (NOT_FORWARDED.includes(name) || name.startsWith('sec-')) headers.delete(name)
+  }
+  // The same routes a browser would send the cookie to.
+  const token = path === '/v1/sessions' || path.startsWith('/v1/sessions/') ? store.read() : null
+  if (token !== null) headers.set('cookie', `${COOKIE}=${token}`)
+  return headers
+}
+
+/** What goes back to the screen. */
+function relayed(answer: Response): Response {
+  const headers = new Headers(answer.headers)
+  // The body arrives already decompressed, and the cookie stays here.
+  for (const name of ['content-encoding', 'content-length', 'set-cookie', 'transfer-encoding']) headers.delete(name)
+  const empty = [204, 205, 304].includes(answer.status)
+  return new Response(empty ? null : answer.body, { status: answer.status, headers })
+}
+
 /** `apiUrl` has no final slash. */
 export function createApiForwarder(apiUrl: string, store: TokenStore, fetcher: typeof fetch = fetch) {
   return async function forward(request: Request): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname.slice('/api'.length)
-
-    const headers = new Headers(request.headers)
-    for (const name of [...headers.keys()]) {
-      if (NOT_FORWARDED.includes(name) || name.startsWith('sec-')) headers.delete(name)
-    }
-    // The same routes a browser would send the cookie to.
-    const token = path === '/v1/sessions' || path.startsWith('/v1/sessions/') ? store.read() : null
-    if (token !== null) headers.set('cookie', `${COOKIE}=${token}`)
+    const headers = forwardedHeaders(request, path, store)
 
     const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
     let answer: Response
@@ -53,10 +67,6 @@ export function createApiForwarder(apiUrl: string, store: TokenStore, fetcher: t
     }
 
     keepSession(answer.headers.getSetCookie(), store)
-    const answered = new Headers(answer.headers)
-    // The body arrives already decompressed, and the cookie stays here.
-    for (const name of ['content-encoding', 'content-length', 'set-cookie', 'transfer-encoding']) answered.delete(name)
-    const empty = [204, 205, 304].includes(answer.status)
-    return new Response(empty ? null : answer.body, { status: answer.status, headers: answered })
+    return relayed(answer)
   }
 }

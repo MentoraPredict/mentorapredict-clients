@@ -1,3 +1,5 @@
+import { withoutTrailing } from '../text'
+
 /**
  * Sign-in on the page of a provider, through identity-service, with PKCE: the application keeps a
  * verifier, sends its hash when it opens the browser and shows the verifier to exchange the code.
@@ -13,7 +15,7 @@ export interface RedirectSignInRequest {
 }
 
 /** base64url without padding, as PKCE asks. */
-export const base64Url = (base64: string) => base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+export const base64Url = (base64: string) => withoutTrailing(base64.replace(/\+/g, '-').replace(/\//g, '_'), '=')
 
 /** 32 random bytes give a verifier of 43 characters, the shortest the standard allows. */
 export const codeVerifierFrom = (random: Uint8Array) => base64Url(btoa(String.fromCharCode(...random)))
