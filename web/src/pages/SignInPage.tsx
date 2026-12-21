@@ -3,13 +3,14 @@ import { LogIn } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/authContext'
+import { EMERGENCY_PATH } from '@/auth/signInPath'
 import { SignInOptionsContext } from '@/auth/signInOptions'
 import { useLoginMethods } from '@/auth/useLoginMethods'
 import { Button } from '@/components/atoms/Button'
 import { Spinner } from '@/components/atoms/Spinner'
 import { Alert } from '@/components/molecules/Alert'
 import { PasswordSignInForm } from '@/components/organisms/PasswordSignInForm'
-import { CenteredTemplate } from '@/components/templates/CenteredTemplate'
+import { SignInTemplate } from '@/components/templates/SignInTemplate'
 import { messages } from '@/i18n/es-EC'
 import { usePageTitle } from './usePageTitle'
 
@@ -62,7 +63,7 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
   }
 
   return (
-    <CenteredTemplate>
+    <SignInTemplate>
       <div className="flex flex-col items-center gap-2 text-center">
         {institutionName && <p className="text-sm font-semibold text-brand">{institutionName}</p>}
         <h1 className="text-2xl font-bold">{messages.signIn.title}</h1>
@@ -135,8 +136,12 @@ export function SignInPage({ returnTo, institutionName }: SignInPageProps) {
         <Link to="/welcome" className="font-semibold text-brand underline">
           {messages.signIn.about}
         </Link>
-        <p>{messages.signIn.footer}</p>
+        {options.emergency && (
+          <Link to={EMERGENCY_PATH} className="text-ink-soft underline">
+            {messages.signIn.emergency}
+          </Link>
+        )}
       </div>
-    </CenteredTemplate>
+    </SignInTemplate>
   )
 }

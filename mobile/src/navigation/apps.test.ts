@@ -10,7 +10,7 @@ describe('applications on a phone', () => {
   })
 
   it('leaves the configuration of the institution to the web, except the support approval', () => {
-    expect(labels('ADM')).toEqual(['Usuarios', 'Configuración', 'Auditoría', 'Ayuda'])
+    expect(labels('ADM')).toEqual(['Usuarios', 'Módulos', 'Configuración', 'Auditoría', 'Ayuda'])
   })
 
   it('gives every role at least the help', () => {
@@ -23,7 +23,9 @@ describe('applications on a phone', () => {
     expect(resolveDestination(['configuracion', 'soporte'], 'ADM').kind).toBe('page')
     expect(resolveDestination(['configuracion', 'metodos-de-acceso'], 'ADM').kind).toBe('unknown')
     expect(resolveDestination(['usuarios', 'soporte'], 'ADM').kind).toBe('unknown')
-    expect(resolveDestination(['modulos'], 'ADM').kind).toBe('forbidden')
+    expect(resolveDestination(['modulos'], 'ADM').kind).toBe('page')
+    expect(resolveDestination(['auditoria', 'alertas'], 'ADM').kind).toBe('page')
+    expect(resolveDestination(['integraciones'], 'ADM').kind).toBe('forbidden')
     expect(resolveDestination(['no-existe'], 'ADM').kind).toBe('unknown')
     expect(resolveDestination(['usuarios', 'crear-cuenta'], 'ADM').kind).toBe('unknown')
   })

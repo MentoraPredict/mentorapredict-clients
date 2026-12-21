@@ -53,6 +53,10 @@ token, and the server decides what is allowed.
 
 ## Sign-in screen
 
+The screen shows what the platform is beside the way in; a small screen keeps only the way in. It links to
+`/emergency`, the access for when every other method fails: a local account with a second factor, whose session lasts
+five minutes, is not renewed and is not resumed after a reload. The same page activates that account the first time.
+
 Only the active methods of the institution appear, in the order of the server
 (`GET /v1/login-methods`, MPC-658). With more than one, the screen shows a button for each and the
 person chooses; a method with a password then shows its form, with a way back to the choice. The decision to draw our own form is
@@ -359,7 +363,7 @@ rejected, and changing the realm asks first because 12 accounts would stop worki
 
 The section "Auditoría" (administrator) follows the contract of `audit-service`
 (`libs/contracts/openapi/audit-service.yaml` of `mentorapredict-services`); the development server forwards its routes to
-`AUDIT_PROXY_TARGET` (port 8101). It has three options:
+`AUDIT_PROXY_TARGET` (port 8101). It has five options:
 
 - **Registros**: the log, the most recent first, with the filters that the service gives (type, service, person, days) and
   "Cargar más" with the cursor of the service. The search, the filters and the groups of the table work on what is loaded.
@@ -369,6 +373,10 @@ The section "Auditoría" (administrator) follows the contract of `audit-service`
 - **Integridad**: the signed checkpoints and the button "Verificar la cadena", which does not change anything.
 - **Alertas**: unusual volume of reads, gaps in the sequence of a service, a service that went silent, and a failed
   integrity check.
+- **Accesos a un dato**: with which roles and for what one record was seen, without naming anybody. A record of the log and
+  a breach link to it.
+- **Brechas**: registering an incident, what it reached and the 24 hours to notify the people affected. A breach cannot be
+  changed or deleted, and the application does not send the notice.
 
 The demo answers it too (`packages/core/src/audit/demo.ts`): 60 invented records with a chain of hashes, three signed
 checkpoints and three alerts. Open the screen with `?demo-audit=tampered` to see how a record that someone changed

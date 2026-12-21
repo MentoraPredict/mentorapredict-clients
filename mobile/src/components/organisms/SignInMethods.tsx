@@ -77,6 +77,28 @@ export function SignInMethods({ methods, password, keycloak }: SignInMethodsProp
   )
 }
 
+/** The complaint of a required field, once the person tried to send it empty. */
+const missing = (asked: boolean, value: string, complaint: string) => (asked && !value ? complaint : undefined)
+
+interface NewPasswordProps {
+  value: string
+  onChange: (value: string) => void
+  confirmation: string
+  onConfirm: (value: string) => void
+  onCancel: () => void
+}
+
+/** The two fields that replace a temporary password. */
+function NewPassword({ value, onChange, confirmation, onConfirm, onCancel }: NewPasswordProps) {
+  return (
+    <>
+      <TextField label="Nueva contraseña" hint="De 8 a 128 caracteres y sin su nombre de usuario." secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={value} onChangeText={onChange} />
+      <TextField label="Confirme la nueva contraseña" secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={confirmation} onChangeText={onConfirm} />
+      <Button label="Cancelar" variant="secondary" onPress={onCancel} />
+    </>
+  )
+}
+
 function PasswordForm({ method, focus, submit }: { method: LoginMethod; focus: boolean; submit: PasswordSignIn | null }) {
   const [username, setUsername] = useState('')
   const [secret, setSecret] = useState('')
@@ -88,19 +110,16 @@ function PasswordForm({ method, focus, submit }: { method: LoginMethod; focus: b
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<keyof typeof FAILURES | null>(null)
 
-  async function send() {
-    if (!submit || busy) return
-    setAsked(true)
-    setFailure(null)
-    if (!username.trim() || (!temporary && !secret)) return
-    if (temporary && !validateNewPassword(username.trim(), temporary, newPassword, confirmation)) {
-      setFailure('invalid-password')
-      return
-    }
-    setBusy(true)
-    const submitted = temporary ?? secret
-    setSecret('')
-    const outcome = await submit({ methodId: method.id, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }).catch((): PasswordSignInOutcome => 'unavailable')
+  /** Whether what was typed can be sent. A new password that breaks the rules says so. */
+  function ready() {
+    if (!username.trim() || (!temporary && !secret)) return false
+    if (!temporary || validateNewPassword(username.trim(), temporary, newPassword, confirmation)) return true
+    setFailure('invalid-password')
+    return false
+  }
+
+  /** A temporary password is kept while the new one is refused. */
+  function settle(outcome: PasswordSignInOutcome, submitted: string) {
     setNewPassword('')
     setConfirmation('')
     setVisible(false)
@@ -111,40 +130,60 @@ function PasswordForm({ method, focus, submit }: { method: LoginMethod; focus: b
     if (outcome !== 'signed-in') setFailure(outcome)
   }
 
+  async function send() {
+    if (!submit || busy) return
+    setAsked(true)
+    setFailure(null)
+    if (!ready()) return
+    setBusy(true)
+    const submitted = temporary ?? secret
+    setSecret('')
+    const request = { methodId: method.id, username: username.trim(), password: submitted, ...(temporary && { newPassword }) }
+    settle(await submit(request).catch((): PasswordSignInOutcome => 'unavailable'), submitted)
+  }
+
+  function cancel() {
+    setTemporary(null)
+    setNewPassword('')
+    setConfirmation('')
+    setFailure(null)
+  }
+
   return (
     <View style={styles.group}>
       {!submit && <Alert tone="info" title="El ingreso con usuario y contraseña todavía no está disponible" body="Consulte con el administrador de su institución." />}
       {failure && <Alert tone={failure === 'temporary-password' ? 'info' : 'danger'} title={FAILURES[failure].title} body={FAILURES[failure].body} />}
-      {!temporary && <TextField
-        label="Usuario"
-        value={username}
-        onChangeText={setUsername}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="username"
-        autoFocus={focus}
-        textContentType="username"
-        editable={submit !== null}
-        error={asked && !username.trim() ? 'Escriba su usuario.' : undefined}
-      />}
-      {!temporary && <TextField
-        label="Contraseña"
-        value={secret}
-        onChangeText={setSecret}
-        secureTextEntry={!visible}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="current-password"
-        textContentType="password"
-        editable={submit !== null}
-        error={asked && !secret ? 'Escriba su contraseña.' : undefined}
-      />}
-      {temporary && <>
-        <TextField label="Nueva contraseña" hint="De 8 a 128 caracteres y sin su nombre de usuario." secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={newPassword} onChangeText={setNewPassword} />
-        <TextField label="Confirme la nueva contraseña" secureTextEntry autoCapitalize="none" autoComplete="new-password" maxLength={128} value={confirmation} onChangeText={setConfirmation} />
-        <Button label="Cancelar" variant="secondary" onPress={() => { setTemporary(null); setNewPassword(''); setConfirmation(''); setFailure(null) }} />
-      </>}
-      {!temporary && <Button label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} variant="secondary" disabled={!submit} onPress={() => setVisible((shown) => !shown)} />}
+      {temporary ? (
+        <NewPassword value={newPassword} onChange={setNewPassword} confirmation={confirmation} onConfirm={setConfirmation} onCancel={cancel} />
+      ) : (
+        <>
+          <TextField
+            label="Usuario"
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            autoFocus={focus}
+            textContentType="username"
+            editable={submit !== null}
+            error={missing(asked, username.trim(), 'Escriba su usuario.')}
+          />
+          <TextField
+            label="Contraseña"
+            value={secret}
+            onChangeText={setSecret}
+            secureTextEntry={!visible}
+            onToggleSecret={() => setVisible((shown) => !shown)}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            editable={submit !== null}
+            error={missing(asked, secret, 'Escriba su contraseña.')}
+          />
+        </>
+      )}
       <Button label="Ingresar" busy={busy} disabled={!submit} onPress={() => void send()} />
     </View>
   )

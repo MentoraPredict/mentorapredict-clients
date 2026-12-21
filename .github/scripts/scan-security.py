@@ -2,7 +2,9 @@
 
 Usage:
   scan-security.py repo                      secrets in the files tracked by Git
-  scan-security.py dependencies              known vulnerabilities in the tracked lock files
+  scan-security.py dependencies              known vulnerabilities in the tracked lock files;
+                                             --report-only-vulnerabilities warns about them
+                                             instead of blocking
   scan-security.py selftest                  proves that both gates block known bad input
 
 Exit code: 0 passed, 1 blocked by findings, 2 the scan could not be completed.
@@ -166,15 +168,30 @@ def trivy(work: Path, command: str, args: list[str], target: str,
     return json.loads(report.read_text(encoding="utf-8"))
 
 
-def gate(name: str, report: dict, reports: Path | None) -> bool:
+def warn_findings(name: str, found: list[str]) -> None:
+    """Keeps findings that do not block visible in the GitHub run and in its summary."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning::{name}: {len(found)} finding(s) that do not block. See the job summary.")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        listed = "\n".join(found)
+        with open(summary, "a", encoding="utf-8") as stream:
+            stream.write(f"## {name}: {len(found)} finding(s), not blocking\n\n"
+                         f"~~~text\n{listed}\n~~~\n")
+
+
+def gate(name: str, report: dict, reports: Path | None, blocking: bool = True) -> bool:
     if reports:
         reports.mkdir(parents=True, exist_ok=True)
         (reports / f"{name}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     found = findings(report)
-    print(f"[{name}] {'BLOCKED: ' + str(len(found)) + ' finding(s)' if found else 'passed'}")
+    verdict = "BLOCKED" if blocking else "WARNING (not blocking)"
+    print(f"[{name}] {f'{verdict}: {len(found)} finding(s)' if found else 'passed'}")
     for line in found:
         print(f"  {line}")
-    return not found
+    if found and not blocking:
+        warn_findings(name, found)
+    return not (found and blocking)
 
 
 def copy_tracked(root: Path, work: Path) -> None:
@@ -196,14 +213,14 @@ def scan_repository(root: Path, work: Path, reports: Path | None,
 
 
 def scan_dependencies(root: Path, work: Path, reports: Path | None,
-                      exceptions: list[dict]) -> bool:
+                      exceptions: list[dict], block: bool = True) -> bool:
     copy_tracked(root, work)
     # Development dependencies too: the build tools run in CI and in the machines of the team.
     report = trivy(work, "fs", [*VULNERABILITY_ARGS, "--include-dev-deps"], "/work/repository",
                    exceptions)
     if not any(result.get("Class") == "lang-pkgs" for result in report.get("Results") or []):
         raise ScanError("Trivy did not analyse any lock file.")
-    return gate("repository-vulnerabilities", report, reports)
+    return gate("repository-vulnerabilities", report, reports, block)
 
 
 def self_test(work: Path) -> bool:
@@ -231,7 +248,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("repo").add_argument("--reports", type=Path)
-    commands.add_parser("dependencies").add_argument("--reports", type=Path)
+    dependencies = commands.add_parser("dependencies")
+    dependencies.add_argument("--reports", type=Path)
+    dependencies.add_argument("--report-only-vulnerabilities", action="store_true")
     commands.add_parser("selftest")
     args = parser.parse_args()
     try:
@@ -246,7 +265,8 @@ def main() -> int:
             if args.command == "repo":
                 passed = scan_repository(Path.cwd(), work, args.reports, exceptions)
             elif args.command == "dependencies":
-                passed = scan_dependencies(Path.cwd(), work, args.reports, exceptions)
+                passed = scan_dependencies(Path.cwd(), work, args.reports, exceptions,
+                                           not args.report_only_vulnerabilities)
             else:
                 passed = self_test(work)
     except (ScanError, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:

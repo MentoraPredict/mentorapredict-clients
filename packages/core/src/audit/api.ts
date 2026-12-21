@@ -1,9 +1,13 @@
 import type { ApiClient } from '../api'
 import type {
+  AccessReportPage,
   AnomalyAlertPage,
   AnomalyType,
   AuditRecord,
   AuditRecordPage,
+  BreachPage,
+  BreachRegistration,
+  BreachReport,
   IntegrityCheckpointPage,
   IntegrityVerification,
   RecordFilter,
@@ -46,3 +50,15 @@ export const verifyIntegrity = (api: ApiClient, fromRecordNumber?: number) =>
 
 export const listAnomalyAlerts = (api: ApiClient, type?: AnomalyType, page: PageOptions = {}) =>
   api.send<AnomalyAlertPage>('GET', `/v1/anomaly-alerts${query({ type, ...page })}`)
+
+/** Who reached one resource, by role and from the most recent. The query is itself recorded. */
+export const readAccessReport = (api: ApiClient, resourceType: string, resourceId: string, page: PageOptions = {}) =>
+  api.send<AccessReportPage>('GET', `/v1/access-reports${query({ resourceType, resourceId, ...page })}`)
+
+/** The registered breaches, the most recent first. */
+export const listBreaches = (api: ApiClient, page: PageOptions = {}) => api.send<BreachPage>('GET', `/v1/breaches${query({ ...page })}`)
+
+export const readBreach = (api: ApiClient, breachId: string) => api.send<BreachReport>('GET', `/v1/breaches/${encodeURIComponent(breachId)}`)
+
+/** Registers a breach: the service works out what it reached. It does not tell those affected. */
+export const registerBreach = (api: ApiClient, body: BreachRegistration) => api.send<BreachReport>('POST', '/v1/breaches', body)
