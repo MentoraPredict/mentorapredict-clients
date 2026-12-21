@@ -4,13 +4,13 @@ import type { AppPage, Section } from './types'
 /** The account of the signed-in person. Every role has it, and it is not in the launcher. */
 const accountApp: Section = {
   id: 'account',
-  path: 'perfil',
+  path: 'profile',
   label: 'Mi cuenta',
   description: 'Sus datos y su correo.',
   icon: UserRound,
   pages: [
     { path: '', label: 'Mi perfil', description: 'Datos de su sesión.', icon: IdCard },
-    { path: 'correo', label: 'Cambiar el correo', description: 'El correo de su cuenta.', icon: Mail, preview: true },
+    { path: 'email', label: 'Cambiar el correo', description: 'El correo de su cuenta.', icon: Mail, preview: true },
   ],
 }
 

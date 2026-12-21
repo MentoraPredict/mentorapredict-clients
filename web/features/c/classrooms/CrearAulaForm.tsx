@@ -5,7 +5,7 @@ import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { TextField } from '@/components/molecules/TextField'
 import { crearAula, type Aula, type CrearAulaRequest } from './api'
-import { FailureNotice } from './FailureNotice'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { isSchoolYear, isUuid } from './validation'
 
 interface Errors {

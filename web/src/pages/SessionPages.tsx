@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, Clock, Settings, ShieldAlert } from 'lucide-react'
 import { useAuth } from '@/auth/authContext'
+import { SIGN_IN_PATH } from '@/auth/signInPath'
 import { Button } from '@/components/atoms/Button'
 import { buttonStyles } from '@/components/atoms/buttonStyles'
 import { Spinner } from '@/components/atoms/Spinner'
@@ -43,7 +44,7 @@ export function SignInErrorPage() {
     <CenteredTemplate>
       <StateMessage icon={CircleAlert} tone="danger" title={title} body={body}>
         {/* A full load starts again with a clean state. */}
-        <a href={`${basePath}/`} className={buttonStyles('primary', 'w-full')}>
+        <a href={`${basePath}${SIGN_IN_PATH}`} className={buttonStyles('primary', 'w-full')}>
           {action}
         </a>
       </StateMessage>
@@ -57,7 +58,7 @@ export function SignedOutPage() {
   return (
     <CenteredTemplate>
       <StateMessage icon={CircleCheck} title={title} body={body}>
-        <a href={`${basePath}/`} className={buttonStyles('primary', 'w-full')}>
+        <a href={`${basePath}${SIGN_IN_PATH}`} className={buttonStyles('primary', 'w-full')}>
           {action}
         </a>
       </StateMessage>

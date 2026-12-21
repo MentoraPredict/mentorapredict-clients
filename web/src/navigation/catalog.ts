@@ -7,7 +7,7 @@ import type { Section } from './types'
 /** Sections of the shell, which belongs to module A. */
 const shellSections = [
   { id: 'home', path: '', label: 'Inicio', description: 'Sus aplicaciones.', icon: House },
-  { id: 'help', path: 'ayuda', label: 'Ayuda', description: 'Manuales y soporte.', icon: CircleHelp },
+  { id: 'help', path: 'help', label: 'Ayuda', description: 'Manuales y soporte.', icon: CircleHelp },
 ] as const satisfies readonly Section[]
 
 const allSections = [...shellSections, ...moduleASections, ...moduleBSections, ...moduleCSections]

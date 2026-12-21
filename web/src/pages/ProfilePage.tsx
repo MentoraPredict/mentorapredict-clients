@@ -3,6 +3,7 @@ import { useWorkspace } from '@/app/workspaceContext'
 import { buttonStyles } from '@/components/atoms/buttonStyles'
 import { Card } from '@/components/atoms/Card'
 import { RoleLabel } from '@/components/atoms/RoleLabel'
+import { PageHeader } from '@/components/molecules/PageHeader'
 import { messages } from '@/i18n/es-EC'
 import { usePageTitle } from './usePageTitle'
 
@@ -14,10 +15,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <div>
-        <h1 className="text-3xl font-bold">{text.title}</h1>
-        <p className="text-ink-soft">{text.lead}</p>
-      </div>
+      <PageHeader title={text.title} lead={text.lead} />
       <Card className="p-6">
         <dl className="grid gap-5">
           <div>
@@ -41,8 +39,8 @@ export function ProfilePage() {
         </dl>
       </Card>
       <div className="flex flex-wrap gap-3">
-        {claims.idp === 'propio' && <Link to="/perfil/contrasena" className={buttonStyles('secondary')}>{messages.changePassword.title}</Link>}
-        <Link to="/perfil/correo" className={buttonStyles('secondary')}>
+        {claims.idp === 'propio' && <Link to="/profile/password" className={buttonStyles('secondary')}>{messages.changePassword.title}</Link>}
+        <Link to="/profile/email" className={buttonStyles('secondary')}>
           {text.changeEmail}
         </Link>
       </div>

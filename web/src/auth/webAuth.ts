@@ -80,7 +80,7 @@ export function createWebAuth(
     async signOut() {
       active = false
       await session.signOut()
-      go(`${basePath}/sesion-cerrada`)
+      go(`${basePath}/signed-out`)
     },
     async getAccessToken() {
       if (!active) return null

@@ -14,14 +14,7 @@ interface FailureNoticeProps {
   retryLabel?: string
 }
 
-/** Local copy for module C: a module cannot import from another module. */
-export function FailureNotice({
-  failure,
-  title,
-  body,
-  onRetry,
-  retryLabel = 'Reintentar',
-}: FailureNoticeProps) {
+export function FailureNotice({ failure, title, body, onRetry, retryLabel = 'Reintentar' }: FailureNoticeProps) {
   const { signIn } = useAuth()
   const { pathname } = useLocation()
   const retryable = isRetryable(failure)

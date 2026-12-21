@@ -29,7 +29,7 @@ export function AppShellTemplate({ header, sideNav, bottomNav, banner, mainRef, 
           tabIndex={-1}
           className="min-w-0 flex-1 px-4 pt-6 pb-24 focus:outline-none sm:px-6 md:pb-10"
         >
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-6">{children}</div>
+          <div className="mx-auto flex max-w-[1600px] flex-col gap-6">{children}</div>
         </main>
       </div>
       {bottomNav}

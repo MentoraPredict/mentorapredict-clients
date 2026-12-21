@@ -69,7 +69,7 @@ async function open(
     [ANNOUNCEMENTS_ROUTE]: { status: 200, body: [ANUNCIO] },
     ...routes,
   })
-  await renderSignedIn(`/aulas/${AULA.id}`, { roles, api: fake.api })
+  await renderSignedIn(`/classrooms/${AULA.id}`, { roles, api: fake.api })
   // The section loads on demand; under a busy machine the first render can take seconds.
   await screen.findByRole('heading', { name: AULA.nombre }, { timeout: 15_000 })
   return fake
@@ -168,7 +168,7 @@ describe('classroom detail', () => {
       [AULA_ROUTE]: { status: 404 },
       [MEMBERS_ROUTE]: { status: 404 },
     })
-    await renderSignedIn(`/aulas/${AULA.id}`, { roles: ['DOC'], api: fake.api })
+    await renderSignedIn(`/classrooms/${AULA.id}`, { roles: ['DOC'], api: fake.api })
 
     expect(await screen.findByText('Aula no encontrada', {}, { timeout: 15_000 })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: AULA.nombre })).not.toBeInTheDocument()

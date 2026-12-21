@@ -1,4 +1,4 @@
-const RESERVED = ['/callback', '/sesion-cerrada']
+const RESERVED = ['/callback', '/signed-out']
 
 /** Only paths of this application are accepted, to avoid open redirects. */
 export function safeReturnTo(value: unknown): string {

@@ -1,3 +1,4 @@
+import { CalendarX } from 'lucide-react'
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult, Failure } from '@/api/client'
@@ -6,11 +7,12 @@ import { useWorkspace } from '@/app/workspaceContext'
 import { Button } from '@/components/atoms/Button'
 import { Card } from '@/components/atoms/Card'
 import { Alert } from '@/components/molecules/Alert'
+import { EmptyState } from '@/components/molecules/EmptyState'
 import { PageHeader } from '@/components/molecules/PageHeader'
 import { TextField } from '@/components/molecules/TextField'
 import { usePageTitle } from '@/pages/usePageTitle'
-import { FailureNotice } from '../classrooms/FailureNotice'
-import { LoadingBlock } from '../classrooms/LoadingBlock'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { listarAsistenciasDeEstudiante, type RegistroAsistenciaResponse } from './api'
 import { AttendanceStateBadge } from './AttendanceStateBadge'
 import { AttendanceSummary } from './AttendanceSummary'
@@ -190,9 +192,10 @@ export function StudentAttendance() {
             Sus registros
           </h2>
           {records.length === 0 ? (
-            <Card className="p-6 text-ink-soft">
-              No hay registros de asistencia en este período. Si cree que falta una clase, consulte
-              con su docente.
+            <Card>
+              <EmptyState icon={CalendarX} title="No hay registros de asistencia en este período.">
+                Si cree que falta una clase, consulte con su docente.
+              </EmptyState>
             </Card>
           ) : (
             <>

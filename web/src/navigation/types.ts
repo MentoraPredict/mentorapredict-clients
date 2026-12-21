@@ -12,6 +12,8 @@ export interface AppPage {
   icon: LucideIcon
   /** A screen that does not work yet. */
   preview?: boolean
+  /** Reached from a button of another screen: it has no option in the side bar. */
+  hidden?: boolean
 }
 
 export interface Section {

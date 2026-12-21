@@ -7,7 +7,7 @@ interface RoleNavigation {
 }
 
 export const ROLE_NAVIGATION: Record<BaseRole, RoleNavigation> = {
-  ADM: { sections: ['home', 'users', 'access-methods', 'settings', 'integrations', 'billing', 'audit', 'help'] },
+  ADM: { sections: ['home', 'users', 'modules', 'settings', 'integrations', 'billing', 'audit', 'help'] },
   AUT: { sections: ['home', 'dashboard', 'approvals', 'reports', 'help'] },
   SEC: { sections: ['home', 'enrollment', 'documents', 'help'] },
   INS: { sections: ['home', 'tardiness', 'justifications', 'referrals', 'help'] },

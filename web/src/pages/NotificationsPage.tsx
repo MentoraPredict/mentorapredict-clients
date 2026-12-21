@@ -1,5 +1,6 @@
-import { Badge } from '@/components/atoms/Badge'
+import { Bell } from 'lucide-react'
 import { Card } from '@/components/atoms/Card'
+import { EmptyState } from '@/components/molecules/EmptyState'
 import { PageHeader } from '@/components/molecules/PageHeader'
 import { messages } from '@/i18n/es-EC'
 import { usePageTitle } from './usePageTitle'
@@ -12,9 +13,10 @@ export function NotificationsPage() {
   return (
     <>
       <PageHeader title={text.title} lead={text.lead} />
-      <Card className="flex flex-col items-start gap-3 p-6">
-        <Badge>{messages.comingSoon.badge}</Badge>
-        <p>{text.body}</p>
+      <Card>
+        <EmptyState icon={Bell} title={text.body}>
+          Cuando estén disponibles, las novedades que requieran su atención aparecerán aquí.
+        </EmptyState>
       </Card>
     </>
   )
