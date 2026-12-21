@@ -43,7 +43,7 @@ describe('catalogue', () => {
   })
 
   it('does not use a path that the shell reserves', () => {
-    const reserved = ['perfil', 'callback', 'sesion-cerrada']
+    const reserved = ['profile', 'callback', 'signed-out']
     expect(SECTIONS.filter((s) => reserved.includes(s.path))).toEqual([])
   })
 

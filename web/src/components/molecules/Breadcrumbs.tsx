@@ -6,7 +6,7 @@ import type { Crumb } from '@/navigation/breadcrumbs'
 /** Chained arrows. The home is a house, and on small screens the middle levels are only "…". */
 export function Breadcrumbs({ crumbs }: { crumbs: readonly Crumb[] }) {
   return (
-    <nav aria-label={messages.nav.breadcrumbs} className="-mb-2">
+    <nav aria-label={messages.nav.breadcrumbs} className="min-w-0">
       <ol className="crumbs">
         <li>
           <Link to="/" aria-label={messages.home.title}>

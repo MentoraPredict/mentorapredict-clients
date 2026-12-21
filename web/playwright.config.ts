@@ -8,5 +8,8 @@ export default defineE2EConfig({
   env: {
     VITE_INSTITUTION_NAME: 'Unidad Educativa de Prueba',
     VITE_API_BASE_URL: '/api',
+    // An invented address, to check that a configured download is offered.
+    VITE_ANDROID_APK_URL: 'https://descargas.e2e.test/mentorapredict.apk',
+    VITE_DESKTOP_URL: 'https://descargas.e2e.test/mentorapredict-setup.exe',
   },
 })

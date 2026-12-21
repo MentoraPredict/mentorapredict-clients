@@ -1,7 +1,6 @@
-import { Card } from '@/components/atoms/Card'
 import { Skeleton } from '@/components/atoms/Skeleton'
+import { Card } from '@/components/atoms/Card'
 
-/** Local copy for module C: a module cannot import from another module. */
 export function LoadingBlock({ label }: { label: string }) {
   return (
     <Card className="p-6">

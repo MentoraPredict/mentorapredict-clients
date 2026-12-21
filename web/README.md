@@ -84,17 +84,20 @@ kept in the browser; the field is emptied after each attempt; a rejection never 
 
 | Screen | Path | Task | Server contract (services `dev`) |
 | --- | --- | --- | --- |
-| Create account | `/usuarios/crear-cuenta` | MPC-597 | `POST /v1/accounts` |
-| Access providers | `/metodos-de-acceso` | MPC-600, MPC-610 | `GET`, `POST`, `PUT /v1/access-providers` |
-| Custom roles | `/usuarios/roles` | MPC-598 | `/v1/permissions`, `/v1/roles` |
-| Roles of a user | `/usuarios/asignar-roles` | MPC-611 | `/v1/users/{userId}/roles` |
-| Revoke sessions | `/usuarios/sesiones` | MPC-601 | `/v1/users/{userId}/session-revocations` |
-| Direct permissions | `/usuarios/permisos` | MPC-599 | **None yet**: preview with disabled controls |
-| Connection with Keycloak | `/metodos-de-acceso/conexion-keycloak` | MPC-674 | `/v1/keycloak-configuration` (not in `dev` yet) |
-| History and notes (first on the connection with Keycloak) | `/metodos-de-acceso/conexion-keycloak` and `/usuarios/enlazar-keycloak` | MPC-676 | `/v1/keycloak-configuration/history`, `/v1/users/{userId}/history` (not in `dev` yet) |
-| Link accounts of Keycloak | `/usuarios/enlazar-keycloak` | MPC-675 | `/v1/users`, `/v1/keycloak-accounts`, `/v1/users/{userId}/keycloak-account` (not in `dev` yet) |
-| Support access | `/usuarios/soporte` | MPC-602 | **None yet**: preview, institution side only |
-| Change email | `/perfil/correo` | MPC-603 | **None yet**: preview with disabled controls |
+| Users (table, search, filters, groups, multi-select) | `/users` | MPC-597 | `GET /v1/users` (**proposal**: it lists; today it only finds by `username`, so without the list the screen offers that search). Uses `DataTable`, `SearchBar` and `tableQuery`. The whole row is the link (one stretched link in the first cell, `rowHref`). Every list has the same layout: the search bar and the "?" in front of the breadcrumbs (the title is the last breadcrumb, so it is only an `h1` for screen readers), the button to create under the breadcrumbs, and the table with its pager. A cell has one line: no second line under the name (the user name is still searchable). A table inside a screen (the roles of a user) is `dense`. Checkboxes open a bar with "Asignar rol", "Revocar sesiones" (one call per person, with progress and a retry of the ones that failed) and "Exportar" (CSV, no server) |
+| New user: local account, invitation or administrative account (without a person) | `/users/new?type=local\|email\|admin` | MPC-597, MPC-673 | `POST /v1/local-accounts`, `POST /v1/accounts`, `POST /v1/administrative-accounts` |
+| Access methods (an option of "Configuración"): a table like the others (name, type and state in bubbles, position); the whole row opens the page of the method, which every type shares: it is one full-width sheet (type, state, position) where the method is turned on or off and moved, with "Guardar" only when there is something to save. "Nuevo método" opens the same page empty, to choose the name and the type; it is created turned off and at the end | `/settings/access-methods`, `…/:providerId`, `…/new` | MPC-600, MPC-610 | `GET`, `POST`, `PUT /v1/access-providers` |
+| Roles (an option of "Configuración"): one table with the base and the custom ones; one role on the base sheet (name and type, permissions in a tab, "Duplicar" in the actions; adding or removing permissions and deleting wait for routes of identity-service); new role on the same sheet, which "Duplicar" fills in | `/settings/roles`, `/settings/roles/:roleId`, `/settings/roles/new` | MPC-598 | `/v1/permissions`, `/v1/roles` (the base roles come from the catalogue v2 copied in `packages/core`) |
+| Permissions (an option of "Configuración"): the catalogue v2 in one table (service, resource and what can be done with it), with no role in it. It needs no server | `/settings/permissions` | MPC-598 | None: the catalogue is copied in `packages/core`. The permissions of the roles of one person, one card per role, are under the roles table in the tab "Roles y permisos" of the user |
+| One user: data and two tabs, "Roles y permisos" (the roles table with "Nuevo" rows and a "Guardar" that appears when there is something to save; under it one card per role with what it allows, and the direct permissions and denials of the person, sent at once and confirmed when they take access away) and "Sesiones"; history below it (beside it only from 2200 px wide) | `/users/:userId` | MPC-611, MPC-601, MPC-147 | `GET /v1/users` (**proposal**), `/v1/users/{userId}/roles`, `/v1/users/{userId}/session-revocations`, `/v1/users/{userId}/permissions` with `grants` and `denials`. If the list is not available, the page manages the account by its identifier |
+| Connection with Keycloak: one for the institution, shown as a tab of every Keycloak method (`ProviderExtension`; a new type, such as OIDC, only adds its own tabs). There is no option in the side bar | `/settings/access-methods/:providerId` | MPC-674 | `/v1/keycloak-configuration` and `/test` |
+| History and notes | `/settings/access-methods/:providerId` and `/users/:userId` | MPC-676 | `/v1/keycloak-configuration/history`, `/v1/users/{userId}/history`. `/v1/access-providers/{providerId}/history` is a **proposal**: identity-service keeps no history of the methods, and the panel says so |
+| Link with an account of Keycloak (button of the user, in a dialog) | `/users/:userId` | MPC-675 | `/v1/keycloak-accounts`, `/v1/users/{userId}/keycloak-account` |
+| My permissions, in the profile | `/profile` | MPC-721 | `GET /v1/me/permissions` |
+| Views (an option of "Configuración"): the list of the views of the screens (kind, model, modules that changed it, changes of the person, changes that did not apply); each one opens an editor on the base sheet with four tabs: **Estructura** (move, hide, rename, remove an element, add a field of the model), **Cambios** (the changes in the order they apply, turn off or delete the ones of the person, see the ones of modules), **Código** (the changes as JSON, checked before they are applied) and **Vista previa** (invented data). The base view is never edited: every change is kept apart, as an inherited view of Odoo, and "Restablecer vista" removes them | `/settings/views`, `/settings/views/:viewId` | — | None yet: the changes are kept in the browser (`localStorage`) until the server has `GetViews`/`SaveView` (`docs/views-and-calls.md`) |
+| Server actions (an option of "Configuración", marked "Preliminar"): a table of the actions that the system uses (one for each gRPC method that the models declare, read from the models) and the ones that a person adds (kept in the browser); each opens an Odoo-style form with the model, the action to do and the tabs Código (a **Java** editor, checked on save; nothing runs it yet), Seguridad and Ayuda | `/settings/server-actions` | — | None: the code is only kept. The service that would run it does not exist |
+| Support access (an option of "Configuración") | `/settings/support` | MPC-602 | **None yet**: preview, institution side only |
+| Change email | `/profile/email` | MPC-603 | **None yet**: preview with disabled controls |
 
 The roles in the access token control which screens are visible. Authorization is enforced by the service.
 
@@ -113,12 +116,12 @@ The service serves one installation, and its tokens grant the roles it keeps for
 
 | Screen | Path | Task | Server contract |
 | --- | --- | --- | --- |
-| Classrooms | `/aulas` | MPC-421, MPC-425 | `GET`, `POST /v1/aulas` |
-| Classroom | `/aulas/{aulaId}` | MPC-421, MPC-425 | `GET /v1/aulas/{aulaId}`, `POST /v1/aulas/{aulaId}/cierre` |
-| Members | `/aulas/{aulaId}` | MPC-421, MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/miembros`, `DELETE /v1/aulas/{aulaId}/miembros/{estudianteId}` |
-| Announcements | `/aulas/{aulaId}` | MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/anuncios` |
-| Attendance (teacher) | `/asistencia` | MPC-426 | `GET /v1/paralelos/{aulaId}/asistencias`, `POST /v1/pases-de-lista`, `GET /v1/pases-de-lista/{paseId}` |
-| Attendance (student) | `/asistencia` | MPC-426 | `GET /v1/asistencias?estudianteId={sub}` |
+| Classrooms | `/classrooms` | MPC-421, MPC-425 | `GET`, `POST /v1/aulas` |
+| Classroom | `/classrooms/{aulaId}` | MPC-421, MPC-425 | `GET /v1/aulas/{aulaId}`, `POST /v1/aulas/{aulaId}/cierre` |
+| Members | `/classrooms/{aulaId}` | MPC-421, MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/miembros`, `DELETE /v1/aulas/{aulaId}/miembros/{estudianteId}` |
+| Announcements | `/classrooms/{aulaId}` | MPC-425 | `GET`, `POST /v1/aulas/{aulaId}/anuncios` |
+| Attendance (teacher) | `/attendance` | MPC-426 | `GET /v1/paralelos/{aulaId}/asistencias`, `POST /v1/pases-de-lista`, `GET /v1/pases-de-lista/{paseId}` |
+| Attendance (student) | `/attendance` | MPC-426 | `GET /v1/asistencias?estudianteId={sub}` |
 
 A teacher manages their classrooms, students and announcements. A student sees the classrooms
 that `GET /v1/aulas` returns for their session and reads the members and announcements of each
@@ -146,6 +149,24 @@ rest of `/api` still goes to `identity-service`. The optional `CLASSROOM_PROXY_T
 changes that destination. The classroom contract types are also **temporary and written by hand**
 until `scripts/generate-api.mjs` can generate them.
 
+## Public page of the platform
+
+`/welcome` (`web/features/a/welcome`) presents the platform and where to get each application. It needs no
+session: the route sits before `RequireAccess`, and the sign-in page links to it ("Conocer la plataforma").
+It is part of this application, with the same components and tokens, and not a separate site. It follows the usual order of a
+product page: a bar with the sections, a cover with a drawing of the product (invented data), what the platform will gather,
+how it works in three steps, the principle that the prediction supports and does not decide (with an example alert), who
+it is for, the downloads, the frequent questions, a closing call to sign in and a foot. Each section is a file of
+`web/features/a/welcome`. A download
+is offered only when its address is set when the application is built (`VITE_ANDROID_APK_URL`,
+`VITE_ANDROID_VERSION`, `VITE_ANDROID_SHA256`, `VITE_DESKTOP_URL`, `VITE_DESKTOP_VERSION` and `VITE_DESKTOP_SHA256`, in the environment or in `.env.local`); otherwise the card says there is no
+link yet. The web needs no address: it is this application, so its card is always available and leads to the sign-in, as
+do the "Iniciar sesión" buttons of the page (`/login`: the sign-in for someone without a session, the start page
+for someone who has one). The three applications work the same (same account, same screens). The desktop
+application is for Windows only. While developing (`pnpm dev`), a bar at the top simulates the page with every link
+published (invented addresses) and with none, or opens it from `/welcome?downloads=with` and `?downloads=without`; a build
+does not have that bar. The addresses end up in a public file: never write a secret
+there. Only `https` addresses are accepted (or `http` on `localhost`).
 ## Structure
 
 ```text
@@ -171,7 +192,7 @@ it). The sections are in `features/<module>/sections.ts`. To add a screen, give 
 `page`:
 
 ```ts
-{ id: 'users', path: 'usuarios', label: 'Usuarios y roles', /* … */
+{ id: 'users', path: 'usuarios', label: 'Usuarios', /* … */
   page: lazy(() => import('./users/UsersPage')) }
 ```
 
@@ -181,14 +202,14 @@ sub-routes. Which sections each role sees is in `src/navigation/roleNavigation.t
 ## Navigation
 
 The home page only shows the applications (one tile per section), without a side bar. Inside an
-application there is a side bar with its own options and the way back to the applications. It can be
-collapsed to icons, and the browser remembers the choice. On small screens the options are in a
+application there is a side bar with its own options; its first item is the button that collapses it to
+icons (the browser remembers the choice). The name of the application is not repeated there, it is in the header. On small screens the options are in a
 bottom bar. The options of an application are the `pages` of its section:
 
 ```ts
 pages: [
   { path: '', label: 'Resumen', description: '…', icon: LayoutGrid },
-  { path: 'crear-cuenta', label: 'Crear cuenta', description: '…', icon: UserPlus },
+  { path: 'nuevo', label: 'Nuevo usuario', description: '…', icon: UserPlus, hidden: true }, // no side bar option
 ]
 ```
 
@@ -196,9 +217,52 @@ Without `pages`, an application only has its summary.
 
 The help is always at the foot of the side bar, and under "Más" on small screens (WCAG 3.2.6).
 
+## Header
+
+On the home page the header shows the project and the institution. Inside an application it shows only a
+button at the top left with the icon and the name of the application, which goes back to the applications
+(so the side and bottom bars have no "Aplicaciones" option). When the pointer or the focus is on the button,
+the icon becomes an arrow (`<`) to say that it goes back. The role stripes, the bell and the user menu stay.
+
+## The form of a record
+
+A record (today, one user) is one sheet, as the form of Odoo, so the width is used (the content is at most
+1600 px wide):
+
+- **In front of the breadcrumbs** (`PageActions` puts them there): "Guardar" and "Descartar", only while
+  there is something to save (so there is no "Modificar" step), and the menu `ActionsMenu` ("Acciones"). The
+  actions that the service does not offer yet (archive, duplicate, delete) are in the menu, dimmed, with
+  the reason.
+- **Metadata**: the identifier and the raw codes of a record are not shown. Debug mode is a switch in the user
+  menu, under its own "Modo debug" divider, and only whoever may use it sees it (today the administrator;
+  `canUseDebugMode`, to be a permission of identity-service, MPC-718). With it on, the menu of actions has
+  "Metadatos", which opens them. The choice is remembered, but it has no effect for a role that may not use it.
+- **In the sheet**: a band with the counters (`SmartButtons`: for what the tabs and the page do not already show, such as the
+  state of the Keycloak account; not the roles, the sessions or the history) and the status bar
+  (`StatusBar`); the name with its avatar; the data in two columns (`FieldGroup` and `Field`), where the fields that the
+  active role may change (`editableFields`) are inputs and the rest is text; and the parts
+  of the record in `Tabs` (a tinted bar, with the chosen tab raised and white).
+- **Archived record**: a diagonal `Ribbon` on the corner of the card, and the status bar says it in text.
+  The service only has `active`, so an account that is not active is shown as archived.
+- The history (`RecordHistory`) goes after the sheet. The notices of saving (confirmation, failure, result)
+  are above the sheet, not inside a tab, because "Guardar" does not depend on the tab.
+
+Changing the name, the second name and the surname (inputs) and the photo (a "+" next to the initials, which opens a
+dialog where the person chooses an image file; the web crops it to a 256 px square and keeps it as a small
+`data:image` text) uses `PATCH /v1/users/{userId}`,
+a **proposal** like `GET /v1/users`: identity-service does not have it yet, and the demo does. Uploading files needs a
+place to store them (a file service): when there is one, the web sends the image there and `picture` becomes its
+https address (`packages/core/src/identity/picture.ts` accepts both today). The user name, the
+access method and the e-mail are not editable here (the e-mail has its own flow, with verification).
+
+The roles table is always ready to change: "Nuevo" adds a row with the list of roles inside it (as many as
+needed), the trash button marks a role to remove. Nothing is sent until "Guardar", and removing asks first
+because it closes the sessions of the user. The sessions tab has no button: identity-service cannot list the
+sessions of a person, so it says so, and closing them all is in the menu of actions.
+
 ## Notifications
 
-The bell of the header, next to the user menu, opens `/notificaciones` for every role (DOC-UXD-02,
+The bell of the header, next to the user menu, opens `/notifications` for every role (DOC-UXD-02,
 section 5.1). The server does not offer notifications yet, so the page says they are coming soon.
 
 ## Active role
@@ -233,7 +297,7 @@ The versions follow DOC-ARQ-13: the latest stable major, or one major behind.
 The service branch `feat/MPC-657-idn-local-accounts` exposes local account creation, sign-in,
 renewal, closure and password changes. An ADM creates a local account under Users and roles.
 The temporary password is shown once and must be changed on first sign-in. A signed-in local user
-can change it at `/perfil/contrasena`. Access tokens stay in memory; the server keeps the web
+can change it at `/profile/password`. Access tokens stay in memory; the server keeps the web
 refresh token in an HttpOnly cookie. Renewal happens on demand and uses Web Locks across tabs.
 The `/api` proxy targets port 8081; deployments on a different origin require `IDN_WEB_ORIGINS`
 on the service. Local end-to-end verification requires the service environment described there.
@@ -244,15 +308,91 @@ on the service. Local end-to-end verification requires the service environment d
 
 ## Screens of the institution (tenant)
 
-An ADM turns the contracted modules on and off under `/configuracion` and edits the data of the
-institution, with its AMIE code, under `/configuracion/institucion`. `/configuracion/catalogo` lists the modules outside
-the plan, without installing them. The home page only shows the applications that have a screen. Every role gets its menu from
+An ADM has two applications. "Módulos" (`/modules`), whose side-bar options are "Mis módulos" (the modules of the plan, installed for the institution) and "Catálogo de módulos" (the ones it can acquire or install), shows the modules of the plan as simple cards (name, state and one
+line) with a search bar in front of the breadcrumbs (`CardGrid`); each card opens the page of the module
+(`/modules/:code`, on the base sheet `RecordSheet`) with its code, state, plan, what it requires, what needs it and whether it
+has screens, and the menu "Acciones" turns it on or off. `/modules/catalog` lists the modules outside the plan the same
+way, without installing them. "Configuración" (`/settings`)
+edits the data of the institution, with its AMIE code, sets the grading periods (`/settings/periods`) and has the access methods
+(`/settings/access-methods`), where each row opens the page of the method, with the connection under it when its type has settings of its own (Keycloak today). The home page only shows the applications that have a screen. Every role gets its menu from
 the active modules (`GET /v1/modules`); while that answer is missing, no optional module shows.
 
-`tenant-service` does not exist yet. The routes follow `docs/proposals/tenant-service.openapi.yaml`,
-and the development server forwards them to `TENANT_PROXY_TARGET` (port 8083). To see the screens
+The data of the institution and the page of an access method share one base sheet
+(`web/src/components/templates/RecordSheet.tsx`): a title with its "?", one card as wide as the page with the fields in two
+columns (`RecordValue` makes each value as tall as a button so the columns line up), tabs under the fields for what a kind of
+record has of its own, "Guardar" and "Descartar" in front of the breadcrumbs only with changes, the menu "Acciones" for
+actions (turning an access method on or off), and the history (`RecordHistory`) below. The history of the institution and
+the one of each module (who turned it on or off, and when) are **proposals** (`GET`/`POST /v1/institution/history` and
+`/v1/modules/{code}/history`, not in the published contract yet). The institution also has a logo, changed from a file
+(`LogoDialog`: PNG, JPG or WebP up to 5 MB, reduced to 256 px keeping its proportion and transparency, as `data:image`;
+**proposal**: `logo` in `Institution`, which the real service will keep as an address when it has file storage). The photo of a
+person and the logo share the reading of the file (`identity/imageFile.ts`). The module page says what the module does in
+"Descripción".
+
+- **Data of the institution** (HU-TEN-001): AMIE, funding, regime, education model, offer type, district
+  and area. The institution is registered once, with the correction that leaves the AMIE, the funding,
+  the regime, the district and the area written: the screen says what is missing and when it was
+  registered (`registeredAt`). It only sends what changed, and a saved data can be corrected, not removed.
+- **Grading periods** (HU-TEN-003, HU-TEN-005, MPC-719): the version that rules, the scheduled ones, a form
+  to program a change for a coming school year (always after today) and the history with the archived
+  versions. A scheduled version that no longer fits the institution (for example, it was programmed with
+  4 periods and then the institution became fiscal) shows a warning, and it can be archived so that a
+  corrected one starts the same day. Without the funding the screen asks to register it first.
+
+The types follow the published contract of `tenant-service` (`libs/contracts/openapi/tenant-service.yaml` of
+`mentorapredict-services`), and the development server forwards the routes to `TENANT_PROXY_TARGET` (port 8083). To see the screens
 without any server, with invented data in memory:
 
 ```powershell
 $env:VITE_DEMO='true'; pnpm --filter @mentorapredict/web dev
 ```
+
+The demo also answers identity-service in memory (`packages/core/src/identity/demo.ts` and `accessDemo.ts`): 24 users,
+the roles, and the access methods. The access methods start with five providers (local accounts and a Keycloak one
+on, a second Keycloak one off and without a connection, Microsoft Entra ID and Active Directory not available yet). The first Keycloak one has a saved connection
+and a history with two changes and a note. To see the failures of the screens: a provider that is not available cannot
+be turned on, the last active one cannot be turned off, and in the connection with Keycloak the host `169.254.169.254`
+is not allowed, an address with `caido` is unreachable, the realm `no-existe` does not exist, the secret `incorrecto` is
+rejected, and changing the realm asks first because 12 accounts would stop working. A reload starts over.
+
+### Audit (MPC-708)
+
+The section "Auditoría" (administrator) follows the contract of `audit-service`
+(`libs/contracts/openapi/audit-service.yaml` of `mentorapredict-services`); the development server forwards its routes to
+`AUDIT_PROXY_TARGET` (port 8101). It has three options:
+
+- **Registros**: the log, the most recent first, with the filters that the service gives (type, service, person, days) and
+  "Cargar más" with the cursor of the service. The search, the filters and the groups of the table work on what is loaded.
+  A record opens read only, with its changes (a personal data shows only its fingerprint) and its chain of hashes. Every
+  query is recorded by the service as an access to the log, and the screen says so. A link such as `/audit?actorId=…`
+  opens the list already filtered.
+- **Integridad**: the signed checkpoints and the button "Verificar la cadena", which does not change anything.
+- **Alertas**: unusual volume of reads, gaps in the sequence of a service, a service that went silent, and a failed
+  integrity check.
+
+The demo answers it too (`packages/core/src/audit/demo.ts`): 60 invented records with a chain of hashes, three signed
+checkpoints and three alerts. Open the screen with `?demo-audit=tampered` to see how a record that someone changed
+is found by the verification (the hashes of the demo are not cryptographic).
+
+### Integrations (proposal)
+
+The section "Integraciones" (administrator, `/integrations`) lets the institution set up the connections that the
+platform needs with other systems and with language models. **integration-service does not exist yet**: the contract is
+a proposal (`packages/core/src/integrations/contract.ts`), the development server forwards its routes to
+`INTEGRATION_PROXY_TARGET` (port 8102, also a proposal) and every screen says "En desarrollo". The browser never talks
+to n8n or to a model provider: it talks to the service, which keeps the secrets. A key goes in and never comes out;
+the answers only say whether one is stored.
+
+- **Conexiones**: n8n, a webhook, Anthropic, OpenAI, Azure OpenAI or an Ollama server of the institution. What each
+  provider asks for (address, model, key) is in `PROVIDER_RULES` (`texts.ts`), and the form shows only that. A new
+  connection is created off and untested. Its page edits the name, the address, the model and the key, tests the
+  connection, and turns it on or off from "Acciones". Changing the address, the model or the key asks for a new test.
+- **Envíos**: what was sent through the connections (an event to n8n, a request to a model) and whether it arrived,
+  newest first, with a filter by connection and by state. Each connection also has them in its tab "Envíos".
+
+What data may go to a model (and which) is a decision of the product and of privacy, since the platform holds data of
+minors: these screens only set up the connection and decide nothing about it.
+
+The demo answers it too (`packages/core/src/integrations/demo.ts`): an n8n that works, a webhook with an address that does
+not exist (its test fails, and works once the address is corrected) and a model that is off. A "test" only applies
+those rules; nothing leaves the computer.

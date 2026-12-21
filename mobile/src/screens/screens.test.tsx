@@ -21,7 +21,7 @@ describe('home', () => {
     expect(await screen.findByText('Rol activo: Docente')).toBeOnTheScreen()
     // None of the applications of a teacher has screens on a phone yet.
     expect(screen.getByText('Todavía no hay aplicaciones para su rol')).toBeOnTheScreen()
-    expect(screen.queryByText('Usuarios y roles')).not.toBeOnTheScreen()
+    expect(screen.queryByText('Usuarios')).not.toBeOnTheScreen()
     for (const name of ['Inicio', 'Buscar', 'Más', 'Notificaciones']) expect(screen.getByRole('button', { name })).toBeOnTheScreen()
     expect(screen.queryByRole('button', { name: /Mostrar las opciones/ })).not.toBeOnTheScreen()
   })
@@ -48,7 +48,7 @@ describe('home', () => {
 
   it('opens an application', async () => {
     await renderSignedIn(<HomeScreen />)
-    await fireEvent.press(await screen.findByRole('button', { name: 'Usuarios y roles' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Usuarios' }))
     expect(mockRouter.push).toHaveBeenCalledWith('/usuarios')
   })
 
@@ -64,14 +64,14 @@ describe('home', () => {
 describe('inside an application', () => {
   it('has its options in a side rail that expands and collapses', async () => {
     await renderSignedIn(usersApp())
-    await fireEvent.press(await screen.findByRole('button', { name: 'Mostrar las opciones de Usuarios y roles' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mostrar las opciones de Usuarios' }))
     // The open panel shows the names of the options, with the one that is open marked.
     expect(screen.getByRole('button', { name: 'Resumen' })).toBeSelected()
     // The summary of the application lists the option too: the panel is drawn before it.
     const [inPanel] = screen.getAllByRole('button', { name: 'Revocar sesiones' })
     await fireEvent.press(inPanel!)
     expect(mockRouter.replace).toHaveBeenCalledWith('/usuarios/sesiones')
-    expect(screen.getByRole('button', { name: 'Mostrar las opciones de Usuarios y roles' })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Mostrar las opciones de Usuarios' })).toBeOnTheScreen()
   })
 
   it('shows who is signed in in the menu of the header', async () => {
@@ -82,7 +82,7 @@ describe('inside an application', () => {
 
   it('has breadcrumbs that lead home', async () => {
     await renderSignedIn(usersApp())
-    expect(await screen.findByLabelText('Está en Usuarios y roles')).toBeOnTheScreen()
+    expect(await screen.findByLabelText('Está en Usuarios')).toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('link', { name: 'Inicio' }))
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/')
   })

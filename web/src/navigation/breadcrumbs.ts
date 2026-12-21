@@ -9,8 +9,8 @@ export interface Crumb {
 }
 
 // Screens of the shell that are not an option of a side bar.
-const ALONE: Record<string, string> = { '/notificaciones': messages.notifications.title }
-const OTHERS: Record<string, string> = { '/perfil/contrasena': 'Cambiar contraseña' }
+const ALONE: Record<string, string> = { '/notifications': messages.notifications.title }
+const OTHERS: Record<string, string> = { '/profile/password': 'Cambiar contraseña' }
 
 /**
  * Levels of an address after the home page, which is not included. `detail` is the name that a screen
@@ -26,7 +26,17 @@ export function breadcrumbs(pathname: string, sections: readonly Section[], deta
   const path = address.split('/').slice(2).join('/')
   if (path === '') return [{ label: app.label }]
 
-  const label = OTHERS[address] ?? appPages(app).find((page) => page.path === path)?.label ?? detail
   const parent = { label: app.label, to: `/${app.path}` }
-  return label ? [parent, { label }] : [parent]
+  const pages = appPages(app)
+  const own = OTHERS[address] ?? pages.find((page) => page.path === path)?.label
+  if (own) return [parent, { label: own }]
+
+  // Something inside an option, such as one role inside "Roles": the option is a level of its own.
+  const segments = path.split('/')
+  for (let size = segments.length - 1; size >= 1; size -= 1) {
+    const prefix = segments.slice(0, size).join('/')
+    const option = pages.find((page) => page.path === prefix)
+    if (option) return detail ? [parent, { label: option.label, to: `/${app.path}/${prefix}` }, { label: detail }] : [parent, { label: option.label, to: `/${app.path}/${prefix}` }]
+  }
+  return detail ? [parent, { label: detail }] : [parent]
 }

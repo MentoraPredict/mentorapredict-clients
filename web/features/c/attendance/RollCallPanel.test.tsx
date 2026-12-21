@@ -109,7 +109,7 @@ async function openTeacher(
     [recordsRoute()]: recordsPage(),
     ...routes,
   })
-  await renderSignedIn('/asistencia', { roles: ['DOC'], api: fake.api })
+  await renderSignedIn('/attendance', { roles: ['DOC'], api: fake.api })
   await screen.findByRole('heading', { name: 'Asistencia' }, { timeout: 15_000 })
   await userEvent.selectOptions(
     await screen.findByLabelText('Aula', {}, { timeout: 15_000 }),
@@ -255,7 +255,7 @@ describe('teacher attendance', () => {
 
   it('explains when the teacher has no active classroom', async () => {
     const fake = createFakeApi({ [CLASSROOMS_ROUTE]: { status: 200, body: [] } })
-    await renderSignedIn('/asistencia', { roles: ['DOC'], api: fake.api })
+    await renderSignedIn('/attendance', { roles: ['DOC'], api: fake.api })
 
     expect(
       await screen.findByText(

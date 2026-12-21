@@ -19,7 +19,7 @@ function setUp(server: (path: string) => Response = (path) => (path.endsWith('/c
 
 /** Starts the sign-in and comes back from it to `/callback` with that query. */
 async function backFromProvider(auth: ReturnType<typeof createWebAuth>, query: string) {
-  await auth.client.signIn('/perfil', 'method')
+  await auth.client.signIn('/profile', 'method')
   window.history.pushState({}, '', `/callback${query}`)
 }
 
@@ -59,7 +59,7 @@ describe('web authentication', () => {
     const openSignIn = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve())
     const auth = createWebAuth('/api', go, { returnUri: 'mentorapredict://callback', openSignIn })
 
-    await auth.client.signIn('/perfil', 'method')
+    await auth.client.signIn('/profile', 'method')
 
     const url = new URL(openSignIn.mock.calls[0]![0], 'http://localhost')
     expect(url.pathname).toBe('/api/v1/redirect-sign-ins')
@@ -73,7 +73,7 @@ describe('web authentication', () => {
     await backFromProvider(auth, '?code=one-time')
     const verifier = (JSON.parse(sessionStorage.getItem('mp.redirect-sign-in')!) as { codeVerifier: string }).codeVerifier
 
-    expect(await auth.client.completeSignIn()).toEqual({ session: { claims: expect.objectContaining({ idp: 'keycloak' }) }, returnTo: '/perfil' })
+    expect(await auth.client.completeSignIn()).toEqual({ session: { claims: expect.objectContaining({ idp: 'keycloak' }) }, returnTo: '/profile' })
     expect(fetcher).toHaveBeenCalledWith('/api/v1/redirect-sign-ins/sessions', expect.objectContaining({
       credentials: 'include',
       headers: expect.objectContaining({ 'X-Mentora-CSRF': '1' }),
@@ -118,7 +118,7 @@ describe('web authentication', () => {
     await auth.password({ methodId: 'local', username: 'user', password: 'secret' })
     await auth.client.signOut()
     expect(fetcher).toHaveBeenLastCalledWith('/api/v1/sessions/closure', expect.anything())
-    expect(go).toHaveBeenCalledWith('/sesion-cerrada')
+    expect(go).toHaveBeenCalledWith('/signed-out')
     expect(listener.onExpired).not.toHaveBeenCalled()
     expect(localStorage.getItem('mp.local-session-hint')).toBeNull()
   })
@@ -133,7 +133,7 @@ describe('web authentication', () => {
     expect(await auth.client.getAccessToken()).toBeNull()
     expect(listener.onExpired).toHaveBeenCalledOnce()
 
-    await auth.client.signIn('/perfil')
+    await auth.client.signIn('/profile')
     expect(listener.onSignedOut).toHaveBeenCalledOnce()
     expect(go).not.toHaveBeenCalled()
   })

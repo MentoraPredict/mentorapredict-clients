@@ -14,11 +14,15 @@ export interface UserMenuProps {
   activeRole: InstitutionRole
   onRoleChange(role: InstitutionRole): void
   onSignOut(): void
+  /** Only for who may use debug mode: the switch in the menu. */
+  debug?: { enabled: boolean; onChange(enabled: boolean): void }
+  /** Where "Mi perfil" goes: the sheet of the person in the users application when the role has it, `/profile` otherwise. */
+  profileHref?: string
 }
 
 const item = 'flex min-h-11 w-full items-center gap-3 px-4 text-sm hover:bg-canvas'
 
-export function UserMenu({ person, roles, activeRole, onRoleChange, onSignOut }: UserMenuProps) {
+export function UserMenu({ person, roles, activeRole, onRoleChange, onSignOut, debug, profileHref = '/profile' }: UserMenuProps) {
   const { open, setOpen, containerRef, triggerRef } = useDisclosure()
   const panelId = useId()
 
@@ -76,7 +80,22 @@ export function UserMenu({ person, roles, activeRole, onRoleChange, onSignOut }:
               ))}
             </fieldset>
           )}
-          <Link to="/perfil" className={item} onClick={() => setOpen(false)}>
+          {debug && (
+            <div className="border-b border-line pb-2">
+              <p className="px-4 py-1 text-xs font-bold text-ink-soft">{messages.userMenu.debug}</p>
+              <label className={`${item} cursor-pointer`}>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={debug.enabled}
+                  onChange={(event) => debug.onChange(event.target.checked)}
+                  className="size-4 accent-brand"
+                />
+                {messages.userMenu.debugSwitch}
+              </label>
+            </div>
+          )}
+          <Link to={profileHref} className={item} onClick={() => setOpen(false)}>
             <UserRound className="size-4" aria-hidden="true" />
             {messages.userMenu.profile}
           </Link>

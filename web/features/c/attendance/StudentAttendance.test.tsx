@@ -44,7 +44,7 @@ const page = (records: RegistroAsistenciaResponse[], siguientePagina = '') => ({
 
 async function openStudent(routes: Parameters<typeof createFakeApi>[0]) {
   const fake = createFakeApi(routes)
-  await renderSignedIn('/asistencia', {
+  await renderSignedIn('/attendance', {
     roles: ['EST'],
     api: fake.api,
     claims: { sub: STUDENT_ID },
@@ -95,11 +95,8 @@ describe('student attendance', () => {
   it('shows an honest empty state for a period without records', async () => {
     await openStudent({ [attendanceRoute()]: page([]) })
 
-    expect(
-      await screen.findByText(
-        'No hay registros de asistencia en este período. Si cree que falta una clase, consulte con su docente.',
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('No hay registros de asistencia en este período.')).toBeInTheDocument()
+    expect(screen.getByText('Si cree que falta una clase, consulte con su docente.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Resumen de asistencia')).not.toBeInTheDocument()
   })
 
