@@ -12,6 +12,24 @@ const MAX_NAME = 80
 
 type NewUser = Pick<UserItem, 'name' | 'method' | 'roles'> & { email?: string; parts?: NameParts }
 
+type RoleBody = { name?: unknown; permissions?: unknown }
+
+const trimmed = (text: string | undefined) => text?.trim() ?? ''
+
+/** The name and the picture as asked, without spaces around them, or null when they cannot be kept. */
+function readProfile(body: Partial<UserProfileChange> | undefined) {
+  const asked = {
+    firstName: trimmed(body?.firstName),
+    secondName: trimmed(body?.secondName),
+    surname: trimmed(body?.surname),
+    picture: trimmed(body?.picture),
+  }
+  const names = [asked.firstName, asked.secondName, asked.surname]
+  if (!asked.firstName || !asked.surname || names.some((part) => part.length > MAX_NAME)) return null
+  if (asked.picture && !isPictureSource(asked.picture)) return null
+  return asked
+}
+
 const SEED: readonly [string, string, UserItem['method'], string[], boolean][] = [
   ['María López', 'maria.lopez@ue-prueba.edu.ec', 'KEYCLOAK', ['ADM', 'DOC'], true],
   ['Carlos Andrade', 'carlos.andrade@ue-prueba.edu.ec', 'KEYCLOAK', ['AUT'], true],
@@ -99,35 +117,42 @@ export function createIdentityDemo() {
   add('Apoyo de secretaría', ['idn.account.create', 'idn.account.read', 'peo.person.read', 'peo.person.update'])
   add('Consulta de reportes', ['anl.report.read', 'aud.log.read', 'att.attendance.read', 'grd.grade.read'])
 
-  function create(body: { name?: unknown; permissions?: unknown } | undefined): DemoReply {
+  /** The name and the permissions of a role as asked, or the rejection. `own` is the role being edited. */
+  function readRole(body: RoleBody | undefined, own?: Role): { name: string; permissions: string[] } | { rejection: DemoReply } {
     const name = typeof body?.name === 'string' ? body.name.trim() : ''
     const permissions = Array.isArray(body?.permissions) ? (body.permissions as string[]) : []
-    if (!name || name.length > MAX_NAME || permissions.length === 0) return reply(400)
+    if (!name || name.length > MAX_NAME || permissions.length === 0) return { rejection: reply(400) }
     const unknown = permissions.filter((code) => !catalogue.includes(code))
-    if (unknown.length > 0) return reply(422, { unknownPermissions: unknown })
-    if (roles.some((role) => role.name.toLowerCase() === name.toLowerCase())) return reply(409)
-    return reply(201, add(name, [...permissions]))
+    if (unknown.length > 0) return { rejection: reply(422, { unknownPermissions: unknown }) }
+    if (roles.some((item) => item !== own && item.name.toLowerCase() === name.toLowerCase())) return { rejection: reply(409) }
+    return { name, permissions: [...permissions] }
+  }
+
+  function create(body: RoleBody | undefined): DemoReply {
+    const asked = readRole(body)
+    return 'rejection' in asked ? asked.rejection : reply(201, add(asked.name, asked.permissions))
+  }
+
+  function removeRole(role: Role): DemoReply {
+    if (users.some((user) => user.roles.includes(role.token))) return reply(409)
+    roles.splice(roles.indexOf(role), 1)
+    return reply(204)
+  }
+
+  function editRole(role: Role, body: RoleBody | undefined): DemoReply {
+    const asked = readRole(body, role)
+    if ('rejection' in asked) return asked.rejection
+    role.name = asked.name
+    role.permissions = asked.permissions
+    return reply(200, { ...role })
   }
 
   /** Editing (PUT) and deleting (DELETE) a custom role. One that somebody holds stays. */
-  function ofRole(method: string, roleId: string, body: { name?: unknown; permissions?: unknown } | undefined): DemoReply | null {
-    const role = roles.find((item) => item.id === roleId)
+  function ofRole(method: string, roleId: string, body: RoleBody | undefined): DemoReply | null {
     if (method !== 'PUT' && method !== 'DELETE') return null
+    const role = roles.find((item) => item.id === roleId)
     if (!role) return reply(404)
-    if (method === 'DELETE') {
-      if (users.some((user) => user.roles.includes(role.token))) return reply(409)
-      roles.splice(roles.indexOf(role), 1)
-      return reply(204)
-    }
-    const name = typeof body?.name === 'string' ? body.name.trim() : ''
-    const permissions = Array.isArray(body?.permissions) ? (body.permissions as string[]) : []
-    if (!name || name.length > MAX_NAME || permissions.length === 0) return reply(400)
-    const unknown = permissions.filter((code) => !catalogue.includes(code))
-    if (unknown.length > 0) return reply(422, { unknownPermissions: unknown })
-    if (roles.some((item) => item !== role && item.name.toLowerCase() === name.toLowerCase())) return reply(409)
-    role.name = name
-    role.permissions = [...permissions]
-    return reply(200, { ...role })
+    return method === 'DELETE' ? removeRole(role) : editRole(role, body)
   }
 
   function createLocal(body: { firstName?: string; secondName?: string; surname?: string } | undefined): DemoReply {
@@ -160,6 +185,14 @@ export function createIdentityDemo() {
     return reply(known ? 200 : 201, { userId, username, temporaryPassword: 'Temporal-2026' })
   }
 
+  /** What is kept of a grant or a denial, or null when those scopes cannot be given. */
+  function directEntry(effect: 'grants' | 'denials', permission: string, asked: string[]) {
+    const ceiling = ceilingOf(permission)
+    if (ceiling.length === 0 || asked.some((scope) => !(ceiling as readonly string[]).includes(scope))) return null
+    if (effect === 'grants' && (asked.length === 0 || !catalogue.includes(permission))) return null
+    return { permission, scopes: asked.length > 0 ? asked : [...ceiling] }
+  }
+
   /** The direct permissions and denials of one user. */
   function permissions(method: string, userId: string, rest: string, body: unknown): DemoReply | null {
     const own = direct.get(userId) ?? { grants: [], denials: [] }
@@ -176,13 +209,9 @@ export function createIdentityDemo() {
       return answer()
     }
     if (method !== 'PUT') return null
-    const asked = (body as { scopes?: string[] } | undefined)?.scopes ?? []
-    const ceiling = ceilingOf(permission)
-    if (ceiling.length === 0 || asked.some((scope) => !(ceiling as readonly string[]).includes(scope))) return reply(422)
-    if (effect === 'grants' && (asked.length === 0 || !catalogue.includes(permission))) return reply(422)
-    own[effect] = [...others, { permission, scopes: asked.length > 0 ? asked : [...ceiling] }].sort((a, b) =>
-      a.permission.localeCompare(b.permission),
-    )
+    const entry = directEntry(effect, permission, (body as { scopes?: string[] } | undefined)?.scopes ?? [])
+    if (!entry) return reply(422)
+    own[effect] = [...others, entry].sort((a, b) => a.permission.localeCompare(b.permission))
     return answer()
   }
 
@@ -190,12 +219,9 @@ export function createIdentityDemo() {
   function update(userId: string, body: Partial<UserProfileChange> | undefined): DemoReply {
     const user = users.find((item) => item.userId === userId)
     if (!user) return reply(404)
-    const firstName = body?.firstName?.trim() ?? ''
-    const secondName = body?.secondName?.trim() ?? ''
-    const surname = body?.surname?.trim() ?? ''
-    const picture = body?.picture?.trim() ?? ''
-    if (!firstName || !surname || [firstName, secondName, surname].some((part) => part.length > MAX_NAME)) return reply(400)
-    if (picture && !isPictureSource(picture)) return reply(400)
+    const asked = readProfile(body)
+    if (!asked) return reply(400)
+    const { firstName, secondName, surname, picture } = asked
     user.name = joinName({ firstName, secondName, surname })
     user.firstName = firstName
     user.surname = surname
@@ -206,29 +232,48 @@ export function createIdentityDemo() {
     return reply(200, { ...user })
   }
 
-  /** The roles of one user: reading, assigning (PUT) and removing (DELETE) a role, and closing the sessions. */
+  /** Assigns (PUT) or removes (DELETE) one role of a user. */
+  function changeRole(method: string, user: UserItem, role: string): DemoReply | null {
+    if (method === 'PUT') {
+      if (!isBaseRole(role) && !roles.some((item) => item.token === role)) return reply(422)
+      if (!user.roles.includes(role)) user.roles = [...user.roles, role]
+    } else if (method === 'DELETE') {
+      user.roles = user.roles.filter((item) => item !== role)
+    } else {
+      return null
+    }
+    return reply(200, { userId: user.userId, roles: [...user.roles] })
+  }
+
+  /** The roles of one user: reading, assigning and removing a role, and closing the sessions. */
   function ofUser(method: string, userId: string, rest: string, body: unknown): DemoReply | null {
     const user = users.find((item) => item.userId === userId)
     if (!user) return reply(404)
     if (rest.startsWith('permissions')) return permissions(method, userId, rest, body)
-    const answer = () => reply(200, { userId: user.userId, roles: [...user.roles] })
-    if (rest === 'roles' && method === 'GET') return answer()
+    if (rest === 'roles' && method === 'GET') return reply(200, { userId: user.userId, roles: [...user.roles] })
     if (rest === 'history' && method === 'GET') return reply(200, { entries: [] })
     if (rest === 'session-revocations' && method === 'POST') {
       return reply(200, { userId: user.userId, revokedAt: new Date().toISOString() })
     }
     if (!rest.startsWith('roles/')) return null
-    const role = decodeURIComponent(rest.slice('roles/'.length))
-    if (method === 'PUT') {
-      if (!isBaseRole(role) && !roles.some((item) => item.token === role)) return reply(422)
-      if (!user.roles.includes(role)) user.roles = [...user.roles, role]
-      return answer()
-    }
-    if (method === 'DELETE') {
-      user.roles = user.roles.filter((item) => item !== role)
-      return answer()
-    }
-    return null
+    return changeRole(method, user, decodeURIComponent(rest.slice('roles/'.length)))
+  }
+
+  function ownPermissions(): DemoReply {
+    const grants = permissionsOfRole('ADM').map((permission) => ({ permission, scopes: [...scopesOf('ADM', permission)] }))
+    return reply(200, { version: 'demo', grants, denials: [] })
+  }
+
+  /** The routes whose address carries no identifier. */
+  const fixedRoutes: Record<string, (body: unknown) => DemoReply> = {
+    'GET /v1/users': () => reply(200, { users }),
+    'POST /v1/local-accounts': (body) => createLocal(body as Parameters<typeof createLocal>[0]),
+    'POST /v1/accounts': (body) => invite(body as Parameters<typeof invite>[0]),
+    'POST /v1/administrative-accounts': (body) => createAdministrator(body as Parameters<typeof createAdministrator>[0]),
+    'GET /v1/me/permissions': ownPermissions,
+    'GET /v1/permissions': () => reply(200, { permissions: catalogue }),
+    'GET /v1/roles': () => reply(200, { roles }),
+    'POST /v1/roles': (body) => create(body as RoleBody),
   }
 
   return (method: string, path: string, body?: unknown): DemoReply | null => {
@@ -236,21 +281,10 @@ export function createIdentityDemo() {
     if (one && method === 'PATCH') return update(decodeURIComponent(one[1]!), body as Partial<UserProfileChange>)
     const ofOne = /^\/v1\/users\/([^/]+)\/(.+)$/.exec(path)
     if (ofOne) return ofUser(method, decodeURIComponent(ofOne[1]!), ofOne[2]!, body)
-    if (path === '/v1/users' && method === 'GET') return reply(200, { users })
-    if (path === '/v1/local-accounts' && method === 'POST') return createLocal(body as Parameters<typeof createLocal>[0])
-    if (path === '/v1/accounts' && method === 'POST') return invite(body as Parameters<typeof invite>[0])
-    if (path === '/v1/administrative-accounts' && method === 'POST') {
-      return createAdministrator(body as Parameters<typeof createAdministrator>[0])
-    }
-    if (path === '/v1/me/permissions' && method === 'GET') {
-      const grants = permissionsOfRole('ADM').map((permission) => ({ permission, scopes: [...scopesOf('ADM', permission)] }))
-      return reply(200, { version: 'demo', grants, denials: [] })
-    }
-    if (path === '/v1/permissions' && method === 'GET') return reply(200, { permissions: catalogue })
-    if (path === '/v1/roles' && method === 'GET') return reply(200, { roles })
-    if (path === '/v1/roles' && method === 'POST') return create(body as { name?: unknown; permissions?: unknown })
+    const fixed = fixedRoutes[`${method} ${path}`]
+    if (fixed) return fixed(body)
     const oneRole = /^\/v1\/roles\/([^/]+)$/.exec(path)
-    if (oneRole) return ofRole(method, decodeURIComponent(oneRole[1]!), body as { name?: unknown; permissions?: unknown })
+    if (oneRole) return ofRole(method, decodeURIComponent(oneRole[1]!), body as RoleBody)
     return access(method, path, body)
   }
 }

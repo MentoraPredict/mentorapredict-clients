@@ -105,45 +105,55 @@ class Report {
   }
 }
 
+type ValueReader = (prop: XmlElement, value: string, report: Report) => unknown
+
+const VALUE_READERS = new Map<string, ValueReader>([
+  [
+    'number',
+    (prop, value, report) => {
+      const number = Number(value)
+      if (value.trim() === '' || Number.isNaN(number)) report.add(prop, `«${value}» no es un número.`)
+      return number
+    },
+  ],
+  [
+    'boolean',
+    (prop, value, report) => {
+      if (value !== 'true' && value !== 'false') report.add(prop, `«${value}» debe ser true o false.`)
+      return value === 'true'
+    },
+  ],
+  [
+    'json',
+    (prop, value, report) => {
+      try {
+        return JSON.parse(value) as unknown
+      } catch {
+        report.add(prop, `«${value}» no es JSON válido.`)
+        return null
+      }
+    },
+  ],
+])
+
 function propValue(prop: XmlElement, report: Report): unknown {
   const { value = '', type = 'string' } = prop.attrs
-  if (type === 'number') {
-    const number = Number(value)
-    if (value.trim() === '' || Number.isNaN(number)) report.add(prop, `«${value}» no es un número.`)
-    return number
-  }
-  if (type === 'boolean') {
-    if (value !== 'true' && value !== 'false') report.add(prop, `«${value}» debe ser true o false.`)
-    return value === 'true'
-  }
-  if (type === 'json') {
-    try {
-      return JSON.parse(value) as unknown
-    } catch {
-      report.add(prop, `«${value}» no es JSON válido.`)
-      return null
-    }
-  }
+  const read = VALUE_READERS.get(type)
+  if (read) return read(prop, value, report)
   if (type !== 'string') report.add(prop, `«type» debe ser string, number, boolean o json, no «${type}».`)
   return value
 }
 
-function readItem(node: XmlElement, view: View, report: Report): Item | undefined {
-  const allowed = TAGS_OF[view.type]
-  const tag = allowed.find((candidate) => candidate === node.tag)
-  if (!tag) {
-    report.add(node, `«<${node.tag}>» no puede ir en ${view.type === 'form' ? 'un formulario' : 'una lista'}. Aquí se usa: ${allowed.map((name) => `«<${name}>»`).join(', ')}.`)
-    return undefined
-  }
-  const before = report.errors.length
+/** The attributes of one element of a view. */
+function checkItem(node: XmlElement, tag: ItemTag, report: Report) {
   report.only(node, ITEM_ATTRIBUTES[tag])
   for (const name of REQUIRED[tag]) if (!node.attrs[name]) report.add(node, `«<${tag}>» necesita el atributo «${name}».`)
   for (const name of BOOLEANS) report.flag(node, name)
   report.style(node)
+}
 
-  const values = Object.fromEntries(
-    Object.entries(node.attrs).map(([name, value]) => [name, BOOLEANS.includes(name) ? value === 'true' : value]),
-  )
+/** What goes inside: only a tab holds elements, and a widget its properties. */
+function readChildren(node: XmlElement, tag: ItemTag, view: View, report: Report): Item[] {
   const children: Item[] = []
   for (const child of node.children) {
     if (tag === 'tab') {
@@ -156,27 +166,40 @@ function readItem(node: XmlElement, view: View, report: Report): Item | undefine
       report.add(child, `«<${tag}>» no puede tener «<${child.tag}>» dentro.`)
     }
   }
-  const props =
-    tag === 'widget'
-      ? Object.fromEntries(node.children.filter((child) => child.tag === 'prop' && child.attrs.name).map((child) => [child.attrs.name as string, propValue(child, report)]))
-      : {}
-  if (report.errors.length > before) return undefined
+  return children
+}
 
+function widgetProps(node: XmlElement, report: Report): Record<string, unknown> {
+  const named = node.children.filter((child) => child.tag === 'prop' && child.attrs.name)
+  return Object.fromEntries(named.map((child) => [child.attrs.name as string, propValue(child, report)]))
+}
+
+function toItem(tag: ItemTag, values: object, children: Item[], props: object): Item {
   if (tag === 'tab') return { ...values, type: 'tab', children: children as ViewNode[] } as unknown as ViewNode
   if (tag === 'widget') return { ...values, type: 'widget', ...(Object.keys(props).length > 0 ? { props } : {}) } as unknown as ViewNode
   if (tag === 'field') return { ...values, type: 'field' } as unknown as ViewNode
   return values as unknown as ListColumn
 }
 
-function readOp(node: XmlElement, view: View, report: Report): ViewOp | undefined {
-  if (!OPS.includes(node.tag)) {
-    report.add(node, `«<${node.tag}>» no es una operación. Use: ${OPS.map((name) => `«<${name}>»`).join(', ')}.`)
+function readItem(node: XmlElement, view: View, report: Report): Item | undefined {
+  const allowed = TAGS_OF[view.type]
+  const tag = allowed.find((candidate) => candidate === node.tag)
+  if (!tag) {
+    report.add(node, `«<${node.tag}>» no puede ir en ${view.type === 'form' ? 'un formulario' : 'una lista'}. Aquí se usa: ${allowed.map((name) => `«<${name}>»`).join(', ')}.`)
     return undefined
   }
   const before = report.errors.length
-  const target = node.attrs.target
-  if (!target) report.add(node, `«<${node.tag}>» necesita «target»: el id de un elemento, de un área o de una pestaña.`)
+  checkItem(node, tag, report)
+  const values = Object.fromEntries(
+    Object.entries(node.attrs).map(([name, value]) => [name, BOOLEANS.includes(name) ? value === 'true' : value]),
+  )
+  const children = readChildren(node, tag, view, report)
+  const props = tag === 'widget' ? widgetProps(node, report) : {}
+  return report.errors.length > before ? undefined : toItem(tag, values, children, props)
+}
 
+/** What each operation takes: its attributes and whether it holds elements. */
+function checkOp(node: XmlElement, report: Report) {
   if (node.tag === 'remove') {
     report.only(node, ['target'])
     if (node.children.length > 0) report.add(node, '«<remove>» no lleva nada dentro.')
@@ -190,17 +213,31 @@ function readOp(node: XmlElement, view: View, report: Report): ViewOp | undefine
     report.only(node, ['target'])
     if (node.children.length === 0) report.add(node, `«<${node.tag}>» necesita al menos un elemento dentro.`)
   }
+}
+
+function modifyOp(node: XmlElement, target: string): ViewOp {
+  const attrs = Object.fromEntries(
+    Object.entries(node.attrs)
+      .filter(([name]) => name !== 'target')
+      .map(([name, value]) => [name, BOOLEANS.includes(name) ? value === 'true' : value]),
+  )
+  return { op: 'modify', target, attrs }
+}
+
+function readOp(node: XmlElement, view: View, report: Report): ViewOp | undefined {
+  if (!OPS.includes(node.tag)) {
+    report.add(node, `«<${node.tag}>» no es una operación. Use: ${OPS.map((name) => `«<${name}>»`).join(', ')}.`)
+    return undefined
+  }
+  const before = report.errors.length
+  const target = node.attrs.target
+  if (!target) report.add(node, `«<${node.tag}>» necesita «target»: el id de un elemento, de un área o de una pestaña.`)
+
+  checkOp(node, report)
   if (!target || report.errors.length > before) return undefined
 
   if (node.tag === 'remove') return { op: 'remove', target }
-  if (node.tag === 'modify') {
-    const attrs = Object.fromEntries(
-      Object.entries(node.attrs)
-        .filter(([name]) => name !== 'target')
-        .map(([name, value]) => [name, BOOLEANS.includes(name) ? value === 'true' : value]),
-    )
-    return { op: 'modify', target, attrs }
-  }
+  if (node.tag === 'modify') return modifyOp(node, target)
   const items = node.children.flatMap((child) => {
     const item = readItem(child, view, report)
     return item ? [item] : []

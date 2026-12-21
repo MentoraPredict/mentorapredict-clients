@@ -11,7 +11,8 @@ const web = join(desktop, '..', 'web')
 const release = process.argv.includes('--release')
 
 function apiAddress() {
-  const given = process.env.MENTORA_API_URL?.trim().replace(/\/+$/, '')
+  let given = process.env.MENTORA_API_URL?.trim()
+  while (given?.endsWith('/')) given = given.slice(0, -1)
   // A published installer pointing at the computer of whoever installs it would be useless.
   if (!given && release && process.env.CI) throw new Error('MENTORA_API_URL is not set')
   const address = given || 'http://localhost:8081'

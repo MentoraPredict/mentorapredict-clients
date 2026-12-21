@@ -169,6 +169,9 @@ A merge is published by [`cd.yml`](../.github/workflows/cd.yml), which does not 
 CI of the pull request ran them. The run fails, without an APK, when the address of the API cannot be
 found, for example because the session of the laboratory ended.
 
+The signed APK of a merge is also uploaded to the [public downloads](../docs/ci.md#public-downloads),
+as `MentoraPredict.apk`.
+
 ### Version
 
 Nothing is written in the repository: both numbers are set on the runner.

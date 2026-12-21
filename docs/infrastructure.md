@@ -45,7 +45,8 @@ Still to decide or verify:
 ### Publication in S3
 
 [`cd.yml`](../.github/workflows/cd.yml) runs after a merge into `qa` or `main` that changes the
-applications, and by hand on those branches. Its last step opens the published page and its script.
+applications, and by hand on those branches. The publication of the web ends opening the published page
+and its script. Its page of downloads links to the [public releases](ci.md#public-downloads), not to S3.
 
 Every secret and variable, with where to write it, is in
 [settings of GitHub](../.github/ENVIRONMENT-SETUP.md).

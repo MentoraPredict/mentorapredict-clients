@@ -123,6 +123,90 @@ function Unframed({ children }: { className?: string; children: ReactNode }) {
   return <div>{children}</div>
 }
 
+type LinkResult = { done: string } | Failed
+type Choice = KeycloakAccount | 'unlink'
+
+function LinkOutcome({ outcome }: { outcome: LinkResult | null }) {
+  if (!outcome) return null
+  if ('done' in outcome) return <Alert tone="success" focus title={outcome.done} />
+  return <FailureNotice failure={outcome.failure} {...failureTexts(outcome)} />
+}
+
+interface LinkStateProps {
+  result: ApiResult<unknown> | null
+  unlinked: boolean
+  onRetry: () => void
+}
+
+/** While there is no link to show: it is loading, it could not be read or there is none. */
+function LinkState({ result, unlinked, onRetry }: LinkStateProps) {
+  if (!result) return <LoadingBlock label="Cargando el enlace actual…" />
+  if (unlinked) return <p>No tiene ninguna cuenta de Keycloak enlazada.</p>
+  return result.ok ? null : <FailureNotice failure={result.failure} onRetry={onRetry} />
+}
+
+type Link = Extract<Awaited<ReturnType<typeof getUserKeycloakAccount>>, { ok: true }>['data']
+
+function CurrentLink({ link, disabled, onUnlink }: { link: Link; disabled: boolean; onUnlink: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {link.found ? (
+        <p className="break-all">
+          Cuenta enlazada: <strong>{link.username ?? link.subject}</strong>
+          {link.email && ` · ${link.email}`}
+        </p>
+      ) : (
+        <Alert tone="warning" title="Esta cuenta ya no existe en el Keycloak actual">
+          <p className="font-mono text-sm break-all">{link.subject}</p>
+        </Alert>
+      )}
+      <Button variant="secondary" disabled={disabled} onClick={onUnlink}>
+        Quitar enlace
+      </Button>
+    </div>
+  )
+}
+
+interface ConfirmationProps {
+  pending: Choice
+  label: string
+  /** Whether there is a link that the new one replaces. */
+  linked: boolean
+  own: boolean
+  sending: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+function Confirmation({ pending, label, linked, own, sending, onConfirm, onCancel }: ConfirmationProps) {
+  const unlinking = pending === 'unlink'
+  return (
+    <Alert tone="warning" focus title={unlinking ? 'Confirme que quiere quitar el enlace' : 'Confirme el enlace'}>
+      {pending === 'unlink' ? (
+        <p>Se cerrarán las sesiones de {label} y dejará de ingresar con esa cuenta.</p>
+      ) : (
+        <>
+          <p className="break-all">
+            Va a enlazar a {label} con la cuenta <strong>{pending.username}</strong>.
+          </p>
+          {linked && <p className="font-semibold">Ya tiene otro enlace: se reemplaza y se cierran sus sesiones.</p>}
+        </>
+      )}
+      {own && (unlinking || linked) && (
+        <p className="font-semibold">Es su propia cuenta: su sesión actual también se cerrará.</p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <Button variant={unlinking ? 'danger' : 'primary'} busy={sending} onClick={onConfirm}>
+          {unlinking ? 'Sí, quitar el enlace' : 'Enlazar cuentas'}
+        </Button>
+        <Button variant="secondary" disabled={sending} onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+    </Alert>
+  )
+}
+
 interface UserLinkProps {
   userId: string
   label: string
@@ -138,9 +222,9 @@ export function UserLink({ userId, label, onChanged, framed = true }: UserLinkPr
   const load = useCallback(() => getUserKeycloakAccount(api, userId), [api, userId])
   const { result, reload } = useQuery(load)
   /** What the administrator is about to do: link one account, or remove the link. */
-  const [pending, setPending] = useState<KeycloakAccount | 'unlink' | null>(null)
+  const [pending, setPending] = useState<Choice | null>(null)
   const [sending, setSending] = useState(false)
-  const [outcome, setOutcome] = useState<{ done: string } | Failed | null>(null)
+  const [outcome, setOutcome] = useState<LinkResult | null>(null)
   const own = userId === claims.sub.toLowerCase()
 
   const unlinked = !!result && !result.ok && result.failure === 'not-found'
@@ -162,12 +246,13 @@ export function UserLink({ userId, label, onChanged, framed = true }: UserLinkPr
     onChanged()
   }
 
-  const choose = (next: KeycloakAccount | 'unlink') => {
+  const choose = (next: Choice) => {
     setOutcome(null)
     setPending(next)
   }
 
   const Frame = framed ? Card : Unframed
+  const busy = sending || !!pending
 
   return (
     <Frame className="max-w-2xl p-6">
@@ -176,63 +261,24 @@ export function UserLink({ userId, label, onChanged, framed = true }: UserLinkPr
           Enlace de {label}
         </h2>
 
-        {outcome && 'done' in outcome && <Alert tone="success" focus title={outcome.done} />}
-        {outcome && !('done' in outcome) && <FailureNotice failure={outcome.failure} {...failureTexts(outcome)} />}
-
-        {!result && <LoadingBlock label="Cargando el enlace actual…" />}
-        {result && !result.ok && !unlinked && <FailureNotice failure={result.failure} onRetry={reload} />}
-        {unlinked && <p>No tiene ninguna cuenta de Keycloak enlazada.</p>}
-        {link && (
-          <div className="flex flex-col items-start gap-3">
-            {link.found ? (
-              <p className="break-all">
-                Cuenta enlazada: <strong>{link.username ?? link.subject}</strong>
-                {link.email && ` · ${link.email}`}
-              </p>
-            ) : (
-              <Alert tone="warning" title="Esta cuenta ya no existe en el Keycloak actual">
-                <p className="font-mono text-sm break-all">{link.subject}</p>
-              </Alert>
-            )}
-            <Button variant="secondary" disabled={sending || !!pending} onClick={() => choose('unlink')}>
-              Quitar enlace
-            </Button>
-          </div>
-        )}
-
+        <LinkOutcome outcome={outcome} />
+        <LinkState result={result} unlinked={unlinked} onRetry={reload} />
+        {link && <CurrentLink link={link} disabled={busy} onUnlink={() => choose('unlink')} />}
         {pending && (
-          <Alert
-            tone="warning"
-            focus
-            title={pending === 'unlink' ? 'Confirme que quiere quitar el enlace' : 'Confirme el enlace'}
-          >
-            {pending === 'unlink' ? (
-              <p>Se cerrarán las sesiones de {label} y dejará de ingresar con esa cuenta.</p>
-            ) : (
-              <>
-                <p className="break-all">
-                  Va a enlazar a {label} con la cuenta <strong>{pending.username}</strong>.
-                </p>
-                {link && <p className="font-semibold">Ya tiene otro enlace: se reemplaza y se cierran sus sesiones.</p>}
-              </>
-            )}
-            {own && (pending === 'unlink' || link) && (
-              <p className="font-semibold">Es su propia cuenta: su sesión actual también se cerrará.</p>
-            )}
-            <div className="flex flex-wrap gap-3">
-              <Button variant={pending === 'unlink' ? 'danger' : 'primary'} busy={sending} onClick={() => void confirm()}>
-                {pending === 'unlink' ? 'Sí, quitar el enlace' : 'Enlazar cuentas'}
-              </Button>
-              <Button variant="secondary" disabled={sending} onClick={() => setPending(null)}>
-                Cancelar
-              </Button>
-            </div>
-          </Alert>
+          <Confirmation
+            pending={pending}
+            label={label}
+            linked={!!link}
+            own={own}
+            sending={sending}
+            onConfirm={() => void confirm()}
+            onCancel={() => setPending(null)}
+          />
         )}
 
         {/* Without knowing the current link, nobody could be warned that it is replaced. */}
         {(link || unlinked) && (
-          <AccountSearch userId={userId} disabled={sending || !!pending} onChoose={choose} />
+          <AccountSearch userId={userId} disabled={busy} onChoose={choose} />
         )}
       </section>
     </Frame>

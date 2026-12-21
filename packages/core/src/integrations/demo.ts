@@ -124,36 +124,54 @@ export function createIntegrationsDemo(now: () => number = Date.now) {
   const taken = (name: string, except?: string) =>
     rows.some((row) => row.id !== except && row.name.toLowerCase() === name.trim().toLowerCase())
 
+  type Rules = (typeof PROVIDER_RULES)[IntegrationProvider]
+
+  function checkEndpoint(rules: Rules, endpoint: unknown): string | null {
+    if (endpoint === undefined) return null
+    if (rules.endpoint === 'none') return 'Este proveedor tiene su propia dirección: no se escribe.'
+    return typeof endpoint === 'string' && isSafeEndpoint(endpoint) ? null : 'La dirección debe empezar con https:// (o http://localhost).'
+  }
+
+  function checkModel(rules: Rules, model: unknown): string | null {
+    if (model === undefined) return null
+    if (!rules.model) return 'Este tipo de conexión no usa un modelo.'
+    return typeof model === 'string' && model.trim() && model.length <= NAME_MAX ? null : 'Escriba el nombre del modelo.'
+  }
+
+  function checkSecret(rules: Rules, secret: unknown): string | null {
+    if (secret === undefined) return null
+    if (rules.secret === 'none') return 'Este proveedor no usa una clave.'
+    return typeof secret === 'string' && secret && secret.length <= SECRET_MAX ? null : 'La clave debe tener entre 1 y 500 caracteres.'
+  }
+
   /** The checks that a request must pass, for a request that creates and for one that changes. */
   function checkFields(provider: IntegrationProvider, fields: { endpoint?: unknown; model?: unknown; secret?: unknown }): string | null {
     const rules = PROVIDER_RULES[provider]
-    if (fields.endpoint !== undefined) {
-      if (rules.endpoint === 'none') return 'Este proveedor tiene su propia dirección: no se escribe.'
-      if (typeof fields.endpoint !== 'string' || !isSafeEndpoint(fields.endpoint)) return 'La dirección debe empezar con https:// (o http://localhost).'
-    }
-    if (fields.model !== undefined) {
-      if (!rules.model) return 'Este tipo de conexión no usa un modelo.'
-      if (typeof fields.model !== 'string' || !fields.model.trim() || fields.model.length > NAME_MAX) return 'Escriba el nombre del modelo.'
-    }
-    if (fields.secret !== undefined) {
-      if (rules.secret === 'none') return 'Este proveedor no usa una clave.'
-      if (typeof fields.secret !== 'string' || !fields.secret || fields.secret.length > SECRET_MAX) return 'La clave debe tener entre 1 y 500 caracteres.'
-    }
-    return null
+    return checkEndpoint(rules, fields.endpoint) ?? checkModel(rules, fields.model) ?? checkSecret(rules, fields.secret)
+  }
+
+  const nameOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+
+  /** Why a new connection cannot be accepted as asked, or null. */
+  function checkNew(request: Partial<IntegrationRequest>): string | null {
+    const provider = request.provider
+    if (!provider || !(provider in PROVIDER_RULES)) return 'Elija un proveedor.'
+    const rules = PROVIDER_RULES[provider]
+    if (request.kind !== rules.kind) return 'El proveedor no corresponde al tipo de conexión.'
+    const name = nameOf(request.name)
+    if (!name || name.length > NAME_MAX) return 'Escriba un nombre de hasta 80 caracteres.'
+    if (rules.endpoint === 'required' && !request.endpoint) return 'Escriba la dirección.'
+    if (rules.model && !request.model) return 'Escriba el nombre del modelo.'
+    return checkFields(provider, request)
   }
 
   function create(body: unknown): DemoReply {
     const request = (body ?? {}) as Partial<IntegrationRequest>
-    const provider = request.provider
-    if (!provider || !(provider in PROVIDER_RULES)) return problem(400, 'Elija un proveedor.')
-    const rules = PROVIDER_RULES[provider]
-    if (request.kind !== rules.kind) return problem(400, 'El proveedor no corresponde al tipo de conexión.')
-    const name = typeof request.name === 'string' ? request.name.trim() : ''
-    if (!name || name.length > NAME_MAX) return problem(400, 'Escriba un nombre de hasta 80 caracteres.')
-    if (rules.endpoint === 'required' && !request.endpoint) return problem(400, 'Escriba la dirección.')
-    if (rules.model && !request.model) return problem(400, 'Escriba el nombre del modelo.')
-    const invalid = checkFields(provider, request)
+    const invalid = checkNew(request)
     if (invalid) return problem(400, invalid)
+    const provider = request.provider!
+    const rules = PROVIDER_RULES[provider]
+    const name = nameOf(request.name)
     if (taken(name)) return problem(409, 'Ya hay una conexión con ese nombre.')
 
     created += 1
@@ -175,29 +193,37 @@ export function createIntegrationsDemo(now: () => number = Date.now) {
     return reply(201, copy(row))
   }
 
-  function change(row: Integration, body: unknown): DemoReply {
-    const request = (body ?? {}) as IntegrationChange
+  /** The rejection of a change that cannot be accepted, or null. */
+  function refusedChange(row: Integration, request: IntegrationChange): DemoReply | null {
     if (request.name !== undefined) {
-      const name = typeof request.name === 'string' ? request.name.trim() : ''
+      const name = nameOf(request.name)
       if (!name || name.length > NAME_MAX) return problem(400, 'Escriba un nombre de hasta 80 caracteres.')
       if (taken(name, row.id)) return problem(409, 'Ya hay una conexión con ese nombre.')
     }
     if (request.enabled !== undefined && typeof request.enabled !== 'boolean') return problem(400, 'El estado debe ser verdadero o falso.')
     const invalid = checkFields(row.provider, request)
-    if (invalid) return problem(400, invalid)
+    return invalid ? problem(400, invalid) : null
+  }
 
-    const reconnects = request.endpoint !== undefined || request.secret !== undefined || request.model !== undefined
+  function applyChange(row: Integration, request: IntegrationChange) {
     if (request.name !== undefined) row.name = request.name.trim()
     if (request.endpoint !== undefined) row.endpoint = request.endpoint.trim()
     if (request.model !== undefined) row.model = request.model.trim()
     if (request.enabled !== undefined) row.enabled = request.enabled
     if (request.secret !== undefined) row.secretSet = true
     // What was tried is no longer what is set up: it has to be tried again.
-    if (reconnects) {
+    if ([request.endpoint, request.secret, request.model].some((value) => value !== undefined)) {
       row.status = 'UNTESTED'
       delete row.lastTest
     }
     row.updatedAt = new Date(now()).toISOString()
+  }
+
+  function change(row: Integration, body: unknown): DemoReply {
+    const request = (body ?? {}) as IntegrationChange
+    const refused = refusedChange(row, request)
+    if (refused) return refused
+    applyChange(row, request)
     return reply(200, copy(row))
   }
 
@@ -247,25 +273,30 @@ export function createIntegrationsDemo(now: () => number = Date.now) {
     return reply(200, { items: slice.map((item) => ({ ...item })), ...(more && { nextCursor: slice.at(-1)!.id }) })
   }
 
+  function list(params: URLSearchParams): DemoReply {
+    const kind = params.get('kind')
+    if (kind !== null && !KINDS.includes(kind as IntegrationKind)) return problem(400, 'El tipo debe ser AUTOMATION o AI_MODEL.')
+    return reply(200, { items: rows.filter((row) => kind === null || row.kind === kind).map(copy) })
+  }
+
+  /** One connection: reading it, changing it, and testing it. */
+  function ofOne(method: string, id: string, testing: boolean, body: unknown): DemoReply | null {
+    const row = rows.find((item) => item.id === id)
+    if (!row) return problem(404, 'No hay una conexión con ese identificador en esta institución.')
+    if (testing) return method === 'POST' ? test(row) : null
+    if (method === 'GET') return reply(200, copy(row))
+    return method === 'PATCH' ? change(row, body) : null
+  }
+
   return (method: string, path: string, body?: unknown): DemoReply | null => {
     const [pathname = '', search = ''] = path.split('?')
     const params = new URLSearchParams(search)
 
-    if (pathname === '/v1/integrations' && method === 'GET') {
-      const kind = params.get('kind')
-      if (kind !== null && !KINDS.includes(kind as IntegrationKind)) return problem(400, 'El tipo debe ser AUTOMATION o AI_MODEL.')
-      return reply(200, { items: rows.filter((row) => kind === null || row.kind === kind).map(copy) })
-    }
+    if (pathname === '/v1/integrations' && method === 'GET') return list(params)
     if (pathname === '/v1/integrations' && method === 'POST') return create(body)
     if (pathname === '/v1/integration-deliveries' && method === 'GET') return listDeliveries(params)
 
     const one = /^\/v1\/integrations\/([^/]+)(\/tests)?$/.exec(pathname)
-    if (!one) return null
-    const row = rows.find((item) => item.id === decodeURIComponent(one[1]!))
-    if (!row) return problem(404, 'No hay una conexión con ese identificador en esta institución.')
-    if (!one[2] && method === 'GET') return reply(200, copy(row))
-    if (!one[2] && method === 'PATCH') return change(row, body)
-    if (one[2] && method === 'POST') return test(row)
-    return null
+    return one ? ofOne(method, decodeURIComponent(one[1]!), Boolean(one[2]), body) : null
   }
 }

@@ -10,7 +10,7 @@ The full design is DOC-A-INF-07; this is the map of the workflows of this reposi
 | E2E | [`e2e.yml`](../.github/workflows/e2e.yml) | Called by CI; by hand | Playwright and axe |
 | Análisis SAST | [`sast.yml`](../.github/workflows/sast.yml) | Called by CI; by hand, once it is in `main` | SonarQube, see [SonarQube](sonarqube.md) |
 | Commits y título del PR | [`commitlint.yml`](../.github/workflows/commitlint.yml) | Pull request | Conventional Commits |
-| CD | [`cd.yml`](../.github/workflows/cd.yml) | Merge into `qa` and `main` that changes an application; by hand | Publishes the web, the installer and the APK, and then tags the version |
+| CD | [`cd.yml`](../.github/workflows/cd.yml) | Merge into `qa` and `main` that changes an application; by hand | Publishes the installer and the APK, their public downloads and the web, and then tags the version |
 | Móvil · APK | [`mobile-apk.yml`](../.github/workflows/mobile-apk.yml) | Called by CD; by hand (test APK) | Android APK, see the [mobile README](../mobile/README.md#distribution) |
 | Escritorio · Instalador | [`desktop-installer.yml`](../.github/workflows/desktop-installer.yml) | Called by CD; by hand | Installer for Windows, see the [desktop README](../desktop/README.md) |
 | Versiones · Etiqueta y release | [`release-tags.yml`](../.github/workflows/release-tags.yml) | Called by CD; by hand | Tag and GitHub Release (DOC-GES-09) |
@@ -30,7 +30,7 @@ Shared steps live in `.github/actions/`: `preparar-node` (Node, pnpm and depende
 | 6 · Pruebas funcionales | A package is affected | Yes |
 | 7 · Pruebas E2E | Pull request to `qa` or `main`, a change in the tests, or by hand | Yes |
 | 8 · APK de prueba (móvil) | Pull request to `qa` or `main` that changes the native side of the application | No |
-| 9 · Análisis SAST | Pull request to `qa` or `main`. Without an environment that has `SONAR_ENABLED` it passes without analyzing | Yes, when enabled |
+| 9 · Análisis SAST | Only with the repository variable `CI_SONARQUBE`: pull request to `qa` or `main`. Without an environment that has `SONAR_ENABLED` it passes without analyzing | No, unless `SONAR_BLOCKING` is `true` |
 | Resultado de CI | Always | **Required by the branch rules**, with `commitlint` |
 
 Do not rename `Resultado de CI` or `commitlint` without changing the branch rules in GitHub.
@@ -40,10 +40,36 @@ Do not rename `Resultado de CI` or `commitlint` without changing the branch rule
 | Job of CD | Does |
 | --- | --- |
 | Producción pide aprobación | Only from `main`: fails if `MOD-<lab>-PROD` has no required reviewers |
-| 1 · Web | Builds the web, copies it to S3 and checks that it opens |
-| 2 · Escritorio | Builds the installer for Windows |
-| 3 · Móvil | Builds the signed APK |
-| 4 · Versión | Tag and GitHub Release, only when 1, 2 and 3 ended well |
+| 1 · Escritorio | Builds the installer for Windows |
+| 2 · Móvil | Builds the signed APK |
+| 3 · Descargas | Uploads what 1 and 2 built to the public release of the branch |
+| 4 · Web | Builds the web with the published downloads, copies it to S3 and checks that it opens |
+| 5 · Versión | Tag and GitHub Release, only when 1 to 4 ended well |
+
+A failed build of an application does not stop jobs 3 and 4: what was built is published, and the rest
+stays as in the previous publication.
+
+## Public downloads
+
+The APK and the installers are public files of two GitHub Releases of this repository, written by
+[`publish-downloads.py`](../.github/scripts/publish-downloads.py). Later they will move to S3.
+
+| Release | Written from | Files |
+| --- | --- | --- |
+| `descargas-qa` | `qa` | `MentoraPredict.apk`, `MentoraPredict-Setup-<lab>.exe` for each laboratory in use, `descargas.json` |
+| `descargas-prod` | `main` | `MentoraPredict.apk`, `MentoraPredict-Setup-<lab>.exe` of the production laboratory, `descargas.json` |
+
+- The CD creates each release the first time, as a pre-release that is never "latest". They are not
+  versions: their tags do not take part in the calculation of the version.
+- The names do not change, so neither do the addresses:
+  `https://github.com/<owner>/<repository>/releases/download/<release>/<file>`. Each publication
+  replaces the files.
+- `descargas.json` holds the version and the SHA-256 of each file. The web is built with it
+  ([web README](../web/README.md#public-page-of-the-platform)).
+- A file whose build failed keeps its previous entry. One whose upload failed leaves the manifest, so
+  the web does not offer it until the next publication.
+- The APK talks to one laboratory (`APPS_LAB` in QA, `PRODUCTION_LAB` in production), so the web of
+  every QA laboratory offers the same APK.
 
 ## Summary of a run
 

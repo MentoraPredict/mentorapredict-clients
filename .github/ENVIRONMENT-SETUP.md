@@ -37,6 +37,10 @@ with a warning; turn off (`false`) the ones nobody is using. Each one in use get
 own web, at `<address of the API>/web/`, and its own installer, the file
 `mentorapredict-escritorio-preproduccion-<lab>-<number>` of the run.
 
+The [public downloads](../docs/ci.md#public-downloads) need nothing here: the CD creates the releases
+`descargas-qa` and `descargas-prod` with the token of the run. A rule of the repository that restricts
+who creates tags, or releases that cannot be modified (immutable releases), would stop it.
+
 ## 3. For production: `MOD-A-PROD`
 
 Only the laboratory of production (`PRODUCTION_LAB`), with the same four secrets and
@@ -58,18 +62,9 @@ the APK fails.
 
 ## 6. Static security analysis (SonarQube)
 
-Only to analyze pull requests to `qa` and `main`; the server and its use are in
-[SonarQube](../docs/sonarqube.md). In `MOD-A-QA`, `MOD-B-QA` or `MOD-C-QA`:
-
-| Name | Kind | Value |
-| --- | --- | --- |
-| `SONAR_ENABLED` | Variable | `true`. Without it, CI does not use this environment |
-| `SONAR_HOST_URL` | Variable | The `https` address of the server |
-| `SONAR_TOKEN` | Secret | The token of the server, the same as in `mentorapredict-services` |
-
-The analysis runs on the pull request, not on `qa`: if the environment is limited to the branch `qa`
-(section 5), add `refs/pull/*/merge` to its branches. A pull request of this repository can then
-reach the other secrets of that environment.
+The analysis is optional: it runs only with the repository variable `CI_SONARQUBE` set to `true`. It uses
+the SonarQube of the course, and each member of the team configures one environment with their own
+account; [`docs/sonarqube.md`](../docs/sonarqube.md) explains how.
 
 ## Only with a domain
 
@@ -96,4 +91,4 @@ A domain also needs changes in `mentorapredict-services` (MPC-553).
 - Values are read when the workflow builds: open the run in **Actions** and use **Re-run all jobs**.
 - With a new laboratory session, update the three credentials here and in `mentorapredict-services`.
 - The button **Run workflow** appears only once the workflow is also in `main`.
-- The version is tagged only when the web, the installer and the APK were published.
+- The version is tagged only when the web, the installer, the APK and the public downloads were published.

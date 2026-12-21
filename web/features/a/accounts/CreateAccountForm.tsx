@@ -36,6 +36,27 @@ const FAILURE_TEXTS: Partial<Record<string, { title: string; body: string }>> = 
 const LEAD =
   'Cree la cuenta de una persona que ya está registrada en su institución. Recibe una invitación por correo para crear su acceso: solo se registra la solicitud para ese correo. El identificador es el UUID de la persona registrada; la búsqueda de personas aún no está disponible.'
 
+/** What the service answered to a request that it accepted. */
+function CreatedNotice({ status, accountId, onReset }: { status: number; accountId: string; onReset: () => void }) {
+  const created = status === 201
+  return (
+    <>
+      <HiddenTitle>Nuevo usuario</HiddenTitle>
+      <Alert tone={created ? 'success' : 'info'} focus title={created ? 'Cuenta creada' : 'La cuenta ya existía'}>
+        <p>
+          {created
+            ? 'Se registró la solicitud de invitación. Esto no confirma que el correo se haya enviado o entregado.'
+            : 'Ya había una cuenta para esa persona con ese correo. No se creó otra.'}
+        </p>
+        <p>
+          Identificador de la cuenta: <span className="font-mono text-sm break-all">{accountId}</span>
+        </p>
+        <Button onClick={onReset}>Crear otra cuenta</Button>
+      </Alert>
+    </>
+  )
+}
+
 /**
  * Account for a person already registered, who receives an invitation by e-mail. It is the sheet of the users:
  * a title with its "?", one card with the fields in two columns, and `intro` above them (the kind of account).
@@ -93,20 +114,7 @@ export function CreateAccountForm({ intro }: { intro: ReactNode }) {
       )}
 
       {result?.ok ? (
-        <>
-          <HiddenTitle>Nuevo usuario</HiddenTitle>
-          <Alert tone={result.status === 201 ? 'success' : 'info'} focus title={result.status === 201 ? 'Cuenta creada' : 'La cuenta ya existía'}>
-            <p>
-              {result.status === 201
-                ? 'Se registró la solicitud de invitación. Esto no confirma que el correo se haya enviado o entregado.'
-                : 'Ya había una cuenta para esa persona con ese correo. No se creó otra.'}
-            </p>
-            <p>
-              Identificador de la cuenta: <span className="font-mono text-sm break-all">{result.data.accountId}</span>
-            </p>
-            <Button onClick={reset}>Crear otra cuenta</Button>
-          </Alert>
-        </>
+        <CreatedNotice status={result.status} accountId={result.data.accountId} onReset={reset} />
       ) : (
         <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-4">
           <SaveActions dirty form={formId} sending={sending} onDiscard={() => void navigate('/users')} />
