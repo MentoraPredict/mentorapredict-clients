@@ -87,6 +87,16 @@ class ExtraJobsTest(unittest.TestCase):
         result = decide(None, event="workflow_dispatch", base="")
         self.assertEqual((len(result["paquetes"]), result["e2e"]), (len(PACKAGES), "true"))
 
+    def test_a_manual_run_of_one_application_runs_all_its_tests(self):
+        web = decide(None, event="workflow_dispatch", base="", scope="web")
+        self.assertEqual((web["paquetes"], web["e2e"], web["apk"]), ({"web", "core", "e2e"}, "true", "false"))
+        mobile = decide(None, event="workflow_dispatch", base="", scope="mobile")
+        self.assertEqual((mobile["paquetes"], mobile["e2e"]), ({"mobile", "core"}, "false"))
+
+    def test_a_manual_run_of_all_checks_everything(self):
+        result = decide(None, event="workflow_dispatch", base="", scope="ALL")
+        self.assertEqual((len(result["paquetes"]), result["e2e"]), (len(PACKAGES), "true"))
+
     def test_the_test_apk_is_built_for_native_changes_before_a_release(self):
         for base in ("qa", "main"):
             with self.subTest(base=base):
@@ -114,6 +124,12 @@ class WorkspaceTest(unittest.TestCase):
             if (ROOT / folder / "package.json").is_file():
                 self.assertIn(name, packages)
                 self.assertIn("@mentorapredict/core", packages[name]["needs"])
+
+    def test_every_option_of_a_manual_run_is_a_folder_of_this_repository(self):
+        packages = detect.workspace(ROOT)
+        for folder in ("web", "mobile", "desktop"):
+            if (ROOT / folder / "package.json").is_file():
+                self.assertEqual(packages[detect.package_of(folder, packages)]["folder"], folder)
 
 
 if __name__ == "__main__":

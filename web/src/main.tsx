@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
+import { createEmergencyApi } from '@mentorapredict/core/identity/emergency'
 import { fetchLoginMethods } from '@mentorapredict/core/identity/signIn'
 import { ApiContext } from '@/api/apiContext'
 import { createApiClient } from '@/api/client'
@@ -35,6 +36,7 @@ const signInOptions: SignInOptions = preview ?? demo?.signInOptions ?? {
   },
   password: web ? (credentials) => localMethodIds.has(credentials.methodId) ? web.password(credentials) : Promise.resolve('unavailable') : null,
   opensOutside: window.mentoraDesktop !== undefined,
+  emergency: web ? { api: createEmergencyApi(apiBaseUrl!), enter: web.emergency } : undefined,
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -110,5 +110,16 @@ export function createWebAuth(
     return 'unavailable'
   }
 
-  return { client, password }
+  function emergency(accessToken: string, expiresAt: string) {
+    try {
+      const claims = session.adopt(accessToken, expiresAt)
+      active = true
+      listener?.onRenewed({ claims })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  return { client, password, emergency }
 }

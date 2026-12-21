@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
-import { SIGN_IN_PATH } from '@/auth/signInPath'
+import { EMERGENCY_PATH, SIGN_IN_PATH } from '@/auth/signInPath'
 import type { AppConfig } from '@/config/env'
 import { CallbackPage } from '@/pages/CallbackPage'
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
@@ -12,6 +12,7 @@ import { NotFoundPage } from '@/pages/StatusPages'
 import { RequireAccess } from './RequireAccess'
 import { SectionRoute } from './SectionRoute'
 import { SignInRoute } from './SignInRoute'
+import { EmergencyPage } from '@/pages/EmergencyPage'
 
 // The account of the signed-in person: every role has it.
 const ChangeEmailPage = lazy(() => import('@features/a/preview/ChangeEmailPage'))
@@ -29,6 +30,7 @@ export function AppRoutes({ config }: { config: AppConfig }) {
       <Route path="/callback" element={<CallbackPage />} />
       <Route path="/signed-out" element={<SignedOutPage />} />
       <Route path={SIGN_IN_PATH} element={<SignInRoute config={config} />} />
+      <Route path={EMERGENCY_PATH} element={<EmergencyPage />} />
       <Route path="/welcome" element={welcome} />
       <Route element={<RequireAccess config={config} publicStart={welcome} />}>
         <Route index element={<HomePage />} />

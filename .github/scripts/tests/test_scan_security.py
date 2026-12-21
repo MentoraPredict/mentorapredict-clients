@@ -55,6 +55,16 @@ class DependenciesTest(unittest.TestCase):
                 "Severity": "HIGH", "VulnerabilityID": "CVE-1", "PkgName": "lib",
                 "InstalledVersion": "1", "FixedVersion": "2"}]}]))
 
+    def test_report_only_findings_pass_and_stay_visible(self):
+        report = {"Results": [{"Target": "pnpm-lock.yaml", "Vulnerabilities": [{
+            "Severity": "HIGH", "VulnerabilityID": "CVE-1", "PkgName": "lib",
+            "InstalledVersion": "1", "FixedVersion": "2"}]}]}
+        with tempfile.TemporaryDirectory() as temp:
+            summary = Path(temp) / "summary.md"
+            with patch.dict(SCAN.os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}, clear=True):
+                self.assertTrue(SCAN.gate("dirty", report, None, blocking=False))
+            self.assertIn("CVE-1", summary.read_text(encoding="utf-8"))
+
     def test_no_analysed_lock_file_is_an_error_and_not_a_pass(self):
         with self.assertRaisesRegex(SCAN.ScanError, "did not analyse any lock file"):
             self.scan([])

@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { messages } from '@/i18n/es-EC'
@@ -46,7 +46,9 @@ describe('sign-in', () => {
     })
     renderApp(fake, { path: '/callback' })
 
-    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    // The page loads in two lazy steps, and the heading that shows first can be replaced by the one of
+    // the loaded page: look it up again until it stays instead of keeping a node that may be gone.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Usuarios' })).toBeInTheDocument())
     expect(fake.client.completeSignIn).toHaveBeenCalledTimes(1)
   })
 
@@ -149,6 +151,8 @@ describe('navigation by role', () => {
       '/audit',
       '/audit/integrity',
       '/audit/alerts',
+      '/audit/access-report',
+      '/audit/breaches',
       '/help',
     ])
   })

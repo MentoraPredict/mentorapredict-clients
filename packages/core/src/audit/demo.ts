@@ -2,9 +2,12 @@ import { DEMO_USER_ID } from '../identity/demoUser'
 import type { DemoReply } from '../tenant/demo'
 import { MAX_PAGE } from './api'
 import type {
+  AffectedResource,
   AnomalyAlert,
   AnomalyType,
   AuditRecord,
+  BreachRegistration,
+  BreachReport,
   FieldChange,
   IntegrityCheckpoint,
   IntegrityVerification,
@@ -191,17 +194,19 @@ export function createAuditDemo({ tamperedAt }: AuditDemoOptions = {}) {
   const records: AuditRecord[] = []
   const sequences = new Map<string, number>()
 
+  /** The number that a reported record carries in the sequence of its producer. */
+  function nextSequence(producer: string): number {
+    let next = (sequences.get(producer) ?? 0) + 1
+    // The producer lost two numbers: the detection of gaps has something to say.
+    if (producer === 'people-service' && next === GAP_FROM) next += 2
+    sequences.set(producer, next)
+    return next
+  }
+
   function append(seed: Seed, at = start - seed.minutesAgo * 60_000): AuditRecord {
     const number = records.length + 1
     const occurredAt = new Date(at).toISOString()
-    let producerSequence: number | undefined
-    if (seed.origin === 'REPORTED') {
-      let next = (sequences.get(seed.producer) ?? 0) + 1
-      // The producer lost two numbers: the detection of gaps has something to say.
-      if (seed.producer === 'people-service' && next === GAP_FROM) next += 2
-      sequences.set(seed.producer, next)
-      producerSequence = next
-    }
+    const producerSequence = seed.origin === 'REPORTED' ? nextSequence(seed.producer) : undefined
     const previousHash = records.at(-1)?.hash ?? ZEROS
     const base = {
       id: recordId(number),
@@ -310,17 +315,12 @@ export function createAuditDemo({ tamperedAt }: AuditDemoOptions = {}) {
     if ((from !== null && Number.isNaN(Date.parse(from))) || (to !== null && Number.isNaN(Date.parse(to)))) return problem(400, 'La fecha no es válida.')
     // Every query is recorded as an access to the log before it is answered.
     append({ kind: 'ACCESS', origin: 'REPORTED', producer: 'audit-service', actor: DEMO_USER_ID, resourceType: 'AUDIT_LOG', resourceId: INSTITUTION, purpose: 'READ_AUDIT_LOG', minutesAgo: 0 }, Date.now())
+    const wanted = (record: AuditRecord) => EXACT_FILTERS.every((field) => params.get(field) === null || record[field] === params.get(field))
+    const since = from === null ? Number.NEGATIVE_INFINITY : Date.parse(from)
+    const until = to === null ? Number.POSITIVE_INFINITY : Date.parse(to)
     const matches = records
-      .filter(
-        (record) =>
-          (params.get('actorId') === null || record.actorId === params.get('actorId')) &&
-          (params.get('resourceType') === null || record.resourceType === params.get('resourceType')) &&
-          (params.get('resourceId') === null || record.resourceId === params.get('resourceId')) &&
-          (kind === null || record.kind === kind) &&
-          (params.get('producer') === null || record.producer === params.get('producer')) &&
-          (from === null || Date.parse(record.occurredAt) >= Date.parse(from)) &&
-          (to === null || Date.parse(record.occurredAt) < Date.parse(to)),
-      )
+      .filter((record) => wanted(record) && (kind === null || record.kind === kind))
+      .filter((record) => Date.parse(record.occurredAt) >= since && Date.parse(record.occurredAt) < until)
       .reverse()
     return page(matches, params, (record) => `n:${record.number}`)
   }
@@ -342,31 +342,133 @@ export function createAuditDemo({ tamperedAt }: AuditDemoOptions = {}) {
     return reply(200, result)
   }
 
+  function getRecord(id: string): DemoReply {
+    const record = records.find((item) => item.id === id)
+    return record ? reply(200, record) : problem(404, 'No hay un registro con ese identificador en esta institución.')
+  }
+
+  function listAlerts(params: URLSearchParams): DemoReply {
+    const type = params.get('type') as AnomalyType | null
+    if (type !== null && !ANOMALY_TYPES.includes(type)) return problem(400, 'El tipo de alerta no es válido.')
+    return page(
+      alerts.filter((alert) => type === null || alert.type === type),
+      params,
+      (alert) => `a:${alert.id}`,
+    )
+  }
+
+  function accessReport(params: URLSearchParams): DemoReply {
+    const resourceType = params.get('resourceType')
+    const resourceId = params.get('resourceId')
+    if (!resourceType || !resourceId || !UUID.test(resourceId)) return problem(400, 'El recurso no es válido.')
+    const matches = records
+      .filter((record) => record.kind === 'ACCESS' && record.resourceType === resourceType && record.resourceId === resourceId)
+      .reverse()
+      .map((record) => ({
+        id: record.number,
+        occurredAt: record.occurredAt,
+        roles: rolesOf(record.actorId),
+        purpose: record.purpose,
+        result: record.result,
+      }))
+    // The query of the report is recorded too, as an access to the log.
+    append({ kind: 'ACCESS', origin: 'REPORTED', producer: 'audit-service', actor: DEMO_USER_ID, resourceType: 'AUDIT_LOG', resourceId: INSTITUTION, purpose: 'READ_AUDIT_LOG', minutesAgo: 0 }, Date.now())
+    const answer = page(matches, params, (access) => `r:${access.id}`)
+    if (answer.status !== 200) return answer
+    const found = answer.body as { items: { id?: number }[] }
+    // The position in the log orders the pages; the report itself does not carry it.
+    for (const item of found.items) delete item.id
+    return answer
+  }
+
+  /** What was reached: the resources of the allowed records of the period, once each. */
+  function reached({ from, to, actorId, resourceType }: BreachRegistration): AffectedResource[] {
+    const found = new Map<string, AffectedResource>()
+    for (const record of records) {
+      const at = Date.parse(record.occurredAt)
+      if (record.result !== 'ALLOWED' || at < Date.parse(from) || at >= Date.parse(to)) continue
+      if (record.resourceType === 'AUDIT_LOG' || (actorId && record.actorId !== actorId)) continue
+      if (resourceType && record.resourceType !== resourceType) continue
+      found.set(`${record.resourceType}/${record.resourceId}`, { resourceType: record.resourceType, resourceId: record.resourceId })
+    }
+    return [...found.values()]
+  }
+
+  const breaches: BreachReport[] = []
+
+  function keep(registration: BreachRegistration, at: number): BreachReport {
+    const report: BreachReport = {
+      breach: {
+        ...registration,
+        id: uuid('70000000', breaches.length + 1),
+        registeredAt: new Date(at).toISOString(),
+        registeredBy: DEMO_USER_ID,
+        noticeDeadline: new Date(Date.parse(registration.knownAt) + 24 * HOUR).toISOString(),
+      },
+      affected: reached(registration),
+    }
+    breaches.unshift(report)
+    return report
+  }
+
+  // One breach of the burst of the alert, learned a few hours ago: its deadline is still open.
+  keep(
+    {
+      knownAt: new Date(start - 6 * HOUR).toISOString(),
+      summary: 'Se abrieron muchas fichas desde una cuenta en menos de una hora.',
+      from: new Date(start - 27 * HOUR).toISOString(),
+      to: new Date(start - 25 * HOUR).toISOString(),
+      actorId: person(3),
+    },
+    start - 5 * HOUR,
+  )
+
+  function register(body: unknown): DemoReply {
+    const given = (body ?? {}) as Partial<BreachRegistration>
+    const { knownAt, from, to } = given
+    const summary = given.summary?.trim() ?? ''
+    if (!knownAt || !from || !to || summary === '' || summary.length > 2000) return problem(400, 'Faltan datos de la brecha.')
+    if (!(Date.parse(from) < Date.parse(to))) return problem(400, 'El periodo no es válido.')
+    if (!(Date.parse(knownAt) <= Date.now())) return problem(400, 'La fecha en que se conoció no puede ser futura.')
+    return reply(201, keep({ ...given, knownAt, from, to, summary }, Date.now()))
+  }
+
+  function getBreach(id: string): DemoReply {
+    const report = breaches.find((item) => item.breach.id === id)
+    return report ? reply(200, report) : problem(404, 'No existe esa brecha en esta institución.')
+  }
+
+  /** The routes that only read; null for a route of another service. */
+  function read(pathname: string, params: URLSearchParams): DemoReply | null {
+    if (pathname === '/v1/audit-records') return listRecords(params)
+    if (pathname === '/v1/integrity-checkpoints') return page([...checkpoints].reverse(), params, (checkpoint) => `c:${checkpoint.number}`)
+    if (pathname === '/v1/anomaly-alerts') return listAlerts(params)
+    if (pathname === '/v1/access-reports') return accessReport(params)
+    if (pathname === '/v1/breaches') return page(breaches.map((report) => report.breach), params, (breach) => `b:${breach.id}`)
+    const [, kind, id] = /^\/v1\/(audit-records|breaches)\/([^/]+)$/.exec(pathname) ?? []
+    if (!id) return null
+    return kind === 'breaches' ? getBreach(decodeURIComponent(id)) : getRecord(decodeURIComponent(id))
+  }
+
   return (method: string, path: string, body?: unknown): DemoReply | null => {
     const [pathname = '', search = ''] = path.split('?')
-    const params = new URLSearchParams(search)
-    if (pathname === '/v1/audit-records' && method === 'GET') return listRecords(params)
-    const one = /^\/v1\/audit-records\/([^/]+)$/.exec(pathname)
-    if (one && method === 'GET') {
-      const record = records.find((item) => item.id === decodeURIComponent(one[1]!))
-      return record ? reply(200, record) : problem(404, 'No hay un registro con ese identificador en esta institución.')
-    }
-    if (pathname === '/v1/integrity-checkpoints' && method === 'GET') {
-      return page([...checkpoints].reverse(), params, (checkpoint) => `c:${checkpoint.number}`)
-    }
-    if (pathname === '/v1/integrity-verifications' && method === 'POST') return verify(body)
-    if (pathname === '/v1/anomaly-alerts' && method === 'GET') {
-      const type = params.get('type') as AnomalyType | null
-      if (type !== null && !ANOMALY_TYPES.includes(type)) return problem(400, 'El tipo de alerta no es válido.')
-      return page(
-        alerts.filter((alert) => type === null || alert.type === type),
-        params,
-        (alert) => `a:${alert.id}`,
-      )
-    }
-    return null
+    if (method === 'POST' && pathname === '/v1/integrity-verifications') return verify(body)
+    if (method === 'POST' && pathname === '/v1/breaches') return register(body)
+    return method === 'GET' ? read(pathname, new URLSearchParams(search)) : null
   }
 }
+
+/** The roles of the people of the demonstration, as the service would rebuild them. */
+const rolesOf = (actorId?: string) => {
+  const number = Number(actorId?.slice(-12) ?? 0)
+  if (number === 1) return ['ADM']
+  if (number === 3) return ['AUT']
+  return number >= 5 && number <= 7 ? ['DOC'] : []
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const EXACT_FILTERS = ['actorId', 'resourceType', 'resourceId', 'producer'] as const
 
 const ANOMALY_TYPES: readonly AnomalyType[] = ['UNUSUAL_ACCESS_VOLUME', 'SEQUENCE_GAP', 'SILENT_PRODUCER', 'INTEGRITY_FAILURE']
 

@@ -73,9 +73,7 @@ export function SessionProvider({ services, children }: { services: Services; ch
 
   const value = useMemo<SessionValue>(() => {
     const known = installation && installation.claims === claims ? installation.data : null
-    const access = claims ? resolveAccess(claims) : null
-    const roles = access?.kind === 'institution' ? access.roles : []
-    const role = chosen && roles.includes(chosen) ? chosen : roles[0]
+    const { roles, role } = rolesOf(claims, chosen)
     return {
       services,
       session: claims && role ? { claims, roles, role } : null,
@@ -116,6 +114,13 @@ export function SessionProvider({ services, children }: { services: Services; ch
   }, [services, claims, chosen, busy, problem, keepResumed, installation])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+}
+
+/** The roles of the token in an institution, and the one in use: the chosen one while it is still held. */
+function rolesOf(claims: AccessClaims | null, chosen: InstitutionRole | null) {
+  const access = claims ? resolveAccess(claims) : null
+  const roles = access?.kind === 'institution' ? access.roles : []
+  return { roles, role: chosen && roles.includes(chosen) ? chosen : roles[0] }
 }
 
 export function useSessionContext() {

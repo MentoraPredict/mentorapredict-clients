@@ -145,6 +145,9 @@ export default function RecordDetailPage() {
             <Field label="Sobre qué">
               {resourceText(data.resourceType)}
               <span className="block text-sm break-all text-ink-soft">{data.resourceId}</span>
+              <Link to={`/audit/access-report?resourceType=${encodeURIComponent(data.resourceType)}&resourceId=${encodeURIComponent(data.resourceId)}`} className="block text-sm text-brand underline">
+                Ver quién accedió a este dato
+              </Link>
             </Field>
           </>
         }

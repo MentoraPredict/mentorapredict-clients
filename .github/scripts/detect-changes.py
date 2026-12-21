@@ -7,7 +7,8 @@ Environment:
   EVENTO     github.event_name
   BASE       commit to compare with: base of the pull request, or previous tip of the branch
   RAMA_BASE  base branch of the pull request
-  ALCANCE    a package name: check it and what it depends on, without comparing
+  ALCANCE    a package name or folder (web, mobile, desktop): check it and what it depends on,
+             without comparing. ALL, or empty in a run by hand, checks everything
 
 Prints key=value lines for $GITHUB_OUTPUT.
 """
@@ -52,6 +53,8 @@ APK_PATHS = (
 
 RELEASE_BRANCHES = ("qa", "main")
 MOBILE = "@mentorapredict/mobile"
+# The scope of a run by hand that checks every application.
+ALL = "ALL"
 
 
 def matches(path: str, pattern: str) -> bool:
@@ -112,6 +115,16 @@ def affected(paths: list, packages: dict) -> set:
         selected |= more
 
 
+def package_of(scope: str, packages: dict) -> str:
+    """A scope names a package or its folder: web, mobile or desktop."""
+    if scope in packages:
+        return scope
+    for name, package in packages.items():
+        if package["folder"] == scope:
+            return name
+    raise ValueError(f"Unknown package: {scope}")
+
+
 def with_dependencies(name: str, packages: dict) -> set:
     if name not in packages:
         raise ValueError(f"Unknown package: {name}")
@@ -135,8 +148,11 @@ def touches_e2e(path: str) -> bool:
 
 def decide(packages: dict, event: str, base_branch: str, scope: str, paths) -> dict:
     """paths is None when there is nothing to compare with: everything is checked."""
-    if scope:
-        selected, run_e2e, build_apk = with_dependencies(scope, packages), False, False
+    if scope and scope != ALL:
+        selected = with_dependencies(package_of(scope, packages), packages)
+        # A run by hand asks for every test of the application, the end to end ones too.
+        run_e2e = event == "workflow_dispatch" and any("e2e" in packages[name]["scripts"] for name in selected)
+        build_apk = False
     else:
         selected = set(packages) if paths is None else affected(paths, packages)
         changed = paths or []

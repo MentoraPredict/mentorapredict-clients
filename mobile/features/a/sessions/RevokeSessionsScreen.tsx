@@ -94,7 +94,7 @@ export function RevokeSessionsScreen() {
         <Card>
           <TextField
             label="Identificador de la cuenta"
-            hint="El UUID de la cuenta. La búsqueda de usuarios aún no está disponible."
+            hint="El UUID de la cuenta: cópielo desde «Personas»."
             error={error}
             value={userId}
             onChangeText={setUserId}

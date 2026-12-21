@@ -25,7 +25,7 @@ export const PRODUCER_NAMES: Record<string, string> = {
   'audit-service': 'Auditoría',
 }
 
-const RESOURCE_NAMES: Record<string, string> = {
+export const RESOURCE_NAMES: Record<string, string> = {
   STUDENT: 'Estudiante',
   GRADE: 'Calificación',
   ATTENDANCE: 'Asistencia',
@@ -155,6 +155,21 @@ export function verificationText(result: IntegrityVerification): string {
       ? `el registro ${result.firstBrokenRecordNumber}`
       : `el punto de control ${result.firstBrokenCheckpointNumber}`
   return `La cadena se rompe en ${where}. ${result.reason ? VERIFICATION_REASONS[result.reason] : ''}`.trim()
+}
+
+/** The roles of an access in words; a custom role has no name here. */
+export function rolesText(roles: readonly string[]) {
+  if (roles.length === 0) return 'Sin rol registrado'
+  return roles.map((role) => (isBaseRole(role) ? INSTITUTION_ROLES[role] : 'Rol personalizado')).join(', ')
+}
+
+/** How long is left to tell those affected by a breach, seen from `now`. */
+export function noticeText(deadline: string, now = Date.now()) {
+  const left = Date.parse(deadline) - now
+  if (left <= 0) return 'El plazo de 24 horas para avisar ya venció.'
+  const minutes = Math.floor(left / 60_000)
+  if (minutes < 60) return `Quedan ${minutes} min para avisar a los afectados.`
+  return `Quedan ${Math.floor(minutes / 60)} h para avisar a los afectados.`
 }
 
 /** The first characters of an identifier, to read it in a table without losing the way to tell two apart. */
