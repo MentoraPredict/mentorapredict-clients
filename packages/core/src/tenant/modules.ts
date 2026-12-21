@@ -1,4 +1,4 @@
-import type { Area, Funding, Regime } from './contract'
+import type { Area, EducationModel, Funding, OfferType, Regime } from './contract'
 
 /** Names of the modules of the product (DOC-REQ-01, section 4.1). */
 export const MODULES: Record<string, { name: string; description: string }> = {
@@ -32,6 +32,16 @@ export const REGIME_NAMES: Record<Regime, string> = {
   COSTA_GALAPAGOS: 'Costa y Galápagos',
 }
 
+export const EDUCATION_MODEL_NAMES: Record<EducationModel, string> = {
+  HISPANA: 'Hispana',
+  INTERCULTURAL_BILINGUE: 'Intercultural bilingüe',
+}
+
+export const OFFER_TYPE_NAMES: Record<OfferType, string> = {
+  ORDINARIA: 'Ordinaria',
+  EXTRAORDINARIA: 'Extraordinaria (jóvenes y adultos, otras ofertas)',
+}
+
 export const AREA_NAMES: Record<Area, string> = { URBANA: 'Urbana', RURAL: 'Rural' }
 
 /** `code` of the body of a 409, in words. */
@@ -47,12 +57,24 @@ export function tenantRejection(body: unknown): string {
       return 'Las pensiones solo se permiten en instituciones particulares o fiscomisionales.'
     case 'MANDATORY_MODULE':
       return 'Este módulo es obligatorio.'
-    case 'AMIE_IN_USE':
-      return 'Ese código AMIE ya está registrado.'
-    case 'AMIE_REQUIRED':
-      return 'El código AMIE ya registrado no se puede borrar.'
     case 'FUNDING_CONFLICTS_WITH_MODULE':
       return 'Desactive primero el módulo de pensiones para cambiar el sostenimiento.'
+    case 'CLASSIFICATION_CONFLICTS_WITH_PERIODS':
+      return 'Con ese sostenimiento, modelo y oferta la institución trabaja con 3 periodos, y los vigentes son otros. Los cambios de periodos se programan para un año lectivo próximo.'
+    case 'VALID_FROM_IN_THE_PAST':
+      return 'La fecha de inicio no puede ser anterior a hoy.'
+    case 'VALID_FROM_NOT_AFTER_TODAY':
+      return 'Los periodos de calificación solo cambian para un año lectivo próximo: la fecha de inicio debe ser posterior a hoy.'
+    case 'VALID_FROM_NOT_AFTER_LATEST':
+      return 'La fecha de inicio debe ser posterior a la de la última versión. Si una versión programada es incorrecta, archívela primero.'
+    case 'FUNDING_NOT_REGISTERED':
+      return 'Registre primero el sostenimiento de la institución: sin él no se sabe qué periodos le corresponden.'
+    case 'PERIODS_MUST_BE_THREE':
+      return 'Una institución fiscal ordinaria trabaja con 3 periodos.'
+    case 'PERIODS_OUT_OF_RANGE':
+      return 'Esta institución elige de 2 a 12 periodos.'
+    case 'VERSION_NOT_SCHEDULED':
+      return 'Solo se archiva una versión que todavía no rige.'
     default:
       return 'El servidor rechazó el cambio.'
   }

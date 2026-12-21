@@ -20,6 +20,7 @@ test('an administrator signs in and reaches the access providers', async ({ page
       json: { name: 'Unidad Educativa de Prueba', amie: null, funding: 'FISCAL', regime: 'SIERRA_AMAZONIA', district: null, area: 'URBANA' },
     }),
   )
+  await page.route('**/api/v1/institution/history', (route) => route.fulfill({ json: { entries: [] } }))
   await signIn(page, ['ADM'])
 
   const applications = page.getByRole('region', { name: 'Aplicaciones' })
