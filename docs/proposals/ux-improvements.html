@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propuestas de mejora UX/UI de la web · MentoraPredict</title>
+<style>
+  /* Tokens reales de web/src/styles/index.css (DOC-UXD-03). */
+  :root {
+    --ink: #1a1f2b; --ink-soft: #475066; --canvas: #f3f5f9; --sheet: #fff; --line: #d9dee8; --control: #6b7385;
+    --brand: #1d4ed8; --brand-soft: #eff4ff; --success: #15803d; --success-soft: #e8f6ed;
+    --warning: #b45309; --warning-soft: #fef3e2; --danger: #b91c1c; --danger-soft: #fdecec; --info: #0369a1; --info-soft: #e7f4fb;
+    --navy: #103961; --teal: #02adb0; --r-control: 4px; --r-card: 8px; --r-dialog: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; color: var(--ink); background: var(--canvas); line-height: 1.5; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  h1, h2, h3, h4, p { margin: 0; }
+  ul, ol { margin: 0; padding: 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  a { color: var(--brand); }
+
+  /* ---------- Page ---------- */
+  .top { position: sticky; top: 0; z-index: 40; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 1px 3px #0001; }
+  .top-in { max-width: 1120px; margin: 0 auto; padding: .55rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+  .top-in strong { margin-right: auto; }
+  .top nav { display: flex; flex-wrap: wrap; gap: .25rem; font-size: .88rem; }
+  .top nav a { padding: .35rem .6rem; border-radius: var(--r-control); text-decoration: none; color: var(--ink-soft); }
+  .top nav a:hover { background: var(--brand-soft); color: var(--brand); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 1.5rem 1rem 4rem; display: flex; flex-direction: column; gap: 2.25rem; }
+  .lead { color: var(--ink-soft); max-width: 62ch; }
+  h1 { font-size: 1.9rem; line-height: 1.2; }
+  h2.sec { font-size: 1.35rem; padding-bottom: .4rem; border-bottom: 2px solid var(--line); margin-bottom: 1rem; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 1px 2px #1a1f2b14; }
+  .pad { padding: 1.1rem 1.25rem; }
+  .grid2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .chip { display: inline-flex; align-items: center; gap: .3rem; padding: .08rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid var(--line); background: #fff; color: var(--ink-soft); white-space: nowrap; }
+  .chip.hi { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+  .chip.mid { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+  .chip.lo { background: var(--info-soft); color: var(--info); border-color: var(--info); }
+  .chip.brand { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+  .note { font-size: .85rem; color: var(--ink-soft); }
+  table.plain { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  table.plain th, table.plain td { text-align: left; padding: .55rem .7rem; border-top: 1px solid var(--line); vertical-align: top; }
+  table.plain th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); border-top: 0; background: var(--canvas); }
+  .scroll { overflow-x: auto; }
+
+  /* filters + summary */
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: .8rem 1rem; }
+  .seg { display: inline-flex; border: 1px solid var(--control); border-radius: var(--r-control); overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: .4rem .75rem; min-height: 2.25rem; font-size: .88rem; }
+  .seg button + button { border-left: 1px solid var(--control); }
+  .seg button[aria-pressed='true'] { background: var(--brand); color: #fff; font-weight: 600; }
+  .filters label { font-size: .85rem; color: var(--ink-soft); display: flex; align-items: center; gap: .5rem; }
+  .tally { margin-left: auto; font-size: .88rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+
+  /* ---------- A proposal ---------- */
+  .prop { display: grid; gap: 0; overflow: hidden; scroll-margin-top: 4.5rem; }
+  .prop-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .prop-head h3 { font-size: 1.15rem; flex: 1 1 18rem; }
+  .pid { min-width: 2.4rem; height: 2rem; padding: 0 .5rem; display: grid; place-items: center; border-radius: var(--r-control); background: var(--navy); color: #fff; font-weight: 700; font-size: .85rem; }
+  .prop-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  @media (max-width: 900px) { .prop-body { grid-template-columns: minmax(0, 1fr); } }
+  .prop-text { padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: .85rem; font-size: .93rem; }
+  .prop-text h4 { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); margin-bottom: .15rem; }
+  .prop-text ul { padding-left: 1.1rem; display: grid; gap: .25rem; }
+  .mock-wrap { padding: 1rem 1.25rem; background: var(--canvas); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+  @media (max-width: 900px) { .mock-wrap { border-left: 0; border-top: 1px solid var(--line); } }
+  .mock-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); display: flex; justify-content: space-between; gap: .5rem; }
+  .mock { background: #fff; border: 1px solid #b9c0cf; border-radius: var(--r-card); overflow: hidden; position: relative; font-size: .85rem; }
+  .mock .bar { display: flex; align-items: center; gap: .6rem; padding: .5rem .75rem; background: #fff; border-bottom: 1px solid var(--line); }
+  .mock .body { padding: .75rem; }
+  .logo { display: inline-block; width: 1.4rem; height: 1.4rem; border-radius: 6px; background: linear-gradient(135deg, var(--navy), var(--teal)); }
+  .btn { border: 1px solid var(--control); background: #fff; border-radius: var(--r-control); padding: .3rem .7rem; min-height: 2rem; font-size: .85rem; }
+  .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
+  .btn.ghost { border-color: transparent; }
+  .btn:hover { border-color: var(--brand); }
+  .pill { display: inline-block; padding: 0 .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; background: var(--brand-soft); color: var(--brand); }
+  .pill.ok { background: var(--success-soft); color: var(--success); }
+  .pill.warn { background: var(--warning-soft); color: var(--warning); }
+  .pill.bad { background: var(--danger-soft); color: var(--danger); }
+  .pill.gray { background: var(--canvas); color: var(--ink-soft); border: 1px solid var(--line); }
+  .muted { color: var(--ink-soft); }
+  .tiny { font-size: .75rem; }
+  .row { display: flex; align-items: center; gap: .5rem; }
+  .sp { margin-left: auto; }
+  .ico { width: 1.9rem; height: 1.9rem; border-radius: 8px; background: var(--brand-soft); color: var(--brand); display: inline-grid; place-items: center; font-weight: 700; flex: none; }
+  table.m { border-collapse: collapse; width: 100%; }
+  table.m th, table.m td { text-align: left; padding: .5rem .6rem; border-top: 1px solid var(--line); }
+  table.m th { font-size: .72rem; text-transform: uppercase; color: var(--ink-soft); border-top: 0; background: var(--canvas); }
+  table.m tr:hover td { background: #fafbfd; }
+  .before-after { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .ba-tag { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .15rem .6rem; }
+  .ba-tag.now { background: var(--warning-soft); color: var(--warning); }
+  .ba-tag.next { background: var(--success-soft); color: var(--success); }
+
+  /* decision */
+  .decide { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .7rem 1.25rem; border-top: 1px solid var(--line); background: #fcfcfe; }
+  .decide .seg button[aria-pressed='true'].yes { background: var(--success); }
+  .decide .seg button[aria-pressed='true'].later { background: var(--warning); }
+  .decide .seg button[aria-pressed='true'].no { background: var(--danger); }
+  .decide input[type=text] { flex: 1 1 14rem; min-height: 2.25rem; border: 1px solid var(--control); border-radius: var(--r-control); padding: 0 .6rem; }
+
+  /* specific mocks */
+  .drop { position: absolute; left: .5rem; top: 2.9rem; z-index: 5; width: 17rem; background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 8px 24px #1a1f2b30; padding: .6rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+  .drop a { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; text-decoration: none; color: var(--ink); font-size: .72rem; padding: .45rem .2rem; border-radius: var(--r-control); }
+  .drop a:hover { background: var(--brand-soft); }
+  .scrim { position: absolute; inset: 0; background: #1a1f2b66; backdrop-filter: blur(2px); display: grid; place-items: start center; padding-top: 1.6rem; z-index: 6; }
+  .palette { width: min(92%, 25rem); background: #fff; border-radius: var(--r-dialog); box-shadow: 0 12px 40px #1a1f2b55; overflow: hidden; }
+  .palette input { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: .75rem 1rem; outline: none; font-size: .95rem; }
+  .palette ul { list-style: none; max-height: 14rem; overflow-y: auto; padding: .35rem; }
+  .palette li.g { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); padding: .45rem .6rem .15rem; }
+  .palette li.o { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border-radius: var(--r-control); cursor: pointer; }
+  .palette li.o:hover, .palette li.o.on { background: var(--brand-soft); color: var(--brand); }
+  .palette kbd, kbd.k { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 .4rem; font-size: .75rem; background: var(--canvas); color: var(--ink-soft); }
+  .actionbar { display: flex; align-items: center; gap: .5rem; padding: .45rem .75rem; background: var(--brand); color: #fff; }
+  .actionbar .btn { background: transparent; color: #fff; border-color: #fff8; }
+  .cards3 { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+  .mini-card { border: 1px solid var(--line); border-radius: var(--r-card); padding: .6rem; border-top: 4px solid var(--brand); }
+  .stat { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .smart { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--line); border-radius: var(--r-card); padding: .35rem .7rem; background: #fff; min-width: 7.5rem; }
+  .smart b { font-size: 1.1rem; color: var(--brand); }
+  .status { display: flex; }
+  .status span { padding: .25rem 1rem .25rem 1.2rem; background: var(--canvas); color: var(--ink-soft); font-size: .78rem; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%); margin-left: -8px; }
+  .status span:first-child { margin-left: 0; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); border-radius: 4px 0 0 4px; }
+  .status span.on { background: var(--brand); color: #fff; font-weight: 600; }
+  .seg4 { display: inline-flex; gap: .25rem; }
+  .seg4 button { min-width: 2.4rem; min-height: 2.4rem; border: 1px solid var(--control); border-radius: var(--r-control); background: #fff; font-weight: 700; }
+  .seg4 button[aria-pressed='true'].P { background: var(--success); color: #fff; border-color: var(--success); }
+  .seg4 button[aria-pressed='true'].A { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .seg4 button[aria-pressed='true'].T { background: var(--warning); color: #fff; border-color: var(--warning); }
+  .seg4 button[aria-pressed='true'].J { background: var(--info); color: #fff; border-color: var(--info); }
+  .progress { height: .45rem; border-radius: 999px; background: var(--canvas); overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--success); transition: width .2s; }
+  .grid-g { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+  .grid-g th, .grid-g td { padding: .4rem .6rem; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  .grid-g th:first-child, .grid-g td:first-child { position: sticky; left: 0; background: #fff; text-align: left; z-index: 1; box-shadow: 2px 0 0 var(--line); }
+  .grid-g thead th { background: var(--canvas); font-size: .72rem; position: sticky; top: 0; }
+  .grid-g td.ok { background: var(--success-soft); } .grid-g td.warn { background: var(--warning-soft); } .grid-g td.bad { background: var(--danger-soft); font-weight: 700; }
+  .tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tabs span { padding: .55rem .9rem; color: var(--ink-soft); border-bottom: 2px solid transparent; white-space: nowrap; margin-bottom: -1px; }
+  .tabs span.on { color: var(--brand); border-color: var(--brand); font-weight: 600; }
+  .week { display: grid; grid-template-columns: repeat(5, 1fr); gap: .35rem; }
+  .week > div { background: var(--canvas); border-radius: var(--r-control); padding: .35rem; min-height: 8rem; display: flex; flex-direction: column; gap: .3rem; }
+  .week h5 { margin: 0; font-size: .72rem; text-transform: uppercase; color: var(--ink-soft); }
+  .ev { border-radius: 4px; padding: .25rem .4rem; font-size: .72rem; border-left: 3px solid var(--brand); background: #fff; }
+  .ev.task { border-color: var(--warning); } .ev.pay { border-color: var(--danger); }
+  .toasts { position: absolute; left: .6rem; bottom: .6rem; display: flex; flex-direction: column; gap: .4rem; z-index: 5; width: min(18rem, 90%); }
+  .toast { background: var(--ink); color: #fff; border-radius: var(--r-card); padding: .55rem .75rem; display: flex; gap: .6rem; align-items: center; box-shadow: 0 6px 20px #1a1f2b55; animation: rise .18s ease-out; }
+  .toast button { margin-left: auto; background: none; border: 0; color: #9ec1ff; font-weight: 700; }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  .compact td, .compact th { padding-top: .2rem !important; padding-bottom: .2rem !important; }
+  .empty { text-align: center; padding: 1.2rem .8rem; display: grid; gap: .4rem; justify-items: center; }
+  .empty .art { width: 3.2rem; height: 3.2rem; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-size: 1.4rem; }
+  .narrow { max-width: 21rem; margin: 0 auto; }
+  .stack-card { border: 1px solid var(--line); border-radius: var(--r-card); padding: .55rem .7rem; display: grid; gap: .15rem; }
+  .keep li { margin-bottom: .3rem; }
+  details.how summary { cursor: pointer; font-weight: 600; min-height: 2.5rem; display: flex; align-items: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <strong>Propuestas de mejora UX/UI · web</strong>
+    <nav aria-label="Secciones de este documento">
+      <a href="#hallazgos">Hallazgos</a>
+      <a href="#propuestas">Propuestas</a>
+      <a href="#orden">Orden sugerido</a>
+      <a href="#mantener">Qué mantener</a>
+      <a href="#decisiones">Mis decisiones</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <section aria-labelledby="t-intro" style="display:flex;flex-direction:column;gap:.9rem">
+    <h1 id="t-intro">Cómo mejorar la web, mirando a Odoo y a los sistemas académicos</h1>
+    <p class="lead">Revisé la web del repositorio de clientes (rama <code>feat/MPC-598-web-idn-roles-views</code>, 12 de diciembre de 2026): la estructura de la aplicación, la navegación, los estilos, los componentes compartidos y las pantallas que ya existen (usuarios y roles, métodos de acceso y módulos). De ahí salen 5 propuestas pendientes; las que ya autorizaste y se aplicaron, y las que descartaste, las retiré de la lista. Cada una dice qué hay hoy, qué cambiaría, en qué patrón se inspira, cuánto cuesta y de qué depende. Debajo hay una maqueta que puedes probar.</p>
+    <div class="card pad" style="display:grid;gap:.5rem">
+      <p><strong>Cómo leer esto.</strong> Las referencias a Odoo, Moodle, Canvas o Google Classroom son <em>patrones de interfaz que conozco de esos productos</em>, no copias ni comparaciones hechas hoy en vivo. Las maquetas usan datos inventados y los colores reales del proyecto. Lo marcado como «Hoy» lo comprobé en el código.</p>
+      <p><strong>Para decidir.</strong> En cada propuesta puedes marcar <em>Adoptar</em>, <em>Después</em> o <em>Descartar</em> y dejar una nota. Se guarda en este navegador y al final puedes copiar el resumen.</p>
+    </div>
+  </section>
+
+  <section id="hallazgos" aria-labelledby="t-find">
+    <h2 class="sec" id="t-find">Lo que encontré</h2>
+    <div class="card scroll">
+      <table class="plain">
+        <thead><tr><th>Tema</th><th>Hoy en la web</th><th>Por qué importa</th></tr></thead>
+        <tbody>
+          <tr><td><b>Buscar en toda la web</b></td><td>Solo existe el buscador del Inicio (atajo «/») y el de las tablas. No hay una búsqueda global.</td><td>Para llegar a un usuario o a un rol hay que recordar en qué aplicación está.</td></tr>
+          <tr><td><b>Encabezados de página</b></td><td>Las listas ya abren con una franja compacta (título, búsqueda y botones). Las demás pantallas, como las fichas y los formularios, siguen con un título grande (<code>text-3xl</code>) y un párrafo de explicación.</td><td>En pantallas bajas el contenido útil queda lejos en esas pantallas. Falta llevar la misma franja a las fichas.</td></tr>
+          <tr><td><b>Listas</b></td><td>La tabla compartida (<code>DataTable</code>) ya busca, filtra y agrupa, pero solo la usan Usuarios y Roles; los demás módulos listan a su manera.</td><td>Cada módulo repite su propia forma de listar y filtrar.</td></tr>
+          <tr><td><b>Avisos de éxito</b></td><td>Todo resultado sale como una alerta dentro de la página que toma el foco. No hay avisos temporales.</td><td>Un cambio pequeño empuja el contenido hacia abajo y obliga a cerrar o ignorar el aviso.</td></tr>
+          <tr><td><b>Pantallas vacías</b></td><td>Son una línea de texto («Aún no hay…»). «Próximamente» es una tarjeta con un texto fijo.</td><td>Un estado vacío es la mejor ocasión para decir qué hacer primero.</td></tr>
+          <tr><td><b>Tablas en el celular</b></td><td>La tabla compartida se desplaza de lado dentro de un contenedor.</td><td>Con 5 columnas en 390 px hay que deslizar para ver el estado de una persona.</td></tr>
+          <tr><td><b>Tema y densidad</b></td><td>Solo tema claro, una sola densidad. No hay estilos de impresión. Sí respeta «reducir movimiento».</td><td>Las libretas y los listados se imprimen; a quien trabaja todo el día con tablas le sirve ver más filas.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="propuestas" aria-labelledby="t-props">
+    <h2 class="sec" id="t-props">Las 5 propuestas</h2>
+    <div class="card filters" role="group" aria-label="Filtrar propuestas">
+      <label>Área
+        <span class="seg" id="f-area">
+          <button type="button" aria-pressed="true" data-v="all">Todas</button>
+          <button type="button" aria-pressed="false" data-v="nav">Navegación</button>
+          <button type="button" aria-pressed="false" data-v="data">Listas y fichas</button>
+          <button type="button" aria-pressed="false" data-v="acad">Académico</button>
+        </span>
+      </label>
+      <label>Esfuerzo
+        <span class="seg" id="f-eff">
+          <button type="button" aria-pressed="true" data-v="all">Todos</button>
+          <button type="button" aria-pressed="false" data-v="Bajo">Bajo</button>
+          <button type="button" aria-pressed="false" data-v="Medio">Medio</button>
+          <button type="button" aria-pressed="false" data-v="Alto">Alto</button>
+        </span>
+      </label>
+      <span class="tally" id="tally" aria-live="polite"></span>
+    </div>
+    <div id="props" style="display:flex;flex-direction:column;gap:1.25rem;margin-top:1.25rem"></div>
+  </section>
+
+  <section id="orden" aria-labelledby="t-order">
+    <h2 class="sec" id="t-order">Orden sugerido</h2>
+    <div class="grid2">
+      <div class="card pad"><span class="chip hi">Ola 1 · rápidas</span><h3 style="margin:.4rem 0">Se sienten desde el primer día</h3>
+        <p class="note">P2 búsqueda global (primera versión), P16 agregar un rol en una fila vacía.</p>
+        <p class="note" style="margin-top:.4rem">Solo tocan la estructura de la web y sus componentes. No necesitan datos nuevos de los servicios.</p></div>
+      <div class="card pad"><span class="chip mid">Ola 2 · estructurales</span><h3 style="margin:.4rem 0">Cambian cómo se trabaja</h3>
+        <p class="note">P5 vistas y búsquedas guardadas, P14 tabla a tarjetas en el celular.</p>
+        <p class="note" style="margin-top:.4rem">Se apoyan en <code>DataTable</code> y <code>Tabs</code>, que ya existen.</p></div>
+      <div class="card pad"><span class="chip lo">Ola 3 · según el módulo</span><h3 style="margin:.4rem 0">Dependen de pantallas que aún no existen</h3>
+        <p class="note">P10 agenda de la semana.</p>
+        <p class="note" style="margin-top:.4rem">Conviene diseñarla con estos patrones <em>antes</em> de construirla.</p></div>
+    </div>
+  </section>
+
+  <section id="mantener" aria-labelledby="t-keep">
+    <h2 class="sec" id="t-keep">Qué mantendría tal cual</h2>
+    <div class="card pad">
+      <ul class="keep" style="padding-left:1.1rem">
+        <li><b>El rol siempre visible.</b> La franja de color, la esquina con el icono del rol y su nombre en el menú de usuario cumplen la regla de no depender solo del color. Es una ventaja frente a Odoo, donde el rol no se ve.</li>
+        <li><b>Accesibilidad.</b> Enlace «saltar al contenido», foco visible, objetivos de al menos 44 px, avisos con foco, <code>aria-sort</code> y <code>aria-expanded</code> en las tablas, y respeto de «reducir movimiento». Cualquier propuesta de aquí debe conservarlo.</li>
+        <li><b>Tokens semánticos.</b> Los componentes no usan colores sueltos; cambiar el tema o añadir modo oscuro se hace en un solo archivo.</li>
+        <li><b>Barra lateral por aplicación, con modo riel.</b> Es el equivalente a los menús de aplicación de Odoo, y la barra inferior con «Más» resuelve bien el celular.</li>
+        <li><b>Migas con flechas encadenadas.</b> Ya se parecen al control de navegación de Odoo y orientan bien.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="decisiones" aria-labelledby="t-dec">
+    <h2 class="sec" id="t-dec">Mis decisiones</h2>
+    <div class="card pad" style="display:grid;gap:.8rem">
+      <p class="note">Se arma solo con lo que marques arriba. Es un texto que puedes pegar en el chat o en un ticket.</p>
+      <textarea id="summary" rows="12" readonly style="width:100%;border:1px solid var(--control);border-radius:var(--r-control);padding:.6rem;font:inherit;font-size:.88rem"></textarea>
+      <div class="row" style="flex-wrap:wrap"><button class="btn primary" id="copy" type="button">Copiar resumen</button><button class="btn" id="reset" type="button">Borrar mis marcas</button><span class="note" id="copied" role="status"></span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('mp-ux.' + k)) ?? d } catch { return d } },
+  set(k, v) { try { localStorage.setItem('mp-ux.' + k, JSON.stringify(v)) } catch { /* private mode */ } },
+}
+
+/* ---------------- The proposals ---------------- */
+/* area: nav | data | acad | feel. Each `mock` is HTML; `init` wires its small demo. */
+const P = [
+{ id: 'P2', area: 'nav', title: 'Búsqueda global y paleta de comandos (Ctrl+K)', impact: 'Alto', effort: 'Medio',
+  today: 'Solo hay buscadores locales: el del Inicio (tecla «/») y el de cada tabla. Para llegar a un usuario o a un rol hay que saber en qué aplicación vive.',
+  idea: ['Ctrl+K (o un botón con lupa en la barra) abre una ventana con un solo campo.', 'Mezcla resultados: aplicaciones y opciones, personas, roles y acciones («Nuevo usuario», «Nuevo rol»).', 'Primera versión: solo aplicaciones, opciones y acciones, que ya están en la navegación. Personas y roles en una segunda etapa.'],
+  from: 'Odoo (paleta de comandos), Canvas y Moodle (búsqueda global).',
+  needs: 'Primera versión sin servicios nuevos. Para buscar personas hace falta la lista de usuarios (<code>GET /v1/users</code>, aún propuesta).',
+  mock: `<div class="mock" style="min-height:17rem"><div class="bar"><span class="logo"></span><b>MentoraPredict</b><button class="btn sp" data-open>Buscar <kbd class="k">Ctrl</kbd> <kbd class="k">K</kbd></button></div><div class="body muted tiny">Pulsa Ctrl+K con el cursor sobre esta página, o el botón.</div>
+    <div class="scrim" hidden data-pal><div class="palette" role="dialog" aria-label="Búsqueda global"><input data-q placeholder="Buscar aplicaciones, personas, roles o acciones…" aria-label="Buscar"><ul data-list></ul></div></div></div>`,
+  init(root) {
+    const items = [['Aplicaciones','Usuarios y roles'],['Aplicaciones','Métodos de acceso'],['Aplicaciones','Módulos y configuración'],['Personas','María López'],['Personas','Patricia Cevallos'],['Roles','Docente'],['Roles','Apoyo de secretaría'],['Acciones','Nuevo usuario'],['Acciones','Nuevo rol']]
+    const pal = $('[data-pal]', root), q = $('[data-q]', root), list = $('[data-list]', root)
+    const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    const draw = () => { const w = fold(q.value.trim()); let last = ''; list.innerHTML = items.filter(([, n]) => !w || fold(n).includes(w)).map(([g, n], i) => { const h = g !== last ? `<li class="g">${g}</li>` : ''; last = g; return `${h}<li class="o ${i === 0 ? 'on' : ''}"><span class="ico">${n[0]}</span>${n}</li>` }).join('') || '<li class="g">Sin resultados</li>' }
+    const open = () => { pal.hidden = false; q.value = ''; draw(); q.focus() }
+    $('[data-open]', root).addEventListener('click', open); q.addEventListener('input', draw)
+    pal.addEventListener('click', (e) => { if (e.target === pal) pal.hidden = true })
+    root.addEventListener('keydown', (e) => { if (e.key === 'Escape') pal.hidden = true })
+    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && root.isConnected && root.getBoundingClientRect().top < innerHeight && root.getBoundingClientRect().bottom > 0) { e.preventDefault(); open() } })
+  } },
+
+{ id: 'P5', area: 'data', title: 'Vistas alternativas y búsquedas guardadas', impact: 'Medio', effort: 'Alto',
+  today: 'Los usuarios y los roles son siempre tablas, y las búsquedas que armas (filtros, agrupaciones) se pierden al salir. Nada se recuerda entre visitas.',
+  idea: ['Un cambiador de vista (lista, tarjetas y, donde tenga sentido, calendario) en la franja de control.', 'Las listas de personas pueden verse también como tarjetas, con los mismos filtros y agrupaciones.', '«Favoritos»: guardar la búsqueda actual con un nombre («Docentes sin rol») y volver a ella con un clic.'],
+  from: 'Odoo (vistas lista y kanban; filtros favoritos).',
+  needs: 'Guardar las búsquedas en el navegador es inmediato. Compartirlas entre administradores necesitaría un servicio.',
+  mock: `<div class="mock"><div class="bar"><b>Usuarios</b><span class="seg sp" style="--c:1"><button class="btn" data-v="list" aria-pressed="true" aria-label="Vista de lista">☰</button><button class="btn" data-v="cards" aria-pressed="false" aria-label="Vista de tarjetas">▦</button></span><button class="btn">★ Favoritos ▾</button></div>
+    <div class="body" data-view></div></div>`,
+  init(root) { const view = $('[data-view]', root); const data = [['María López','Administrador','Activo'],['Pablo Reinoso','Sin roles','Inactivo'],['Ana Mora','Docente','Activo'],['Luis Pérez','Docente','Activo']]
+    const draw = (m) => { view.innerHTML = m === 'list' ? `<table class="m"><thead><tr><th>Nombre</th><th>Rol</th><th>Estado</th></tr></thead><tbody>${data.map((d)=>`<tr><td><b>${d[0]}</b></td><td>${d[1]}</td><td>${d[2]}</td></tr>`).join('')}</tbody></table>` : `<div class="cards3">${data.map((d)=>`<div class="mini-card"><b>${d[0]}</b><div class="muted tiny">${d[1]} · ${d[2]}</div></div>`).join('')}</div>`
+      $$('[data-v]', root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === m))) }
+    $$('[data-v]', root).forEach((b) => b.addEventListener('click', () => draw(b.dataset.v))); draw('list') } },
+
+{ id: 'P10', area: 'acad', title: 'Agenda de la semana para estudiantes y representantes', impact: 'Medio', effort: 'Alto',
+  today: 'El Inicio muestra aplicaciones; no hay una vista de «qué viene». El bloque «Hoy» del rediseño del Inicio quedó por decidir.',
+  idea: ['Una vista semanal con clases, tareas por entregar y pagos por vencer, cada tipo con su color y su icono.', 'El representante elige a cuál de sus representados ve; el estudiante ve lo suyo.', 'Cuando se decida el bloque «Hoy» del Inicio, esta agenda es su destino natural.'],
+  from: 'Canvas («Por hacer» y calendario), Google Classroom (pendientes), Odoo (vista de calendario).',
+  needs: 'Datos de aulas, tareas y cobros (módulos C y MOD-09). Es una pantalla de lectura.',
+  mock: `<div class="mock"><div class="body" style="display:grid;gap:.5rem"><div class="row"><b>Semana del 14 al 18 de diciembre</b><span class="sp pill gray">Mateo Guerrero ▾</span></div><div class="week">
+    ${[['Lun',[['Matemática 7:30',''],['Lengua 9:00','']]],['Mar',[['Ciencias 7:30',''],['Entrega: informe','task']]],['Mié',[['Matemática 7:30','']]],['Jue',[['Pensión diciembre','pay'],['Lengua 9:00','']]],['Vie',[['Entrega: lectura','task']]]].map(([d,ev])=>`<div><h5>${d}</h5>${ev.map(([t,c])=>`<div class="ev ${c}">${c==='task'?'✎ ':c==='pay'?'$ ':''}${t}</div>`).join('')}</div>`).join('')}</div>
+    <div class="row tiny muted"><span class="ev" style="padding:0 .4rem">Clase</span><span class="ev task" style="padding:0 .4rem">✎ Tarea</span><span class="ev pay" style="padding:0 .4rem">$ Pago</span></div></div></div>` },
+
+{ id: 'P14', area: 'data', title: 'La tabla se vuelve lista de tarjetas en el celular', impact: 'Alto', effort: 'Medio',
+  today: 'La tabla se desplaza de lado dentro de un contenedor. Con cinco columnas en 390 px hay que deslizar para ver el estado de una persona.',
+  idea: ['Por debajo de 600 px, cada fila es una tarjeta: nombre y usuario arriba, el estado a la derecha, y los demás datos debajo con su etiqueta.', 'La búsqueda y el botón «Nuevo» se quedan; «Filtros» y «Agrupar» siguen en ventana emergente.', 'La acción principal puede quedar como botón flotante abajo a la derecha.'],
+  from: 'Odoo móvil (listas como tarjetas), Moodle y Canvas (aplicación móvil).',
+  needs: 'Solo <code>DataTable</code>: usa las mismas columnas, con una etiqueta por columna.',
+  mock: `<div class="mock"><div class="bar"><span class="muted tiny">Ancho</span><span class="seg"><button class="btn" data-w="wide" aria-pressed="true">Escritorio</button><button class="btn" data-w="narrow" aria-pressed="false">Celular</button></span></div><div class="body" data-w-body></div></div>`,
+  init(root) { const body = $('[data-w-body]', root); const d = [['María López','mlopez','Administrador','Activo','ok'],['Pablo Reinoso','previnoso','Sin roles','Inactivo','gray'],['Ana Mora','amora','Docente','Activo','ok']]
+    const draw = (m) => { body.innerHTML = m === 'wide' ? `<table class="m"><thead><tr><th>Nombre</th><th>Rol</th><th>Estado</th></tr></thead><tbody>${d.map((r)=>`<tr><td><b>${r[0]}</b><div class="muted tiny">${r[1]}</div></td><td>${r[2]}</td><td><span class="pill ${r[4]}">${r[3]}</span></td></tr>`).join('')}</tbody></table>` : `<div class="narrow" style="display:grid;gap:.5rem">${d.map((r)=>`<div class="stack-card"><div class="row"><b>${r[0]}</b><span class="sp pill ${r[4]}">${r[3]}</span></div><span class="muted tiny">${r[1]}</span><span class="tiny"><span class="muted">Rol:</span> ${r[2]}</span></div>`).join('')}</div>`
+      $$('[data-w]', root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.w === m))) }
+    $$('[data-w]', root).forEach((b) => b.addEventListener('click', () => draw(b.dataset.w))); draw('wide') } },
+{ id: 'P16', area: 'data', title: 'Agregar un rol en una fila vacía de la tabla', impact: 'Medio', effort: 'Bajo',
+  today: 'Al pulsar «Modificar» aparece, debajo de la tabla, un campo «Agregar un rol» con su lista. Es un elemento aparte que ocupa una línea entera y se aleja de lo que agrega.',
+  idea: ['Al pulsar «Modificar», la tabla ya trae una fila vacía al final, con la lista de roles disponibles dentro. No hay un botón «Agregar» intermedio.', 'Al elegir un rol, esa fila queda como rol pendiente (marcado «nuevo», con «Deshacer») y aparece otra fila vacía debajo, para seguir agregando.', 'Los roles que la persona ya tiene o que ya eligió no se ofrecen. Cuando no queda ninguno, ya no aparece la fila vacía.', 'Quitar sigue siendo el botón de cada fila. «Guardar» y «Descartar» no cambian.'],
+  from: 'Odoo (la línea vacía que queda siempre al final de las tablas editables de un formulario).',
+  needs: 'Solo <code>UserRoles</code> y <code>DataTable</code>, que necesitaría aceptar una última fila. Sin servicios nuevos.',
+  mock: `<div class="mock"><div class="bar"><b>Roles asignados</b><button class="btn sp" data-edit aria-pressed="false">Modificar</button></div><div class="body"><table class="m"><thead><tr><th>Rol</th><th>Tipo</th><th style="width:7rem"></th></tr></thead><tbody data-rows></tbody></table><p class="muted tiny" data-msg style="margin-top:.4rem"></p></div></div>`,
+  init(root) { const all = ['Administrador', 'Docente', 'Estudiante', 'Apoyo de secretaría']; let have = ['Docente'], added = [], editing = false
+    const rows = $('[data-rows]', root), msg = $('[data-msg]', root), edit = $('[data-edit]', root)
+    const draw = () => { const free = all.filter((r) => !have.includes(r) && !added.includes(r))
+      rows.innerHTML = have.map((r) => `<tr><td>${r}</td><td><span class="pill gray">Base</span></td><td>${editing ? '<button class="btn" disabled>Quitar</button>' : ''}</td></tr>`).join('')
+        + added.map((r) => `<tr style="background:#eef3ff"><td>${r} <span class="pill">nuevo</span></td><td><span class="pill gray">Base</span></td><td><button class="btn" data-undo="${r}">Deshacer</button></td></tr>`).join('')
+        + (editing && free.length ? `<tr><td colspan="3"><select data-pick aria-label="Elija un rol para la fila nueva"><option value="">Elija un rol…</option>${free.map((r) => `<option>${r}</option>`).join('')}</select></td></tr>` : '')
+      edit.textContent = editing ? 'Guardar' : 'Modificar'; edit.setAttribute('aria-pressed', String(editing))
+      msg.textContent = editing ? (added.length ? `${added.length} cambio(s) sin guardar.` : free.length ? 'Elija un rol en la fila vacía.' : '') : ''
+      const pick = $('[data-pick]', root); if (pick) pick.addEventListener('change', () => { if (pick.value) { added.push(pick.value); draw(); const next = $('[data-pick]', root); if (next) next.focus() } })
+      $$('[data-undo]', root).forEach((b) => b.addEventListener('click', () => { added = added.filter((r) => r !== b.dataset.undo); draw() })) }
+    edit.addEventListener('click', () => { if (editing) { have = [...have, ...added]; added = [] } editing = !editing; draw() }); draw() } },
+]
+
+/* ---------------- Rendering ---------------- */
+const AREAS = { nav: 'Navegación', data: 'Listas y fichas', acad: 'Académico', feel: 'Feedback y confort' }
+const IMPACT = { Alto: 'hi', Medio: 'mid', Bajo: 'lo' }
+const decisions = store.get('decisions', {})
+const notes = store.get('notes', {})
+const filter = { area: 'all', eff: 'all' }
+
+function card(p) {
+  const d = decisions[p.id] || ''
+  const btn = (v, label, cls) => `<button type="button" class="${cls}" data-dec="${v}" aria-pressed="${d === v}">${label}</button>`
+  return `<article class="card prop" id="${p.id.toLowerCase()}" data-area="${p.area}" data-eff="${p.effort}" aria-labelledby="h-${p.id}">
+    <div class="prop-head"><span class="pid">${p.id}</span><h3 id="h-${p.id}">${p.title}</h3><span class="chip brand">${AREAS[p.area]}</span><span class="chip ${IMPACT[p.impact]}">Impacto ${p.impact.toLowerCase()}</span><span class="chip">Esfuerzo ${p.effort.toLowerCase()}</span></div>
+    <div class="prop-body"><div class="prop-text">
+      <div><h4>Hoy</h4><p>${p.today}</p></div>
+      <div><h4>Propuesta</h4><ul>${p.idea.map((i) => `<li>${i}</li>`).join('')}</ul></div>
+      <div><h4>Inspiración</h4><p>${p.from}</p></div>
+      <div><h4>Depende de</h4><p>${p.needs}</p></div></div>
+      <div class="mock-wrap"><div class="mock-label"><span>Maqueta${p.init ? ' · pruébala' : ''}</span><span>datos inventados</span></div><div data-mock>${p.mock}</div></div></div>
+    <div class="decide" role="group" aria-label="Decisión sobre ${p.id}"><span class="seg">${btn('yes', 'Adoptar', 'yes')}${btn('later', 'Después', 'later')}${btn('no', 'Descartar', 'no')}</span>
+      <label class="sr-only" for="n-${p.id}">Nota sobre ${p.id}</label><input type="text" id="n-${p.id}" data-note="${p.id}" placeholder="Nota (opcional)" value="${(notes[p.id] || '').replace(/"/g, '&quot;')}"></div></article>`
+}
+
+function renderAll() {
+  $('#props').innerHTML = P.map(card).join('')
+  P.forEach((p) => { if (p.init) p.init($(`#${p.id.toLowerCase()} [data-mock]`)) })
+  $$('[data-noop]').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  apply(); summary()
+}
+function apply() {
+  $$('.prop').forEach((el) => { el.hidden = !((filter.area === 'all' || el.dataset.area === filter.area) && (filter.eff === 'all' || el.dataset.eff === filter.eff)) })
+  const shown = $$('.prop').filter((el) => !el.hidden).length
+  $('#tally').innerHTML = `<span class="chip">${shown} de ${P.length} a la vista</span><span class="chip hi">${Object.values(decisions).filter((v) => v === 'yes').length} adoptar</span><span class="chip mid">${Object.values(decisions).filter((v) => v === 'later').length} después</span><span class="chip">${Object.values(decisions).filter((v) => v === 'no').length} descartar</span>`
+}
+function summary() {
+  const lines = (label, key) => { const l = P.filter((p) => decisions[p.id] === key); return l.length ? `${label}:\n${l.map((p) => `  - ${p.id} ${p.title}${notes[p.id] ? ` (${notes[p.id]})` : ''}`).join('\n')}` : '' }
+  const undecided = P.filter((p) => !decisions[p.id])
+  $('#summary').value = [lines('Adoptar', 'yes'), lines('Después', 'later'), lines('Descartar', 'no'), undecided.length ? `Sin decidir: ${undecided.map((p) => p.id).join(', ')}` : ''].filter(Boolean).join('\n\n') || 'Todavía no marcaste ninguna propuesta.'
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  const seg = b.closest('#f-area, #f-eff')
+  if (seg) { filter[seg.id === 'f-area' ? 'area' : 'eff'] = b.dataset.v; $$('button', seg).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); apply(); return }
+  if (b.dataset.dec) { const id = b.closest('.prop').id.toUpperCase(); decisions[id] = decisions[id] === b.dataset.dec ? '' : b.dataset.dec; store.set('decisions', decisions); $$('[data-dec]', b.parentElement).forEach((x) => x.setAttribute('aria-pressed', String(decisions[id] === x.dataset.dec))); apply(); summary(); return }
+  if (b.id === 'copy') { navigator.clipboard?.writeText($('#summary').value).then(() => { $('#copied').textContent = 'Copiado.' }, () => { $('#summary').select(); $('#copied').textContent = 'Selecciona y copia con Ctrl+C.' }) }
+  if (b.id === 'reset') { for (const k of Object.keys(decisions)) delete decisions[k]; for (const k of Object.keys(notes)) delete notes[k]; store.set('decisions', decisions); store.set('notes', notes); renderAll(); $('#copied').textContent = 'Marcas borradas.' }
+})
+document.addEventListener('input', (e) => { if (e.target.dataset.note) { notes[e.target.dataset.note] = e.target.value; store.set('notes', notes); summary() } })
+renderAll()
+</script>
+</body>
+</html>
