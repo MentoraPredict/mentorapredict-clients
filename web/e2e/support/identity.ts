@@ -70,3 +70,13 @@ export async function signIn(page: Page, roles: string[]) {
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
   await page.getByRole('banner').waitFor()
 }
+
+/**
+ * Opens an option of the application that is on screen. The side bar on a wide screen, the bottom one on a phone,
+ * where the options that do not fit in the bar are under "Más".
+ */
+export async function openOption(page: Page, path: string) {
+  const more = page.getByRole('button', { name: 'Más', exact: true })
+  if (await more.isVisible()) await more.click()
+  await page.locator(`a[href="${path}"]`).filter({ visible: true }).click()
+}

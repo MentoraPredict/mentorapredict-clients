@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult } from '@/api/client'
 import { useQuery } from '@/api/useQuery'
@@ -15,8 +15,8 @@ import {
   type KeycloakAccount,
   type KeycloakLinkReason,
 } from '../identity/api'
-import { FailureNotice } from '../identity/FailureNotice'
-import { LoadingBlock } from '../identity/LoadingBlock'
+import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 
 type Failed = Extract<ApiResult<void>, { ok: false }>
 
@@ -119,14 +119,20 @@ function AccountSearch({ userId, disabled, onChoose }: SearchProps) {
   )
 }
 
+function Unframed({ children }: { className?: string; children: ReactNode }) {
+  return <div>{children}</div>
+}
+
 interface UserLinkProps {
   userId: string
   label: string
   onChanged: () => void
+  /** In its own card. Inside a dialog, which is already a frame, it goes without it. */
+  framed?: boolean
 }
 
 /** The link of one user with an account of Keycloak: read, create, replace or remove it. */
-export function UserLink({ userId, label, onChanged }: UserLinkProps) {
+export function UserLink({ userId, label, onChanged, framed = true }: UserLinkProps) {
   const api = useApi()
   const { claims } = useWorkspace()
   const load = useCallback(() => getUserKeycloakAccount(api, userId), [api, userId])
@@ -161,8 +167,10 @@ export function UserLink({ userId, label, onChanged }: UserLinkProps) {
     setPending(next)
   }
 
+  const Frame = framed ? Card : Unframed
+
   return (
-    <Card className="max-w-2xl p-6">
+    <Frame className="max-w-2xl p-6">
       <section aria-labelledby="link-title" className="flex flex-col gap-5">
         <h2 id="link-title" className="text-xl font-bold break-all">
           Enlace de {label}
@@ -227,6 +235,6 @@ export function UserLink({ userId, label, onChanged }: UserLinkProps) {
           <AccountSearch userId={userId} disabled={sending || !!pending} onChoose={choose} />
         )}
       </section>
-    </Card>
+    </Frame>
   )
 }
