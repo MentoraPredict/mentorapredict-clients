@@ -50,7 +50,7 @@ export function groupCatalogue(codes: readonly string[]): GroupedCatalogue {
   }))
   for (const group of groups) group.resources.sort((a, b) => collator.compare(a.label, b.label))
   groups.sort((a, b) => collator.compare(a.label, b.label))
-  return { groups, others: others.sort() }
+  return { groups, others: others.sort((a, b) => collator.compare(a, b)) }
 }
 
 /** The text of one permission, for places where the code is shown alone. */
