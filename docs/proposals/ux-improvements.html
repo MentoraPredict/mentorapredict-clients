@@ -53,7 +53,7 @@
   .seg button { border: 0; background: #fff; padding: .4rem .75rem; min-height: 2.25rem; font-size: .88rem; }
   .seg button + button { border-left: 1px solid var(--control); }
   .seg button[aria-pressed='true'] { background: var(--brand); color: #fff; font-weight: 600; }
-  .filters label { font-size: .85rem; color: var(--ink-soft); display: flex; align-items: center; gap: .5rem; }
+  .filters .field { font-size: .85rem; color: var(--ink-soft); display: flex; align-items: center; gap: .5rem; }
   .tally { margin-left: auto; font-size: .88rem; display: flex; gap: .5rem; flex-wrap: wrap; }
 
   /* ---------- A proposal ---------- */
@@ -207,22 +207,22 @@
   <section id="propuestas" aria-labelledby="t-props">
     <h2 class="sec" id="t-props">Las 5 propuestas</h2>
     <div class="card filters" role="group" aria-label="Filtrar propuestas">
-      <label>Área
-        <span class="seg" id="f-area">
+      <div class="field">Área
+        <span class="seg" id="f-area" role="group" aria-label="Área">
           <button type="button" aria-pressed="true" data-v="all">Todas</button>
           <button type="button" aria-pressed="false" data-v="nav">Navegación</button>
           <button type="button" aria-pressed="false" data-v="data">Listas y fichas</button>
           <button type="button" aria-pressed="false" data-v="acad">Académico</button>
         </span>
-      </label>
-      <label>Esfuerzo
-        <span class="seg" id="f-eff">
+      </div>
+      <div class="field">Esfuerzo
+        <span class="seg" id="f-eff" role="group" aria-label="Esfuerzo">
           <button type="button" aria-pressed="true" data-v="all">Todos</button>
           <button type="button" aria-pressed="false" data-v="Bajo">Bajo</button>
           <button type="button" aria-pressed="false" data-v="Medio">Medio</button>
           <button type="button" aria-pressed="false" data-v="Alto">Alto</button>
         </span>
-      </label>
+      </div>
       <span class="tally" id="tally" aria-live="polite"></span>
     </div>
     <div id="props" style="display:flex;flex-direction:column;gap:1.25rem;margin-top:1.25rem"></div>
@@ -260,6 +260,7 @@
     <h2 class="sec" id="t-dec">Mis decisiones</h2>
     <div class="card pad" style="display:grid;gap:.8rem">
       <p class="note">Se arma solo con lo que marques arriba. Es un texto que puedes pegar en el chat o en un ticket.</p>
+      <label class="sr-only" for="summary">Resumen de mis decisiones</label>
       <textarea id="summary" rows="12" readonly style="width:100%;border:1px solid var(--control);border-radius:var(--r-control);padding:.6rem;font:inherit;font-size:.88rem"></textarea>
       <div class="row" style="flex-wrap:wrap"><button class="btn primary" id="copy" type="button">Copiar resumen</button><button class="btn" id="reset" type="button">Borrar mis marcas</button><span class="note" id="copied" role="status"></span></div>
     </div>

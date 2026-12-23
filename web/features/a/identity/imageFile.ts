@@ -26,7 +26,7 @@ const readAsDataUrl = (file: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
+    reader.onerror = () => reject(new Error('The file could not be read', { cause: reader.error }))
     reader.readAsDataURL(file)
   })
 
