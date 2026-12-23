@@ -61,6 +61,16 @@ describe('sign-in methods', () => {
     expect(screen.getByLabelText('Contraseña').props.value).toBe('')
     expect(screen.getByLabelText('Contraseña').props.secureTextEntry).toBe(true)
   })
+  it('does not ask for the password while the request runs', async () => {
+    const password = jest.fn<ReturnType<PasswordSignIn>, Parameters<PasswordSignIn>>(() => new Promise(() => {}))
+    await render(<SignInMethods methods={[local]} password={password} />)
+    await fireEvent.changeText(screen.getByLabelText('Usuario'), 'maria')
+    await fireEvent.changeText(screen.getByLabelText('Contraseña'), 'temporal')
+    await fireEvent.press(screen.getByRole('button', { name: 'Ingresar' }))
+    expect(password).toHaveBeenCalled()
+    expect(screen.queryByText('Escriba su contraseña.')).not.toBeOnTheScreen()
+  })
+
   it('replaces a temporary password on first sign-in', async () => {
     const password = jest.fn<ReturnType<PasswordSignIn>, Parameters<PasswordSignIn>>()
       .mockResolvedValueOnce('temporary-password').mockResolvedValueOnce('signed-in')

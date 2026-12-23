@@ -42,7 +42,8 @@ STATES = {"success": "✅ Correcto", "failure": "❌ Falló", "cancelled": "⚠�
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 PREFIX = re.compile(r"^(?P<package>@?[\w.-]+(?:/[\w.-]+)?):(?P<task>test:unit|test:component|e2e):(?P<text>.*)$")
 # Vitest: "Tests  1 failed | 9 passed (10)". Jest: "Tests:  1 failed, 9 passed, 10 total".
-TOTALS = re.compile(r"^\s*Tests:?\s+(?P<counts>\d+ .*)$")
+# It only finds where the counts start: they are the rest of the line.
+TOTALS = re.compile(r"^\s*+Tests:?+\s++(?=\d++ )")
 COUNT = re.compile(r"(\d+) (passed|failed|skipped|todo)")
 # Playwright ends with one line for each result: "  9 passed (12.3s)", "  1 flaky".
 RESULT = re.compile(r"^\s*(?P<number>\d+) (?P<kind>passed|failed|flaky|skipped|did not run|interrupted)"
@@ -52,10 +53,12 @@ DURATION = re.compile(r"^\s*(?:Duration|Time:)\s+(?P<time>[\d.]+)\s?(?P<unit>ms|
 SECONDS = {"ms": 0.001, "s": 1, "m": 60, "h": 3600}
 COVERAGE = re.compile(r"^All files\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)")
 # The name of a failed test in each runner.
-VITEST_FAILURE = re.compile(r"^\s*FAIL\s{2}(?P<test>\S.*? (?:>|\[) .+)$")
+VITEST_FAILURE = re.compile(r"^\s*+FAIL\s{2}(?=\S)")
+# What tells the name of a test from the name of a file: "file > suite > test" or "file [ file ]".
+VITEST_SEPARATOR = re.compile(r" [>\[] .")
 JEST_FAILURE = re.compile(r"^\s*● (?P<test>(?!Console$).+)$")
 # The browser project comes first only when there are several: "[movil] › e2e/a.e2e.ts:9:1 › name".
-PLAYWRIGHT_FAILURE = re.compile(r"^\s{3,}(?P<test>\S.*? › .+?)[\s─]*$")
+PLAYWRIGHT_FAILURE = re.compile(r"^\s{3,}+(?=\S)")
 
 
 def counts(name: str = "") -> dict:
@@ -71,6 +74,38 @@ def add(total: dict, part: dict) -> dict:
 
 def passed(total: dict) -> int:
     return max(total["tests"] - total["failed"] - total["skipped"], 0)
+
+
+def vitest_failure(text: str) -> str | None:
+    """Name of the failed test in a line of Vitest, or None."""
+    start = VITEST_FAILURE.match(text)
+    if not start:
+        return None
+    test = text[start.end():]
+    return test if VITEST_SEPARATOR.search(test) else None
+
+
+def playwright_failure(text: str) -> str | None:
+    """Name of the failed test in a line of Playwright, without the rule that closes it, or None."""
+    start = PLAYWRIGHT_FAILURE.match(text)
+    if not start:
+        return None
+    test = text[start.end():]
+    separator = test.find(" › ")
+    # The shortest name has one character after the first "›".
+    shortest = separator + len(" › ") + 1
+    if separator < 0 or len(test) < shortest:
+        return None
+    end = len(test)
+    while end > shortest and (test[end - 1] == "─" or test[end - 1].isspace()):
+        end -= 1
+    return test[:end]
+
+
+def jest_failure(text: str) -> str | None:
+    """Name of the failed test in a line of Jest, or None."""
+    found = JEST_FAILURE.match(text)
+    return found["test"] if found else None
 
 
 def one_line(text: str, limit: int = 160) -> str:
@@ -116,11 +151,11 @@ def collect(kind: str, log: str) -> dict:
                     part["seconds"] += float(result["time"]) * SECONDS[result["unit"]]
                 # The failed tests are listed under the line "N failed".
                 listing.add(name) if outcome == "failed" else listing.discard(name)
-            elif name in listing and (test := PLAYWRIGHT_FAILURE.match(text)):
-                failed(name, test["test"])
+            elif name in listing and (test := playwright_failure(text)):
+                failed(name, test)
             continue
         if totals := TOTALS.match(text):
-            for number, outcome in COUNT.findall(totals["counts"]):
+            for number, outcome in COUNT.findall(text[totals.end():]):
                 part = module(name)
                 part["tests"] += int(number)
                 part["failed"] += int(number) if outcome == "failed" else 0
@@ -131,8 +166,8 @@ def collect(kind: str, log: str) -> dict:
             statements, branches, functions, lines = (float(value) for value in row.groups())
             coverage[name] = {"module": name, "lines": lines, "branches": branches,
                               "functions": functions, "statements": statements}
-        elif test := VITEST_FAILURE.match(text) or JEST_FAILURE.match(text):
-            failed(name, test["test"])
+        elif test := vitest_failure(text) or jest_failure(text):
+            failed(name, test)
     for name in cached & modules.keys():
         modules[name]["cached"] = True
     return {"kind": kind, "modules": list(modules.values()), "failures": failures,

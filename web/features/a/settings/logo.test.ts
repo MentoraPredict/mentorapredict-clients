@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MAX_BYTES } from '../identity/imageFile'
 import { readLogo } from './logo'
 
@@ -12,6 +12,14 @@ describe('the logo that a person chooses', () => {
   it('must be a PNG, a JPG or a WebP', async () => {
     expect(await readLogo(file('image/svg+xml'))).toEqual({ ok: false, failure: 'type' })
     expect(await readLogo(file(''))).toEqual({ ok: false, failure: 'type' })
+  })
+
+  it('says that it could not be read when the browser fails to read it', async () => {
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) {
+      this.onerror?.(new ProgressEvent('error') as ProgressEvent<FileReader>)
+    })
+    expect(await readLogo(file('image/png'))).toEqual({ ok: false, failure: 'read' })
+    read.mockRestore()
   })
 
   it('must not be too big', async () => {
