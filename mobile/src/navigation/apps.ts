@@ -34,6 +34,8 @@ export const appPages = (app: Section): readonly AppPage[] =>
 
 export type Destination =
   | { kind: 'page'; app: Section; page: AppPage }
+  /** A detail screen of a root page, with the identifier of the address. */
+  | { kind: 'detail'; app: Section; page: AppPage; id: string }
   /** The address exists, but not for this role or not on a phone. */
   | { kind: 'forbidden' }
   | { kind: 'unknown' }
@@ -46,8 +48,13 @@ export function resolveDestination(
   const [first = '', second = '', ...rest] = segments
   const app = first === accountApp.path ? accountApp : appsOfRole(role, activeModules).find((section) => section.path === first)
   if (!app) return { kind: SECTIONS.some((section) => section.path === first) ? 'forbidden' : 'unknown' }
-  const page = appPages(app).find((candidate) => candidate.path === second)
-  return page && rest.length === 0 ? { kind: 'page', app, page } : { kind: 'unknown' }
+  const pages = appPages(app)
+  const page = pages.find((candidate) => candidate.path === second)
+  if (page && rest.length === 0) return { kind: 'page', app, page }
+  const root = pages.find((candidate) => candidate.path === '')
+  return !page && second && rest.length === 0 && root?.detail
+    ? { kind: 'detail', app, page: root, id: second }
+    : { kind: 'unknown' }
 }
 
 export const pageHref = (app: Section, page: AppPage) => (page.path ? `/${app.path}/${page.path}` : `/${app.path}`)

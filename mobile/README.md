@@ -138,17 +138,44 @@ not list them yet.
 | Audit alerts | `/auditoria/alertas` | MPC-736 | `GET /v1/anomaly-alerts` |
 | Breaches and what they reached | `/auditoria/brechas` | MPC-736 | `GET /v1/breaches`, `GET /v1/breaches/{breachId}` |
 | Audit records | `/auditoria/registros` | MPC-736 | `GET /v1/audit-records` |
+| Classrooms (consultation) | `/aulas` | MPC-427 | `GET /v1/aulas` |
+| Classroom detail, members and announcements (consultation) | `/aulas/{aulaId}` | MPC-427 | `GET /v1/aulas/{aulaId}`, `GET /v1/aulas/{aulaId}/miembros`, `GET /v1/aulas/{aulaId}/anuncios` |
+| Attendance (consultation) | `/asistencia` | MPC-427 | `GET /v1/asistencias`, `GET /v1/paralelos/{aulaId}/asistencias`, `GET /v1/pases-de-lista/{paseId}` |
 
 The names of who did something come from `GET /v1/users`; without it the screens show the start of the
 identifier. The emergency access is not offered on the phone.
 
-The applications of teachers, students and families say "Próximamente": their screens belong to
-modules B and C.
+### Classrooms and attendance on a phone (MPC-427)
+
+`/aulas` and `/asistencia` are read-only. They consume the same AUL facade and OpenAPI contract as the
+web and never call ATT or the internal services. The session and its token come from the Module A shell;
+there is no separate sign-in or token store. The service remains the authority on what each role and
+relationship may see.
+
+- **Student:** sees the classrooms where they are enrolled and can open one by a shared link when the
+  list is not available. Opens the classroom detail with its data, announcements and members. Consults
+  their own attendance in a date range (last 30 days by default), with summary and pagination.
+- **Teacher:** lists the classrooms of the institution, filters them by school year, and opens a
+  classroom with its details, announcements and members. In attendance, chooses an active classroom and
+  a date to consult the saved roll call: session state, times in `America/Guayaquil`, summary and each
+  student's saved state. When no roll call exists for that date, the screen says so.
+- **Representative:** sees an honest notice that representative attendance consultation is not
+  published by the service yet.
+- **Not on the phone:** creating or closing classrooms, enrolling or withdrawing students, publishing
+  announcements, writing or correcting roll call, offline writes, push notifications and app-store
+  distribution. Those remain on the web or outside this task.
+
+With `EXPO_PUBLIC_DEMO=true`, the in-memory demonstration also includes invented classrooms, members,
+announcements and attendance.
+
+Applications of modules B and C without a screen yet say "Próximamente".
 
 ## Distribution
 
 The Android application is delivered as an APK built with Gradle in GitHub Actions
 ([`mobile-apk.yml`](../.github/workflows/mobile-apk.yml); ADR-0040, proposed; DOC-A-INF-07).
+The Expo project has no EAS build profile: the existing Gradle workflow is the build profile of the
+mobile application and is kept compatible with this task.
 
 The APK is built only for `arm64-v8a` (64-bit ARM), which shortens the build: **it does not
 install on 32-bit phones**.

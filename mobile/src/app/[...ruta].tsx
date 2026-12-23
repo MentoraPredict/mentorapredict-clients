@@ -13,6 +13,9 @@ export default function ApplicationRoute() {
 
   const destination = resolveDestination([ruta].flat(), session.role, activeModules)
   if (destination.kind === 'page') return <AppScreen app={destination.app} page={destination.page} />
+  if (destination.kind === 'detail') {
+    return <AppScreen app={destination.app} page={destination.page} detailId={destination.id} />
+  }
   return (
     <Shell screenKey={destination.kind}>
       <Unavailable kind={destination.kind} />

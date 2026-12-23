@@ -11,6 +11,8 @@ export interface AppPage {
   icon: LucideIcon
   /** Without it the "coming soon" screen is shown. */
   screen?: ComponentType
+  /** A detail screen for `/app/<id>`, opened from the root page of the application. */
+  detail?: ComponentType<{ id: string }>
   /** A screen that does not work yet. */
   preview?: boolean
 }
