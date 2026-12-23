@@ -81,6 +81,8 @@ export function PasswordSignInForm({ method, focus, submit }: PasswordSignInForm
     setAsked(true)
     setFailure(null)
     if (!ready()) return
+    // The password is cleared while the request runs: that is not a missing field.
+    setAsked(false)
     setBusy(true)
     const submitted = temporary ?? password
     setPassword('')
