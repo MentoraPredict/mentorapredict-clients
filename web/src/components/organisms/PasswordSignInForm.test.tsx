@@ -31,4 +31,13 @@ describe('temporary password', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveValue('')
   })
 
+  it('does not ask for the password while the request runs', () => {
+    const submit = vi.fn().mockReturnValue(new Promise(() => {}))
+    render(<PasswordSignInForm method={{ id: 'local', kind: 'LOCAL', name: 'Cuenta local' }} focus={false} submit={submit} />)
+    fireEvent.change(screen.getByLabelText('Usuario'), { target: { value: 'maria' } })
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'temporal' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
+    expect(submit).toHaveBeenCalled()
+    expect(screen.queryByText('Escriba su contraseña.')).not.toBeInTheDocument()
+  })
 })

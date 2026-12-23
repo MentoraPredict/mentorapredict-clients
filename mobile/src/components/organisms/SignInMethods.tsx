@@ -135,6 +135,8 @@ function PasswordForm({ method, focus, submit }: { method: LoginMethod; focus: b
     setAsked(true)
     setFailure(null)
     if (!ready()) return
+    // The password is cleared while the request runs: that is not a missing field.
+    setAsked(false)
     setBusy(true)
     const submitted = temporary ?? secret
     setSecret('')
