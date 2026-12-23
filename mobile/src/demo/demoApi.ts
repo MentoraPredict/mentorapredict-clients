@@ -1,4 +1,5 @@
 import { createAuditDemo } from '@mentorapredict/core/audit/demo'
+import { createClassroomDemo } from '@mentorapredict/core/classroom/demo'
 import { createIdentityDemo } from '@mentorapredict/core/identity/demo'
 import { createTenantDemo } from '@mentorapredict/core/tenant/demo'
 
@@ -36,13 +37,14 @@ function ofAccount(method: string, path: string): Response | null {
 export function createDemoFetch(delayMs = 500): typeof fetch {
   const tenant = createTenantDemo()
   const audit = createAuditDemo()
+  const classroom = createClassroomDemo()
   const identity = createIdentityDemo()
   return async (input, init) => {
     await new Promise((done) => setTimeout(done, delayMs))
     const path = String(input).replace(/^.*?\/v1\//, '/v1/')
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
-    const invented = tenant(method, path, body) ?? audit(method, path, body)
+    const invented = tenant(method, path, body) ?? audit(method, path, body) ?? classroom(method, path, body)
     if (invented) return answer(invented.status, invented.body)
     const own = ofUser(method, path) ?? ofAccount(method, path)
     if (own) return own

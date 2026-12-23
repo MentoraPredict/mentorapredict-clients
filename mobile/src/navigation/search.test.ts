@@ -10,8 +10,9 @@ describe('search of options', () => {
 
   it('only finds what the role has', () => {
     expect(addresses('DOC', 'sesiones')).not.toContain('/usuarios/sesiones')
+    expect(addresses('DOC', 'asistencia')).toContain('/asistencia')
     // An application without screens is not offered.
-    expect(addresses('DOC', 'asistencia')).toEqual([])
+    expect(addresses('DOC', 'calificaciones')).toEqual([])
   })
 
   it('always finds the own account', () => {

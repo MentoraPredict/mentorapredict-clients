@@ -33,4 +33,13 @@ describe('applications on a phone', () => {
   it('gives every role its own account', () => {
     expect(resolveDestination(['perfil', 'correo'], 'EST').kind).toBe('page')
   })
+
+  it('opens the detail of a classroom from its identifier', () => {
+    const id = '11111111-1111-4111-8111-111111111111'
+    expect(resolveDestination(['aulas'], 'DOC').kind).toBe('page')
+    expect(resolveDestination(['aulas', id], 'DOC')).toMatchObject({ kind: 'detail', id })
+    expect(resolveDestination(['aulas', id, 'extra'], 'DOC').kind).toBe('unknown')
+    expect(resolveDestination(['aulas', id], 'ADM').kind).toBe('forbidden')
+    expect(resolveDestination(['asistencia', id], 'DOC').kind).toBe('unknown')
+  })
 })
