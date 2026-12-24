@@ -1,5 +1,5 @@
 import { Users } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult, Failure } from '@/api/client'
 import { Badge } from '@/components/atoms/Badge'
@@ -141,6 +141,14 @@ export function MiembrosAula({ aula, miembros, canManage, onEnrolled, onWithdraw
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<ApiResult<MiembroAula> | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const withdrawTrigger = useRef<HTMLButtonElement | null>(null)
+  const restoreFocus = useRef(false)
+
+  useEffect(() => {
+    if (withdrawing || !restoreFocus.current) return
+    restoreFocus.current = false
+    withdrawTrigger.current?.focus()
+  }, [withdrawing])
 
   const withdraw = async () => {
     if (!withdrawing || busy) return
@@ -169,7 +177,7 @@ export function MiembrosAula({ aula, miembros, canManage, onEnrolled, onWithdraw
           <p>{notice}</p>
         </Alert>
       )}
-      {withdrawing && (
+      {withdrawing && !closed && (
         <Alert tone="warning" focus title={`Confirme el retiro de “${memberName(withdrawing.nombreVisible)}”`}>
           <p>El estudiante dejará de aparecer en la lista activa del aula.</p>
           {result && !result.ok && (
@@ -179,7 +187,15 @@ export function MiembrosAula({ aula, miembros, canManage, onEnrolled, onWithdraw
             <Button variant="danger" busy={busy} onClick={() => void withdraw()}>
               {busy ? 'Retirando…' : 'Retirar estudiante'}
             </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => setWithdrawing(null)}>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                restoreFocus.current = true
+                setResult(null)
+                setWithdrawing(null)
+              }}
+            >
               Cancelar
             </Button>
           </div>
@@ -207,10 +223,14 @@ export function MiembrosAula({ aula, miembros, canManage, onEnrolled, onWithdraw
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge>{miembro.rol === 'ESTUDIANTE' ? 'Estudiante' : 'Docente'}</Badge>
-                    {canManage && !closed && (
+                    {miembro.estado === 'RETIRADO' && <Badge>Retirado</Badge>}
+                    {canManage && !closed && miembro.estado === 'ACTIVO' && (
                       <Button
                         variant="secondary"
-                        onClick={() => {
+                        aria-label={`Retirar a ${memberName(miembro.nombreVisible)}`}
+                        onClick={(event) => {
+                          restoreFocus.current = false
+                          withdrawTrigger.current = event.currentTarget
                           setResult(null)
                           setNotice(null)
                           setWithdrawing(miembro)
