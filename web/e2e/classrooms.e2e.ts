@@ -28,6 +28,14 @@ const MEMBER = {
   retiradoEn: null,
 }
 
+const RETIRED = {
+  ...MEMBER,
+  usuarioId: '88888888-8888-4888-8888-888888888888',
+  nombreVisible: 'Luis Andrade',
+  estado: 'RETIRADO',
+  retiradoEn: '2026-05-01T12:00:00Z',
+}
+
 const ANUNCIO = {
   id: '99999999-9999-4999-8999-999999999999',
   aulaId: AULA.id,
@@ -57,13 +65,15 @@ async function simulateClassrooms(page: Page) {
       : route.fulfill({ json: [ANUNCIO] }),
   )
   await page.route(`**/api/v1/aulas/${AULA.id}/miembros`, (route) =>
-    route.fulfill({ json: [MEMBER] }),
+    route.fulfill({ json: [MEMBER, RETIRED] }),
   )
   await page.route(`**/api/v1/aulas/${AULA.id}`, (route) => route.fulfill({ json: AULA }))
   await page.route('**/api/v1/aulas', (route) => route.fulfill({ json: [AULA] }))
 }
 
 test('a teacher reads the classroom, its members and its announcements', async ({ page }) => {
+  // Four axe scans (list, detail and the two acceptance widths) on a slow machine.
+  test.setTimeout(90_000)
   await simulateClassrooms(page)
   await signIn(page, ['DOC'])
   await page.goto('/classrooms')
@@ -77,6 +87,10 @@ test('a teacher reads the classroom, its members and its announcements', async (
 
   await expect(page.getByRole('heading', { name: AULA.nombre, level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Ana Pérez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retirar a Ana Pérez' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Luis Andrade' })).toBeVisible()
+  await expect(page.getByText('Retirado')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retirar a Luis Andrade' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: ANUNCIO.titulo })).toBeVisible()
   await expect(page.getByText('Fijado')).toBeVisible()
   await expectNoSideScroll(page)

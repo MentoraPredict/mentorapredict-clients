@@ -133,7 +133,11 @@ one. The current `classroom-service` still answers `403` when a student lists cl
 screen explains that gap and lets the student open a classroom by the identifier of its link
 instead of inventing a list. Creating a classroom and publishing an announcement send their
 `Idempotency-Key`, kept across a retry so the service returns the first record instead of a
-duplicate. Pinned announcements appear first and the screen keeps that order.
+duplicate. Pinned announcements appear first and the screen keeps that order. Members that the
+service returns as retired stay visible with a `Retirado` badge and offer no withdrawal action,
+each withdrawal button names its student for screen readers, and cancelling a close or withdrawal
+confirmation returns the focus to the button that opened it. Creating a classroom of another school
+year while a year filter is active clears the filter, so the new classroom is visible at once.
 
 A teacher chooses one of their active classrooms and a class date, marks each student with a radio
 group and saves once. The request reuses a client record identifier per classroom, date and student

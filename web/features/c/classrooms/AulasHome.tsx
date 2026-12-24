@@ -18,22 +18,18 @@ import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { isSchoolYear } from './validation'
 
-function YearFilter({ onFilter }: { onFilter: (year: number | undefined) => void }) {
-  const [value, setValue] = useState('')
-  const [error, setError] = useState<string>()
+interface YearFilterProps {
+  value: string
+  error: string | undefined
+  onChange: (value: string) => void
+  onFilter: () => void
+  onShowAll: () => void
+}
 
+function YearFilter({ value, error, onChange, onFilter, onShowAll }: YearFilterProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!value.trim()) {
-      setError(undefined)
-      return onFilter(undefined)
-    }
-    if (!isSchoolYear(value)) {
-      setError('Escriba un año entre 2000 y 2100.')
-      return
-    }
-    setError(undefined)
-    onFilter(Number(value))
+    onFilter()
   }
 
   return (
@@ -49,22 +45,14 @@ function YearFilter({ onFilter }: { onFilter: (year: number | undefined) => void
             min={2000}
             max={2100}
             value={value}
-            onChange={(event) => setValue(event.target.value)}
+            onChange={(event) => onChange(event.target.value)}
           />
         </div>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" variant="secondary">
             Filtrar
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => {
-              setValue('')
-              setError(undefined)
-              onFilter(undefined)
-            }}
-          >
+          <Button type="button" variant="secondary" onClick={onShowAll}>
             Ver todos
           </Button>
         </div>
@@ -77,12 +65,40 @@ function DocenteAulas() {
   usePageTitle('Mis aulas')
   const api = useApi()
   const [year, setYear] = useState<number>()
+  const [filterValue, setFilterValue] = useState('')
+  const [filterError, setFilterError] = useState<string>()
   const [created, setCreated] = useState<Aula | null>(null)
   const load = useCallback(() => listarAulas(api, year), [api, year])
   const { result, reload } = useQuery(load)
 
+  const showAll = () => {
+    setFilterValue('')
+    setFilterError(undefined)
+    setYear(undefined)
+  }
+
+  const filter = () => {
+    const clean = filterValue.trim()
+    if (!clean) {
+      setFilterError(undefined)
+      setYear(undefined)
+      return
+    }
+    if (!isSchoolYear(clean)) {
+      setFilterError('Escriba un año entre 2000 y 2100.')
+      return
+    }
+    setFilterError(undefined)
+    setYear(Number(clean))
+  }
+
   const onCreated = (aula: Aula) => {
     setCreated(aula)
+    // A classroom of another school year would stay hidden behind the active filter.
+    if (year !== undefined && year !== aula.anioLectivo) {
+      showAll()
+      return
+    }
     reload()
   }
 
@@ -92,7 +108,16 @@ function DocenteAulas() {
         title="Mis aulas"
         lead="Cree y administre las aulas de sus asignaturas, sus estudiantes y su cierre."
       />
-      <YearFilter onFilter={setYear} />
+      <YearFilter
+        value={filterValue}
+        error={filterError}
+        onChange={(value) => {
+          setFilterValue(value)
+          if (filterError) setFilterError(undefined)
+        }}
+        onFilter={filter}
+        onShowAll={showAll}
+      />
       {created && (
         <Alert tone="success" focus title={`Aula “${created.nombre}” creada`}>
           <p>

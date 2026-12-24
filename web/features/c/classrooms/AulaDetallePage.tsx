@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useApi } from '@/api/apiContext'
 import type { ApiResult, Failure } from '@/api/client'
@@ -87,6 +87,14 @@ function CloseClassroom({ aula, onClosed }: { aula: Aula; onClosed: (aula: Aula)
   const [confirming, setConfirming] = useState(false)
   const [closing, setClosing] = useState(false)
   const [result, setResult] = useState<ApiResult<Aula> | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const restoreFocus = useRef(false)
+
+  useEffect(() => {
+    if (confirming || !restoreFocus.current) return
+    restoreFocus.current = false
+    triggerRef.current?.focus()
+  }, [confirming])
 
   const close = async () => {
     if (closing) return
@@ -96,6 +104,7 @@ function CloseClassroom({ aula, onClosed }: { aula: Aula; onClosed: (aula: Aula)
     setClosing(false)
     setResult(answer)
     if (!answer.ok) return
+    restoreFocus.current = false
     setConfirming(false)
     onClosed(answer.data)
   }
@@ -121,13 +130,27 @@ function CloseClassroom({ aula, onClosed }: { aula: Aula; onClosed: (aula: Aula)
             <Button variant="danger" busy={closing} onClick={() => void close()}>
               {closing ? 'Cerrando…' : 'Cerrar aula'}
             </Button>
-            <Button variant="secondary" disabled={closing} onClick={() => setConfirming(false)}>
+            <Button
+              variant="secondary"
+              disabled={closing}
+              onClick={() => {
+                restoreFocus.current = true
+                setConfirming(false)
+              }}
+            >
               Cancelar
             </Button>
           </div>
         </Alert>
       ) : (
-        <Button variant="danger" onClick={() => setConfirming(true)}>
+        <Button
+          ref={triggerRef}
+          variant="danger"
+          onClick={() => {
+            restoreFocus.current = false
+            setConfirming(true)
+          }}
+        >
           Cerrar aula
         </Button>
       )}

@@ -1,10 +1,11 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { buttonStyles, type ButtonVariant } from './buttonStyles'
 import { Spinner } from './Spinner'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   busy?: boolean
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({
@@ -14,10 +15,12 @@ export function Button({
   disabled,
   children,
   type = 'button',
+  ref,
   ...props
 }: ButtonProps) {
   return (
     <button
+      ref={ref}
       type={type}
       className={buttonStyles(variant, className)}
       disabled={disabled || busy}

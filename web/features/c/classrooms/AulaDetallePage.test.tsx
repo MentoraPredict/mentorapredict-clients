@@ -1,4 +1,4 @@
-﻿import { screen, within } from '@testing-library/react'
+﻿import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { createFakeApi } from '@/test/fakeApi'
@@ -99,8 +99,37 @@ describe('classroom detail', () => {
 
     expect(await screen.findByText('Aula cerrada')).toBeInTheDocument()
     expect(screen.queryByLabelText('Identificador del estudiante')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Retirar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Retirar/ })).not.toBeInTheDocument()
     expect(fake.fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+  })
+
+  it('returns the focus to the close button when the confirmation is cancelled', async () => {
+    await open()
+    const trigger = screen.getByRole('button', { name: 'Cerrar aula' })
+
+    await userEvent.click(trigger)
+    const confirmation = await screen.findByRole('alert')
+    await userEvent.click(within(confirmation).getByRole('button', { name: 'Cancelar' }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cerrar aula' })).toHaveFocus(),
+    )
+  })
+
+  it('shows a withdrawn member as retired and does not offer to withdraw them again', async () => {
+    const retired: MiembroAula = {
+      ...MEMBER,
+      usuarioId: 'abababab-abab-4bab-8bab-abababababab',
+      nombreVisible: 'Luis Andrade',
+      estado: 'RETIRADO',
+      retiradoEn: '2026-05-01T12:00:00Z',
+    }
+    await open({ [MEMBERS_ROUTE]: { status: 200, body: [MEMBER, retired] } })
+
+    expect(screen.getByRole('heading', { name: 'Luis Andrade' })).toBeInTheDocument()
+    expect(screen.getByText('Retirado')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Retirar a ${MEMBER_NAME}` })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retirar a Luis Andrade' })).not.toBeInTheDocument()
   })
 
   it('enrolls a student and adds the returned membership to the list', async () => {
@@ -132,7 +161,7 @@ describe('classroom detail', () => {
       [`DELETE /v1/aulas/${AULA.id}/miembros/${MEMBER.usuarioId}`]: { status: 200, body: withdrawn },
     })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Retirar' }))
+    await userEvent.click(screen.getByRole('button', { name: `Retirar a ${MEMBER_NAME}` }))
     const confirmation = await screen.findByRole('alert')
     expect(confirmation).toHaveTextContent(`Confirme el retiro de “${MEMBER_NAME}”`)
 
@@ -142,6 +171,18 @@ describe('classroom detail', () => {
     expect(screen.queryByRole('heading', { name: MEMBER_NAME })).not.toBeInTheDocument()
     expect(screen.getByText('Aún no hay estudiantes matriculados.')).toBeInTheDocument()
     expect(fake.fetcher).toHaveBeenCalledTimes(4)
+  })
+
+  it('returns the focus to the student button when the withdrawal is cancelled', async () => {
+    const fake = await open()
+    const trigger = screen.getByRole('button', { name: `Retirar a ${MEMBER_NAME}` })
+
+    await userEvent.click(trigger)
+    const confirmation = await screen.findByRole('alert')
+    await userEvent.click(within(confirmation).getByRole('button', { name: 'Cancelar' }))
+
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(fake.fetcher.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(0)
   })
 
   it('explains the closed classroom rejection when the change races with the closing', async () => {
@@ -160,7 +201,7 @@ describe('classroom detail', () => {
     expect(screen.getByText('El aula está cerrada')).toBeInTheDocument()
     expect(screen.getByText('Aula cerrada')).toBeInTheDocument()
     expect(screen.queryByLabelText('Identificador del estudiante')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Retirar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Retirar/ })).not.toBeInTheDocument()
   })
 
   it('reports a classroom that the institution does not have', async () => {

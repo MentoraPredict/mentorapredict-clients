@@ -86,6 +86,28 @@ describe('classroom list', () => {
     expect(await screen.findByRole('heading', { name: AULA_B.nombre })).toBeInTheDocument()
   })
 
+  it('shows a new classroom of another year when a filter is active', async () => {
+    const fake = createFakeApi({
+      [LIST]: { status: 200, body: [NEW_AULA, AULA_A] },
+      [`${LIST}?anioLectivo=2025`]: { status: 200, body: [AULA_B] },
+      [CREATE]: { status: 201, body: NEW_AULA },
+    })
+    await openAulas(fake)
+    await screen.findByRole('heading', { name: AULA_A.nombre })
+
+    await userEvent.type(screen.getByLabelText('Filtrar por año lectivo'), '2025')
+    await userEvent.click(screen.getByRole('button', { name: 'Filtrar' }))
+    await screen.findByRole('heading', { name: 'Aulas del año 2025' })
+
+    await fillCreateForm()
+    await submitCreate()
+
+    expect(await screen.findByText(`Aula “${NEW_AULA.nombre}” creada`)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Todas las aulas' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: NEW_AULA.nombre })).toBeInTheDocument()
+    expect(screen.getByLabelText('Filtrar por año lectivo')).toHaveValue(null)
+  }, 45_000)
+
   it('shows an empty state that does not pretend there are classrooms', async () => {
     const fake = createFakeApi({ [LIST]: { status: 200, body: [] } })
     await openAulas(fake)
