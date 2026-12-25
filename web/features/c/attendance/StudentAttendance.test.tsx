@@ -123,7 +123,9 @@ describe('student attendance', () => {
       ],
     })
 
-    expect(await screen.findByText('No se pudo cargar su asistencia')).toBeInTheDocument()
+    expect(await screen.findByText('Información no cargada')).toBeInTheDocument()
+    expect(screen.getByText('No se pudo cargar su asistencia. Revise su conexión y vuelva a intentar.')).toBeInTheDocument()
+    expect(screen.queryByText(/503/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
 
     expect(await screen.findByText('Atraso')).toBeInTheDocument()

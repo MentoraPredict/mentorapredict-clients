@@ -279,13 +279,27 @@ describe('student classrooms', () => {
     expect(fake.fetcher.mock.calls.filter(([, init]) => init?.method === 'GET')).toHaveLength(1)
   })
 
+  it('explains a missing endpoint as a module that is not available yet', async () => {
+    const fake = createFakeApi({ [LIST]: { status: 404 } })
+    await openAulas(fake)
+
+    expect(await screen.findByText('Módulo no disponible')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'La información del módulo de aulas todavía no está publicada por el servicio. Intente más tarde o consulte con la institución.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/404/)).not.toBeInTheDocument()
+  })
+
   it('offers a retry when the list cannot be loaded', async () => {
     const fake = createFakeApi({
       [LIST]: [{ status: 503 }, { status: 200, body: [AULA_A] }],
     })
     await openAulas(fake, ['EST'])
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByText('Información no cargada')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
 
     expect(await screen.findByRole('heading', { name: AULA_A.nombre })).toBeInTheDocument()
   })

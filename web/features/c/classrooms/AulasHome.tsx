@@ -16,6 +16,7 @@ import { CrearAulaForm } from './CrearAulaForm'
 import { EstudianteAulas } from './EstudianteAulas'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
+import { moduleFailureTexts } from '../failures'
 import { isSchoolYear } from './validation'
 
 interface YearFilterProps {
@@ -126,7 +127,9 @@ function DocenteAulas() {
         </Alert>
       )}
       {!result && <LoadingBlock label="Cargando las aulas…" />}
-      {result && !result.ok && <FailureNotice failure={result.failure} onRetry={reload} />}
+      {result && !result.ok && (
+        <FailureNotice failure={result.failure} {...moduleFailureTexts(result.failure)} onRetry={reload} />
+      )}
       {result?.ok && (
         <section aria-labelledby="aulas-title" className="flex flex-col gap-3">
           <h2 id="aulas-title" className="text-xl font-bold">

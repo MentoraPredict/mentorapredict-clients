@@ -17,6 +17,7 @@ import { AnunciosAula } from './AnunciosAula'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { formatDate } from './format'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
+import { moduleActionFailureTexts, moduleFailureTexts } from '../failures'
 import { MiembrosAula } from './MiembrosAula'
 import { isUuid } from './validation'
 
@@ -40,7 +41,7 @@ function closeFailureTexts(failure: Failure) {
         body: 'Puede reintentar: cerrar un aula ya cerrada devuelve el mismo resultado.',
       }
     default:
-      return {}
+      return moduleActionFailureTexts(failure)
   }
 }
 
@@ -251,10 +252,12 @@ export function AulaDetallePage() {
       {result && !result.ok && (
         <FailureNotice
           failure={result.failure}
-          {...(result.failure === 'not-found' && {
-            title: 'Aula no encontrada',
-            body: 'Su institución no tiene esta aula o usted no tiene acceso.',
-          })}
+          {...(result.failure === 'not-found'
+            ? {
+                title: 'Aula no encontrada',
+                body: 'Su institución no tiene esta aula o usted no tiene acceso.',
+              }
+            : moduleFailureTexts(result.failure))}
           onRetry={reload}
         />
       )}

@@ -8,6 +8,7 @@ import { usePageTitle } from '@/pages/usePageTitle'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { listarAulas, type Aula } from '../classrooms/api'
+import { moduleFailureTexts } from '../failures'
 import { RollCallPanel } from './RollCallPanel'
 
 interface ClassroomsProps {
@@ -64,6 +65,7 @@ export function TeacherAttendance() {
         .sort((left, right) => left.nombre.localeCompare(right.nombre, 'es'))
     : []
   const selected = aulas.find((aula) => aula.id === aulaId) ?? null
+  const failureTexts = result && !result.ok ? moduleFailureTexts(result.failure) : {}
 
   return (
     <>
@@ -75,8 +77,11 @@ export function TeacherAttendance() {
       {result && !result.ok && (
         <FailureNotice
           failure={result.failure}
-          title="No se pudieron cargar sus aulas"
-          body="Revise su conexión y vuelva a intentar. Sin la lista de aulas no se puede elegir dónde pasar lista."
+          title={failureTexts.title ?? 'No se pudieron cargar sus aulas'}
+          body={
+            failureTexts.body ??
+            'Revise su conexión y vuelva a intentar. Sin la lista de aulas no se puede elegir dónde pasar lista.'
+          }
           onRetry={reload}
         />
       )}

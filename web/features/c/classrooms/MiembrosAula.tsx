@@ -12,6 +12,7 @@ import { useToast } from '@/components/molecules/Toast'
 import { matricularEstudiante, retirarEstudiante, type Aula, type MiembroAula } from './api'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { formatDate, memberName } from './format'
+import { moduleActionFailureTexts } from '../failures'
 import { isUuid } from './validation'
 
 function memberFailureTexts(failure: Failure) {
@@ -36,7 +37,7 @@ function memberFailureTexts(failure: Failure) {
         body: 'Puede reintentar: matricular o retirar dos veces al mismo estudiante no lo duplica.',
       }
     default:
-      return {}
+      return moduleActionFailureTexts(failure)
   }
 }
 

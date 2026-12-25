@@ -15,6 +15,7 @@ import { listarAnuncios, publicarAnuncio, type Anuncio, type Aula } from './api'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { formatDateTime } from './format'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
+import { moduleActionFailureTexts, moduleFailureTexts } from '../failures'
 
 const TITLE_MAX = 200
 const CONTENT_MAX = 10_000
@@ -46,7 +47,7 @@ function publishFailureTexts(failure: Failure) {
         body: 'Puede reintentar: el mismo reintento devuelve el anuncio publicado y no lo duplica.',
       }
     default:
-      return {}
+      return moduleActionFailureTexts(failure)
   }
 }
 
@@ -265,7 +266,9 @@ export function AnunciosAula({ aula, canManage }: AnunciosAulaProps) {
         </Alert>
       )}
       {!result && <LoadingBlock label="Cargando los anuncios…" />}
-      {result && !result.ok && <FailureNotice failure={result.failure} onRetry={reload} />}
+      {result && !result.ok && (
+        <FailureNotice failure={result.failure} {...moduleFailureTexts(result.failure)} onRetry={reload} />
+      )}
       {items && <Announcements items={items} canManage={canManage} />}
     </section>
   )
