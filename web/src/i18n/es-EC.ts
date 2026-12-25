@@ -3,6 +3,11 @@ export const messages = {
   appName: 'MentoraPredict',
   skipToContent: 'Saltar al contenido',
   offline: 'Sin conexión. Algunas acciones no estarán disponibles hasta que vuelva la red.',
+  offlineSession: {
+    title: 'Sin conexión',
+    body: 'No pudimos verificar su sesión porque este equipo no tiene conexión. Revise la red y vuelva a intentar.',
+    action: 'Reintentar',
+  },
   signIn: {
     title: 'Portal de gestión escolar',
     panel: {

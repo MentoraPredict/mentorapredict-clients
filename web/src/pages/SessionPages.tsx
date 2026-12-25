@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Clock, Settings, ShieldAlert } from 'lucide-react'
+import { CircleAlert, CircleCheck, Clock, Settings, ShieldAlert, WifiOff } from 'lucide-react'
 import { useAuth } from '@/auth/authContext'
 import { SIGN_IN_PATH } from '@/auth/signInPath'
 import { Button } from '@/components/atoms/Button'
@@ -47,6 +47,21 @@ export function SignInErrorPage() {
         <a href={`${basePath}${SIGN_IN_PATH}`} className={buttonStyles('primary', 'w-full')}>
           {action}
         </a>
+      </StateMessage>
+    </CenteredTemplate>
+  )
+}
+
+/** The installed application opens offline: it says why it cannot check the session instead of failing. */
+export function OfflineSessionPage() {
+  const { title, body, action } = messages.offlineSession
+  usePageTitle(title)
+  return (
+    <CenteredTemplate>
+      <StateMessage icon={WifiOff} tone="warning" title={title} body={body}>
+        <Button className="w-full" onClick={() => window.location.reload()}>
+          {action}
+        </Button>
       </StateMessage>
     </CenteredTemplate>
   )

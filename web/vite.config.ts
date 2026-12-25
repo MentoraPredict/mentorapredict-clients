@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
@@ -53,7 +54,24 @@ export default defineConfig(({ mode }) => {
   return {
     // A published build may live below the root of a site, as in QA behind API Gateway.
     base: process.env.WEB_BASE_PATH || '/',
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      // The manifest lives in public/ so its relative addresses work at any base path.
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: false,
+        manifest: false,
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
+          navigateFallback: 'index.html',
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+        },
+        devOptions: { enabled: false },
+      }),
+    ],
     // The .env files live at the repository root, next to .env.example.
     envDir: fromHere('..'),
     resolve: {

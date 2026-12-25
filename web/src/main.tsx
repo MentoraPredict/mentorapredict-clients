@@ -14,7 +14,12 @@ import { readConfig } from '@/config/env'
 import { createDemo } from '@/dev/demo'
 import { previewSignIn } from '@/dev/signInPreview'
 import { ConfigErrorPage } from '@/pages/SessionPages'
+import { initInstallPrompt } from '@/pwa/install'
+import { registerServiceWorker } from '@/pwa/register'
 import '@/styles/index.css'
+
+// Captured before React mounts: the browser can offer the install early.
+initInstallPrompt()
 
 const config = readConfig(import.meta.env, window.location.hostname)
 const { apiBaseUrl } = config
@@ -56,3 +61,5 @@ createRoot(document.getElementById('root')!).render(
     )}
   </StrictMode>,
 )
+
+registerServiceWorker()
