@@ -6,6 +6,7 @@ import { Card } from '@/components/atoms/Card'
 import { TextField } from '@/components/molecules/TextField'
 import { crearAula, type Aula, type CrearAulaRequest } from './api'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
+import { moduleActionFailureTexts } from '../failures'
 import { isSchoolYear, isUuid } from './validation'
 
 interface Errors {
@@ -39,7 +40,7 @@ function failureTexts(failure: Failure) {
         body: 'Puede reintentar con el mismo formulario: la clave de la solicitud evita crear un aula duplicada.',
       }
     default:
-      return {}
+      return moduleActionFailureTexts(failure)
   }
 }
 

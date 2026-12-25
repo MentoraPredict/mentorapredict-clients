@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { messages } from '@/i18n/es-EC'
 import { createFakeAuthClient, session } from '@/test/fakeAuthClient'
 import { renderApp } from '@/test/renderApp'
@@ -409,6 +409,31 @@ describe('session', () => {
     await userEvent.click(screen.getByRole('button', { name: /Abrir el menú de usuario/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(fake.client.signOut).toHaveBeenCalled()
+  })
+
+  it('explains that the session cannot be checked offline, and offers the sign-in error once the network returns', async () => {
+    const fake = createFakeAuthClient()
+    fake.client.canResume.mockReturnValue(true)
+    fake.client.resume.mockRejectedValue(new Error('offline'))
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    window.history.pushState({}, '', '/classrooms')
+
+    renderApp(fake, { path: '/classrooms' })
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Sin conexión' })).toBeInTheDocument())
+    expect(
+      screen.getByText('No pudimos verificar su sesión porque este equipo no tiene conexión. Revise la red y vuelva a intentar.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No pudimos iniciar su sesión' })).not.toBeInTheDocument()
+
+    online.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'No pudimos iniciar su sesión' })).toBeInTheDocument(),
+    )
   })
 
   it('shows the signed-out page', () => {

@@ -12,6 +12,7 @@ import { listarAulas, type Aula } from './api'
 import { AulaCard } from './AulaCard'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
+import { moduleFailureTexts } from '../failures'
 import { classroomIdFrom } from './validation'
 
 /** Opens a classroom whose link the teacher shared, for when the list is not available. */
@@ -98,7 +99,7 @@ export function EstudianteAulas() {
       />
       {!result && <LoadingBlock label="Cargando sus aulas…" />}
       {result && !result.ok && !forbidden && (
-        <FailureNotice failure={result.failure} onRetry={reload} />
+        <FailureNotice failure={result.failure} {...moduleFailureTexts(result.failure)} onRetry={reload} />
       )}
       {forbidden && (
         <Alert tone="info" title="La lista de sus aulas aún no está disponible">

@@ -6,11 +6,13 @@ import type { AppConfig } from '@/config/env'
 import {
   AccountWithoutAccessPage,
   LoadingSessionPage,
+  OfflineSessionPage,
   SessionExpiredPage,
   SignInErrorPage,
 } from '@/pages/SessionPages'
 import { SignInPage } from '@/pages/SignInPage'
 import { AppShell } from './AppShell'
+import { useOnline } from './useOnline'
 
 /**
  * Convenience guard: it only avoids showing what cannot be used. The server always authorizes
@@ -20,6 +22,7 @@ import { AppShell } from './AppShell'
 export function RequireAccess({ config, publicStart }: { config: AppConfig; publicStart?: ReactNode }) {
   const { state } = useAuth()
   const location = useLocation()
+  const online = useOnline()
   const here = location.pathname + location.search
 
   switch (state.status) {
@@ -31,7 +34,7 @@ export function RequireAccess({ config, publicStart }: { config: AppConfig; publ
     case 'expired':
       return <SessionExpiredPage returnTo={here} />
     case 'error':
-      return <SignInErrorPage />
+      return online ? <SignInErrorPage /> : <OfflineSessionPage />
     case 'authenticated': {
       const { claims } = state.session
       const access = resolveAccess(claims)

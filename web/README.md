@@ -151,6 +151,11 @@ keeps it read-only; it explains that closing is not available instead of calling
 route. A student reads only the records of their own `claims.sub`, with a cursor and a "Cargar más"
 button. A representative sees a notice because no AUL route lists their linked students.
 
+When a Module C service does not publish a route or cannot answer, the screens use the shared copy
+in `features/c/failures.ts` (and the attendance messages): **Módulo no disponible**, **Información
+no cargada** or **Información no guardada**. They never show a raw status code or an internal error;
+specific states such as a missing classroom or a denied session keep their own explanation.
+
 Start `classroom-service` on port 8090 and run the web development server. Vite forwards
 `/api/v1/aulas`, `/api/v1/paralelos`, `/api/v1/pases-de-lista` and `/api/v1/asistencias` to it; the
 rest of `/api` still goes to `identity-service`. The optional `CLASSROOM_PROXY_TARGET` variable
@@ -178,6 +183,21 @@ application is for Windows only. While developing (`pnpm dev`), a bar at the top
 published (invented addresses) and with none, or opens it from `/welcome?downloads=with` and `?downloads=without`; a build
 does not have that bar. The addresses end up in a public file: never write a secret
 there. Only `https` addresses are accepted (or `http` on `localhost`).
+## Installable web application and offline shell (MPC-428)
+
+The production build is an installable Progressive Web App. `web/public/manifest.webmanifest`
+defines the standalone window, theme and icons; `web/vite.config.ts` uses `vite-plugin-pwa` to
+generate `sw.js` with a Workbox precache of the compiled interface (no API responses are cached).
+`web/src/pwa/register.ts` registers it only in a production build outside the Electron shell, and
+`web/src/pwa/install.ts` together with `PwaInstallPrompt` shows the install invitation only when the
+browser fires `beforeinstallprompt`. The invitation appears on the public page and inside the
+application shell, never inside the desktop application.
+
+Without a connection the cached shell opens. If the saved session cannot be checked against
+`identity-service`, `RequireAccess` shows **Sin conexión** with **Reintentar** instead of a generic
+sign-in error; inside a signed-in session the existing offline banner stays visible. The full steps
+and uninstallation notes are in [`docs/installation.md`](../docs/installation.md).
+
 ## Structure
 
 ```text

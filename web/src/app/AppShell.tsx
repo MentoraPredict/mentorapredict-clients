@@ -6,6 +6,7 @@ import type { AccessClaims } from '@/auth/claims'
 import type { InstitutionRole } from '@/auth/roles'
 import { Skeleton } from '@/components/atoms/Skeleton'
 import { Breadcrumbs } from '@/components/molecules/Breadcrumbs'
+import { PwaInstallPrompt } from '@/components/molecules/PwaInstallPrompt'
 import { ToastProvider } from '@/components/molecules/Toast'
 import { AppHeader } from '@/components/organisms/AppHeader'
 import { BottomNav } from '@/components/organisms/BottomNav'
@@ -84,12 +85,15 @@ export function AppShell({ claims, roles, config }: AppShellProps) {
             />
           }
           banner={
-            !online && (
-              <p role="status" className="flex items-center gap-2 bg-ink px-4 py-2 text-sm text-white">
-                <WifiOff className="size-4 shrink-0" aria-hidden="true" />
-                {messages.offline}
-              </p>
-            )
+            <>
+              <PwaInstallPrompt className="mx-4 mt-4 sm:mx-6" />
+              {!online && (
+                <p role="status" className="flex items-center gap-2 bg-ink px-4 py-2 text-sm text-white">
+                  <WifiOff className="size-4 shrink-0" aria-hidden="true" />
+                  {messages.offline}
+                </p>
+              )}
+            </>
           }
           sideNav={app && <SideNav app={app} pages={appPages(app).filter((page) => !page.hidden)} help={help} collapsed={collapsed} onToggle={toggleCollapsed} />}
           bottomNav={app && <BottomNav key={app.id} app={app} pages={appPages(app).filter((page) => !page.hidden)} help={help} />}

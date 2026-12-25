@@ -10,6 +10,7 @@ import { TextField } from '@/components/molecules/TextField'
 import { FailureNotice } from '@/components/molecules/FailureNotice'
 import { LoadingBlock } from '@/components/molecules/LoadingBlock'
 import { listarMiembros, type Aula, type MiembroAula } from '../classrooms/api'
+import { moduleFailureTexts } from '../failures'
 import {
   listarAsistenciasDeAula,
   obtenerPaseDeLista,
@@ -172,11 +173,15 @@ function SaveNotices({ outcome, conflictNames, failure, onRetry }: SaveNoticesPr
 /** While there is nothing to show: it is loading or it could not be read. */
 function RollCallPending({ failure, onRetry }: { failure: Failure | null; onRetry: () => void }) {
   if (!failure) return <LoadingBlock label="Cargando el pase de lista…" />
+  const texts = moduleFailureTexts(failure)
   return (
     <FailureNotice
       failure={failure}
-      title="No se pudo cargar el pase de lista"
-      body="Revise su conexión y vuelva a intentar. No se mostró ningún estado sin confirmarlo con el servicio."
+      title={texts.title ?? 'No se pudo cargar el pase de lista'}
+      body={
+        texts.body ??
+        'Revise su conexión y vuelva a intentar. No se mostró ningún estado sin confirmarlo con el servicio.'
+      }
       onRetry={onRetry}
     />
   )

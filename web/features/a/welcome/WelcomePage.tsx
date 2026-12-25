@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
+import { PwaInstallPrompt } from '@/components/molecules/PwaInstallPrompt'
 import { usePageTitle } from '@/pages/usePageTitle'
 import { AppsSection } from './AppsSection'
 import { AudiencesSection } from './AudiencesSection'
@@ -13,6 +14,7 @@ import { HowItWorks } from './HowItWorks'
 import { PrinciplesSection } from './PrinciplesSection'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
+import { WRAP } from './layout'
 
 /**
  * The public page of the platform: what it is, how it works and where to get each application. It needs no
@@ -43,6 +45,7 @@ export default function WelcomePage({
       </a>
       {simulable && <DownloadsSimulation value={simulation} onChange={setSimulation} />}
       <SiteHeader />
+      <PwaInstallPrompt className={`${WRAP} mt-6`} />
       <main id="contenido">
         <Hero />
         <FeaturesSection />

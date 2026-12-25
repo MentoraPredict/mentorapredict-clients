@@ -39,8 +39,8 @@ export function rollCallFailureTexts(failure: Failure): FailureTexts {
       }
     default:
       return {
-        title: 'No se pudo guardar el pase de lista',
-        body: 'El servicio respondió con un error. Intente de nuevo.',
+        title: 'Información no guardada',
+        body: 'No se pudo guardar el pase de lista en este momento. Intente de nuevo en unos minutos.',
       }
   }
 }
@@ -59,8 +59,8 @@ export function studentFailureTexts(failure: Failure): FailureTexts {
       }
     case 'unavailable':
       return {
-        title: 'No se pudo cargar su asistencia',
-        body: 'Revise su conexión y vuelva a intentar.',
+        title: 'Información no cargada',
+        body: 'No se pudo cargar su asistencia. Revise su conexión y vuelva a intentar.',
       }
     case 'unauthenticated':
       return {
@@ -69,8 +69,8 @@ export function studentFailureTexts(failure: Failure): FailureTexts {
       }
     default:
       return {
-        title: 'No se pudo cargar su asistencia',
-        body: 'El servicio respondió con un error. Vuelva a intentar.',
+        title: 'Información no cargada',
+        body: 'No se pudo cargar su asistencia en este momento. Intente de nuevo en unos minutos.',
       }
   }
 }

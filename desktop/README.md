@@ -14,6 +14,12 @@ Windows.
   computers may be shared. The application signs in as the client `WEB`.
 - Keycloak opens in the browser of the computer and comes back with `mentorapredict://callback`,
   which the application registers the first time it starts.
+- The window exposes only `returnUri` and `openSignIn` through the context bridge. The web skips
+  the PWA service worker and the install invitation inside Electron, so the same screens run
+  without registering a second application or worker.
+
+The installation steps for both the Windows installer and the installable web application are in
+[`docs/installation.md`](../docs/installation.md).
 
 ## Commands
 

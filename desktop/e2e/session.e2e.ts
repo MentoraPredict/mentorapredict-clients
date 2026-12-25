@@ -92,6 +92,15 @@ async function openSignIn() {
   await window.getByRole('link', { name: 'Iniciar sesión' }).first().click()
 }
 
+async function signInWithLocalAccount() {
+  await openSignIn()
+  await window.getByRole('button', { name: 'Ingresar con usuario y contraseña' }).click()
+  await window.getByLabel('Usuario').fill('docente')
+  await window.getByLabel('Contraseña', { exact: true }).fill('una clave de prueba')
+  await window.getByRole('button', { name: 'Ingresar', exact: true }).click()
+  await expect(window.getByRole('banner')).toBeVisible()
+}
+
 test.beforeEach(async () => {
   seen = []
   server = simulateIdentity()
@@ -108,12 +117,7 @@ test.afterEach(async () => {
 })
 
 test('a local account keeps its session after closing the application, and signs out', async () => {
-  await openSignIn()
-  await window.getByRole('button', { name: 'Ingresar con usuario y contraseña' }).click()
-  await window.getByLabel('Usuario').fill('docente')
-  await window.getByLabel('Contraseña', { exact: true }).fill('una clave de prueba')
-  await window.getByRole('button', { name: 'Ingresar', exact: true }).click()
-  await expect(window.getByRole('banner')).toBeVisible()
+  await signInWithLocalAccount()
 
   // The window has no Node and never sees the refresh token; the disk keeps it encrypted.
   expect(await window.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe('undefined')
@@ -146,4 +150,54 @@ test('Keycloak opens in the browser of the computer and comes back to the applic
     app.emit('second-instance', {}, ['MentoraPredict.exe', 'mentorapredict://callback?code=e2e-code'], '.')
   })
   await expect(window.getByRole('banner')).toBeVisible()
+})
+
+test('the shared web shell fits 1280 and 1920 without overflow and never installs a second application', async () => {
+  const workerRequests: string[] = []
+  window.on('request', (request) => {
+    if (request.url().endsWith('/sw.js')) workerRequests.push(request.url())
+  })
+  await window.reload()
+  await expect(window.getByRole('heading', { level: 1 })).toContainText('Las señales ya están en el aula')
+  const cdp = await application.context().newCDPSession(window)
+  const widths = [
+    [1280, 800],
+    [1920, 1080],
+  ] as const
+  const fit = async (width: number, height: number) => {
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+    await expect.poll(() => window.evaluate(() => globalThis.innerWidth)).toBe(width)
+    const overflow = await window.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow, `pixels wider than the ${width} px window`).toBeLessThanOrEqual(0)
+  }
+
+  for (const [width, height] of widths) await fit(width, height)
+
+  // The desktop window already is the installed application: the web must not offer another copy or register a worker.
+  await window.evaluate(() => {
+    globalThis.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))
+  })
+  await expect(window.getByText('Instale MentoraPredict en este equipo')).toHaveCount(0)
+
+  await fit(1280, 800)
+  await signInWithLocalAccount()
+  for (const [width, height] of widths) await fit(width, height)
+
+  expect(
+    await window.evaluate(() => Object.keys((globalThis as { mentoraDesktop?: object }).mentoraDesktop ?? {}).sort()),
+  ).toEqual(['openSignIn', 'returnUri'])
+  expect(
+    await window.evaluate(() => [
+      typeof (globalThis as { require?: unknown }).require,
+      typeof (globalThis as { process?: unknown }).process,
+    ]),
+  ).toEqual(['undefined', 'undefined'])
+  expect(workerRequests).toEqual([])
 })
